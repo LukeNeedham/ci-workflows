@@ -35,6 +35,8 @@ import urllib.request
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+# check_screenshot_package.py is in a folder of its own
+sys.path.insert(0, str(Path(__file__).resolve().parent / "screenshots"))
 import generate_readme
 import yaml
 from automerge import TITLE_TAG
