@@ -12,5 +12,6 @@
   {"name": "Snake", "repo": "LukeNeedham/Snake", "stack": "kmp"},
   {"name": "PushToTalkAi", "repo": "LukeNeedham/PushToTalkAi", "stack": "kmp"},
   {"name": "PersonalWebsite", "repo": "LukeNeedham/PersonalWebsite", "stack": "next-js", "productionUrl": "https://lukeneedham.com"},
-  {"name": "MatthewPersonalWebsite", "repo": "LukeNeedham/MatthewPersonalWebsite", "stack": "next-js", "productionUrl": "https://matthewjneedham.com"}
+  {"name": "MatthewPersonalWebsite", "repo": "LukeNeedham/MatthewPersonalWebsite", "stack": "next-js", "productionUrl": "https://matthewjneedham.com"},
+  {"name": "BikeMode", "repo": "LukeNeedham/BikeMode", "stack": "kmp"}
 ]
