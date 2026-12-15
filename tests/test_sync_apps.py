@@ -31,6 +31,18 @@ class SyncApp(unittest.TestCase):
         self.assertIn(s.BLOCK_BEGIN, claude)
         self.assertTrue(claude.startswith("# Instructions for Claude"))
 
+    def test_an_app_without_a_wishlist_gets_an_empty_one_and_an_app_with_items_is_left_alone(self):
+        self.assertEqual(["wishlist/.gitkeep"], s.sync_wishlist(self.dir))
+        self.assertTrue((self.dir / "wishlist" / ".gitkeep").is_file())
+        self.assertEqual([], s.sync_wishlist(self.dir), "a wishlist with a file in it is left alone")
+        (self.dir / "wishlist" / ".gitkeep").unlink()
+        self.write("wishlist/dark-mode.md", "Dark mode")
+        self.assertEqual([], s.sync_wishlist(self.dir))
+        self.assertFalse((self.dir / "wishlist" / ".gitkeep").exists())
+
+    def test_sync_app_creates_the_wishlist(self):
+        self.assertIn("wishlist/.gitkeep", s.sync_app(self.dir, "kmp"))
+
     def test_a_kmp_app_gets_its_id_as_an_asset_in_the_source_set_it_has(self):
         self.assertEqual(["app/src/main/assets/apphub-id.txt"], s.sync_app_id(self.dir, "my-app"))
         self.assertEqual("my-app", (self.dir / "app/src/main/assets/apphub-id.txt").read_text())

@@ -59,7 +59,7 @@ class GenerateReadmeTest(unittest.TestCase):
         text = render()
         headings = [l[3:] for l in text.splitlines() if l.startswith("## ")]
         self.assertEqual(["Description", "Screenshots", "Getting started as a user", "Getting started as a developer",
-                          "License"], headings)
+                          "Wishlist", "License"], headings)
         self.assertLess(text.index("app-icon.png"), text.index("# Demo App"))
         self.assertIn("git clone https://github.com/LukeNeedham/Demo.git", text)
         self.assertIn("Edit readme.yml", text)
@@ -253,7 +253,7 @@ class WebsiteReadmeTest(unittest.TestCase):
     def test_the_layout_has_no_icon_screenshots_or_install_steps(self):
         text = self.render()
         headings = [l[3:] for l in text.splitlines() if l.startswith("## ")]
-        self.assertEqual(["Description", "Getting started as a developer", "License"], headings)
+        self.assertEqual(["Description", "Getting started as a developer", "Wishlist", "License"], headings)
         for left_out in ("app-icon", "Screenshots", "Android", "AppHub", "Getting started as a user"):
             self.assertNotIn(left_out, text)
         self.assertTrue(text.startswith("<!-- Generated from readme.yml"))
@@ -304,7 +304,7 @@ class WebsiteReadmeTest(unittest.TestCase):
             d = web_data()
             d["sections"] = [{"title": "Roadmap", "body": "Soon."}]
             text = w.render(d, "LukeNeedham/Demo", w.facts(folder))
-            self.assertIn("## Credits\n\nSee [CREDITS.md](CREDITS.md).\n\n## License", text)
+            self.assertIn("## Credits\n\nSee [CREDITS.md](CREDITS.md).\n\n## Wishlist", text)
             self.assertLess(text.index("## Roadmap"), text.index("## Credits"))
             self.assertEqual([], g.problems(d, folder, "next-js"))
             d["sections"] = [{"title": "credits", "body": "Icons."}]
