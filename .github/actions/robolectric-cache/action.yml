@@ -1,11 +1,13 @@
 name: Robolectric cache
 description: >
-  Keeps the Android jar that Robolectric downloads from Maven Central (to ~/.m2/repository/org/robolectric) between runs,
-  so the previews and the screenshots do not download about 100 MB each time and are not hit by the rate limit of Maven
-  Central (HTTP 429). The key is made from the init script that adds Robolectric (scripts/screenshots/screenshots.init.gradle),
-  so a new Robolectric version gets a new cache. Runs on main save it for the pull requests, which can only read what main
-  saved and what their own earlier runs saved. Needs CI_SCRIPTS (the ci-scripts action) and goes before the first render step.
-  See docs/previews.md.
+  Gets the Android jar that Robolectric needs (about 150 MB) into ~/.m2/repository/org/robolectric before the previews and
+  the screenshots are rendered, so that Robolectric does not download it from Maven Central, which rate limits the runners
+  (HTTP 429). The folder is kept between runs of an app with actions/cache; what is missing from it is fetched by
+  scripts/robolectric_mirror.py from Google's mirror of Maven Central (then Maven Central), checked against the SHA-512
+  pinned in scripts/screenshots/robolectric-jars.txt. The key is made from that list and from the init script that adds
+  Robolectric, so a new Robolectric version gets a new cache. Runs on main save the cache for the pull requests, which can
+  only read what main saved and what their own earlier runs saved; the mirror is what is shared by all the apps. Needs
+  CI_SCRIPTS (the ci-scripts action) and goes before the first render step. See docs/previews.md.
 
 runs:
   using: composite
@@ -13,9 +15,14 @@ runs:
     - name: Make the key of the cache
       id: key
       shell: bash
-      run: echo "hash=$(sha256sum "$CI_SCRIPTS/screenshots/screenshots.init.gradle" | cut -c1-16)" >> "$GITHUB_OUTPUT"
+      run: echo "hash=$(cat "$CI_SCRIPTS/screenshots/screenshots.init.gradle" "$CI_SCRIPTS/screenshots/robolectric-jars.txt" | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
 
     - uses: actions/cache@v4
       with:
         path: ~/.m2/repository/org/robolectric
         key: robolectric-${{ runner.os }}-${{ steps.key.outputs.hash }}
+
+    # Never fails the step: Robolectric downloads what is missing itself, and the render is repeated if that fails
+    - name: Fetch the jar that the cache does not have
+      shell: bash
+      run: python3 "$CI_SCRIPTS/robolectric_mirror.py" fetch
