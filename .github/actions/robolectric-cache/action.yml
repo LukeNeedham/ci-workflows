@@ -1,0 +1,21 @@
+name: Robolectric cache
+description: >
+  Keeps the Android jar that Robolectric downloads from Maven Central (to ~/.m2/repository/org/robolectric) between runs,
+  so the previews and the screenshots do not download about 100 MB each time and are not hit by the rate limit of Maven
+  Central (HTTP 429). The key is made from the init script that adds Robolectric (scripts/screenshots/screenshots.init.gradle),
+  so a new Robolectric version gets a new cache. Runs on main save it for the pull requests, which can only read what main
+  saved and what their own earlier runs saved. Needs CI_SCRIPTS (the ci-scripts action) and goes before the first render step.
+  See docs/previews.md.
+
+runs:
+  using: composite
+  steps:
+    - name: Make the key of the cache
+      id: key
+      shell: bash
+      run: echo "hash=$(sha256sum "$CI_SCRIPTS/screenshots/screenshots.init.gradle" | cut -c1-16)" >> "$GITHUB_OUTPUT"
+
+    - uses: actions/cache@v4
+      with:
+        path: ~/.m2/repository/org/robolectric
+        key: robolectric-${{ runner.os }}-${{ steps.key.outputs.hash }}

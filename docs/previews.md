@@ -27,6 +27,12 @@ Neither the images nor the comment need the app to do anything: the previews are
 
 ## Every preview must render
 
+**The Android jar is cached.** Robolectric downloads its Android jar (about 100 MB) from Maven Central into
+`~/.m2/repository/org/robolectric`. The [`robolectric-cache`](../.github/actions/robolectric-cache/action.yml) action keeps that
+folder between runs, keyed by a hash of `scripts/screenshots/screenshots.init.gradle` (which sets the Robolectric version), so
+most runs make no request to Maven Central at all. The main build saves it; a pull request reads what main saved. When the
+cache is empty or the download fails anyway, the retry of the Gradle render is the second line of defence.
+
 If any preview cannot be rendered, `previews.py render` fails and lists them as error annotations. In a PR the build job
 still publishes the APK, then the `previews` job of [`android_pr.yml`](../.github/workflows/android_pr.yml) fails (no preview
 comment is posted), so the PR cannot be merged once that check is required. On main the main build still publishes the APK, fails the run, and keeps
