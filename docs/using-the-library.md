@@ -180,6 +180,8 @@ DebugKit.init(
 )
 ```
 
+Pass `repoName = "<GitHub repo name>"` too (it is not the package name, e.g. `Android-Dock`): the debug page's "Open in AppHub" button opens `https://www.lukeneedham.com/apphub/<repo name>` and is hidden without it.
+
 `Logger` does nothing until `DebugKit.init` has run, so lines logged before it are dropped. Call `init`
 first thing in `Application.onCreate`, before anything else logs. The same goes for plain JVM unit tests,
 which never start the app: there `Logger` is a harmless no-op that needs no Android context, so tests

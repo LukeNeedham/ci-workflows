@@ -172,7 +172,7 @@ below are enough.
 ## Shared library (`com.lukeneedham:common`)
 - Every app uses it, Compose or not. Repository `https://lukeneedham.github.io/ci-workflows/maven` (group
   `com.lukeneedham` only); version in `libs.versions.toml`. Call
-  `DebugKit.init(DebugKitConfig(enabled = BuildConfig.DEBUG))` first thing in `Application.onCreate`.
+  `DebugKit.init(DebugKitConfig(enabled = BuildConfig.DEBUG))` first thing in `Application.onCreate`; also pass `repoName = "<GitHub repo name>"` (not the package name) for the debug page's AppHub button.
 - Use `Logger.d/i/w/e`, never `Log` or `println`, and log caught failures instead of swallowing them.
 - The debug pages are optional. An app that shows them wraps the UI in
   `ProvideDebugSettings(theme = AppTheme.current.toDebugTheme())`, inside `AppTheme` (the library uses no Material:
