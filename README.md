@@ -93,7 +93,7 @@ cleanup. Everything else (`opened`, `reopened`, `synchronize`) runs the build. A
 (`workflow_dispatch`) builds.
 
 **What the PR sees.** First a comment with the AppHub link, posted once as soon as the job starts and never
-edited (`### 📲 AppHub`, then a link to `https://www.lukeneedham.com/apphub/pr/<repo name>/<number>`, the PR's
+edited (`### 📲 AppHub`, then a link to `https://www.lukeneedham.com/apphub/pr/<id>/<number>`, the PR's
 page in the AppHub app). Then one build comment, edited in place as the build progresses, always with the same
 layout (a heading with the state's emoji, then a bullet list):
 

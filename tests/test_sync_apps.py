@@ -315,3 +315,11 @@ class Secret(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class PrLinkId(unittest.TestCase):
+    def test_the_block_names_the_ids_link_when_it_has_one_and_a_placeholder_when_not(self):
+        for stack in ("kmp", "next-js"):
+            self.assertIn("apphub/pr/my-app/<PR number>", s.claude_block(stack, "my-app"), stack)
+            self.assertNotIn("<id>", s.claude_block(stack, "my-app"), stack)
+            self.assertIn("apphub/pr/<id>/<PR number>", s.claude_block(stack), stack)
