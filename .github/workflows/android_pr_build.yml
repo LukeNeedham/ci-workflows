@@ -161,6 +161,9 @@ jobs:
             - **Built:** ${{ steps.meta.outputs.time }}
             - **Run:** [#${{ github.run_number }}](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }})
 
+      # The Android jar of Robolectric stays between runs: Maven Central rate limits the runners (docs/previews.md)
+      - uses: LukeNeedham/ci-workflows/.github/actions/robolectric-cache@main
+
       # The README screenshots, rendered after the APK is out, in the same Gradle run (the debug classes are already
       # built), from the @Preview composables of the app's screenshot package. They are only handed on as an artifact:
       # the screenshots job of android_pr.yml commits them to the PR branch. A failure does not fail the build (the APK

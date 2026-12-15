@@ -55,6 +55,9 @@ jobs:
           --repo "${{ github.repository }}" --sha "${{ github.sha }}" --apk-path "${{ steps.config.outputs.apk-path }}"
           --run-url "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
 
+      # The Android jar of Robolectric stays between runs: Maven Central rate limits the runners (docs/previews.md)
+      - uses: LukeNeedham/ci-workflows/.github/actions/robolectric-cache@main
+
       - name: Render the previews
         id: previews
         continue-on-error: true
