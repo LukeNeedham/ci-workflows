@@ -19,10 +19,11 @@ import androidx.compose.ui.unit.sp
 import com.lukeneedham.common.DebugKit
 import com.lukeneedham.common.debug.AnimationSpeed
 import com.lukeneedham.common.appHubUrl
+import com.lukeneedham.common.readAppHubId
 import com.lukeneedham.common.readAppInfo
 
 /**
- * The library's debug page: the app's package and current version, the debug settings, and a button that opens the app's AppHub page (hidden when [com.lukeneedham.common.DebugKitConfig.repoName] is not set), and links to the logs, crashes and network pages. It shows only
+ * The library's debug page: the app's package and current version, the debug settings, and a button that opens the app's AppHub page (hidden when the app has no AppHub id asset), and links to the logs, crashes and network pages. It shows only
  * the library's own things and has no slot for anything else.
  *
  * It does not navigate itself: the app wires [onOpenLogs] and [onOpenCrashes], and [onOpenNetwork] if the app has the network page (the button is hidden when it is null) to its own navigation.
@@ -41,7 +42,7 @@ fun DebugPage(
     val settings = DebugKit.settings
     val appInfo = remember { readAppInfo() }
     val uriHandler = LocalUriHandler.current
-    val appHubUrl = DebugKit.config.repoName?.let(::appHubUrl)
+    val appHubUrl = remember { readAppHubId()?.let(::appHubUrl) }
     DebugScaffold(title = "Debug", onBack = onBack, modifier = modifier) { padding ->
         Column(
             modifier = Modifier

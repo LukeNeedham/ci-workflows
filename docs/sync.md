@@ -9,6 +9,7 @@ Claude: nothing needs to remember to copy anything.
 |---|---|---|
 | The Claude skills | `.claude/skills/<name>/` for the skills of the app's stack: `kmp` gets the conventions and the optional ones ([skill.md](skill.md)), `next-js` gets `next-js-conventions` | Mirrored exactly: files that no longer exist here are deleted |
 | The callers | `.github/workflows/`: the callers of the app's stack, the files of [`callers/`](../callers) for `kmp`, of [`callers/next-js/`](../callers/next-js) for `next-js` | Copied **byte for byte**, **all of the stack's callers to every app of the stack**. They hold no settings, so every app of a stack has identical files. The release caller fails with a clear message in an app that is not set up for releases |
+| The AppHub id | `kmp` only: `app/src/androidMain/assets/apphub-id.txt`, or `app/src/main/assets/` in an app without an `androidMain` source set | Written from `id` of the entry in `apps.json`; the library's debug page reads it for its AppHub button, so no app configures anything |
 | A note for Claude | A block in the app's `CLAUDE.md`, between `ci-workflows:begin` and `ci-workflows:end` | Replaced each time. Also tells Claude to always paste the PR's AppHub link into the chat when work completes, and to answer the Stop hook's git warnings with `git fetch origin` and nothing else (`CLAUDE.md` is always loaded, unlike the skill). The old "copy the skill by hand" line is replaced by it. The rest of `CLAUDE.md` is the app's |
 
 Not synced: the app's `readme.yml`, which is handwritten, and its `README.md`, which the PR build generates from it
@@ -56,6 +57,7 @@ A run fails (and GitHub emails you) if any app failed, after trying all of them.
 | Field | Meaning |
 |---|---|
 | `name`, `repo` | The project's name and its `owner/name`, **spelled exactly as on GitHub** (`LukeNeedham/Stickerboard`, not `stickerboard`): nothing matches names case-insensitively, including `--apps` |
+| `id` | **Required.** The app's AppHub id, unique: lowercase letters, digits and single hyphens ([consuming-apps.md](consuming-apps.md#the-apphub-id)). Never changed once chosen. The sync stops, like for a stack, when one is missing, invalid or used twice |
 | `stack` | **Required, with no default.** What the project is built with, which decides what it gets from the sync and which workflows run: `kmp` (Kotlin Multiplatform: an Android app that also builds for iOS and the web) or `next-js` (a Next.js website with no Android app, [next-js-app.md](next-js-app.md)). The sync stops before it touches any app when an entry has no stack or an unknown one, and lists them |
 
 These are the only fields: every project of a stack gets the same, and nothing is configured per project.

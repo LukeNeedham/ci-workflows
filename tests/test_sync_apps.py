@@ -31,6 +31,33 @@ class SyncApp(unittest.TestCase):
         self.assertIn(s.BLOCK_BEGIN, claude)
         self.assertTrue(claude.startswith("# Instructions for Claude"))
 
+    def test_a_kmp_app_gets_its_id_as_an_asset_in_the_source_set_it_has(self):
+        self.assertEqual(["app/src/main/assets/apphub-id.txt"], s.sync_app_id(self.dir, "my-app"))
+        self.assertEqual("my-app", (self.dir / "app/src/main/assets/apphub-id.txt").read_text())
+        self.assertEqual([], s.sync_app_id(self.dir, "my-app"))
+        self.assertEqual(["app/src/main/assets/apphub-id.txt"], s.sync_app_id(self.dir, "other"))
+
+        multiplatform = self.dir / "kmp"
+        (multiplatform / "app/src/androidMain").mkdir(parents=True)
+        self.assertEqual(["app/src/androidMain/assets/apphub-id.txt"], s.sync_app_id(multiplatform, "my-app"))
+
+    def test_only_a_kmp_app_gets_the_id(self):
+        s.sync_app(self.dir, "next-js", app_id="my-site")
+        self.assertFalse(list(self.dir.rglob("apphub-id.txt")))
+        s.sync_app(self.dir, "kmp", app_id="my-app")
+        self.assertEqual(1, len(list(self.dir.rglob("apphub-id.txt"))))
+
+    def test_every_entry_needs_a_unique_valid_id(self):
+        path = self.dir / "apps.json"
+        path.write_text('[{"repo": "o/a", "stack": "kmp", "id": "a"}, {"repo": "o/b", "stack": "kmp", "id": "a"}, {"repo": "o/c", "stack": "kmp"}, {"repo": "o/d", "stack": "kmp", "id": "Bad_Id"}]')
+        with self.assertRaises(SystemExit) as e:
+            s.load_apps(path)
+        message = str(e.exception)
+        self.assertIn("o/b: the id", message)
+        self.assertIn("o/c needs", message)
+        self.assertIn("o/d needs", message)
+        self.assertNotIn("o/a", message)
+
     def test_a_second_run_changes_nothing(self):
         s.sync_app(self.dir, "kmp")
         self.assertEqual([], s.sync_app(self.dir, "kmp"))
@@ -131,7 +158,7 @@ class SyncApp(unittest.TestCase):
 
     def test_nothing_is_synced_when_an_entry_has_no_valid_stack(self):
         path = self.dir / "apps.json"
-        path.write_text('[{"name": "A", "repo": "o/a", "stack": "kmp"}, {"name": "B", "repo": "o/b"}, {"name": "C", "repo": "o/c", "stack": "x"}]')
+        path.write_text('[{"name": "A", "repo": "o/a", "id": "a", "stack": "kmp"}, {"name": "B", "repo": "o/b", "id": "b"}, {"name": "C", "repo": "o/c", "id": "c", "stack": "x"}]')
 
         with self.assertRaises(SystemExit) as e:
             s.load_apps(path)

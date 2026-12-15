@@ -6,6 +6,7 @@ What is synced (see docs/sync.md):
   - the callers of the app's stack in .github/workflows/, copied byte for byte from callers/ (they hold no
     settings, see docs/app-config.md)
   - a managed block in the app's CLAUDE.md
+  - for a kmp app, its `id` from apps.json as the asset `apphub-id.txt` (the library's debug page reads it)
 Which of these an app gets depends on its `stack` in apps.json, which every entry must have (STACKS).
 It also reports (never writes) apps whose readme.yml, the data of their generated README.md, is missing or invalid.
 Requires PyYAML.
@@ -209,9 +210,34 @@ def sync_claude_md(app_dir, stack):
     return ["CLAUDE.md"]
 
 
-def sync_app(app_dir, stack, tools=TOOLS):
-    """Applies everything of [stack] to the checkout [app_dir]. Returns the paths that changed."""
-    return sync_skills(app_dir, stack, tools) + sync_callers(app_dir, stack, tools) + sync_claude_md(app_dir, stack)
+APP_ID_FILE = "apphub-id.txt"
+APP_ID_PATTERN = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
+
+
+def app_id_path(app_dir):
+    """Where an Android app keeps its assets: `androidMain` in a Kotlin Multiplatform layout, else `main`."""
+    source = app_dir / "app" / "src"
+    return source / ("androidMain" if (source / "androidMain").is_dir() else "main") / "assets" / APP_ID_FILE
+
+
+def sync_app_id(app_dir, app_id):
+    """Writes the app's AppHub id (`id` of its entry in apps.json) as an Android asset, which the library reads for the
+    debug page's AppHub button. Returns the changed paths."""
+    target = app_id_path(app_dir)
+    if target.is_file() and target.read_text() == app_id:
+        return []
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(app_id)
+    return [str(target.relative_to(app_dir))]
+
+
+def sync_app(app_dir, stack, tools=TOOLS, app_id=None):
+    """Applies everything of [stack] to the checkout [app_dir]. Returns the paths that changed. An Android app also
+    gets its [app_id] as an asset."""
+    changed = sync_skills(app_dir, stack, tools) + sync_callers(app_dir, stack, tools) + sync_claude_md(app_dir, stack)
+    if app_id and stack == "kmp":
+        changed += sync_app_id(app_dir, app_id)
+    return changed
 
 
 # ---------------------------------------------------------------------------------------------------
@@ -310,7 +336,7 @@ def sync_remote(app, token, dry_run, work, commit_token=None):
     git(work, "clone", "--quiet", "--depth", "1", f"{base}/{repo}.git", str(checkout), token=token)
     git(checkout, "checkout", "--quiet", "-B", BRANCH)
     stack = stack_of(app)
-    changed = sync_app(checkout, stack)
+    changed = sync_app(checkout, stack, app_id=app.get("id"))
     # The screenshot package is the Kotlin apps' rule; both stacks have a readme.yml, in their own format
     note = readme_note(checkout, stack)
     note = f" ({note})" if note else ""
@@ -342,11 +368,19 @@ def load_apps(path=TOOLS / "apps.json"):
     one entry must not leave the others half-synced, or give an app the callers of the wrong stack."""
     apps = json.loads(path.read_text())
     errors = []
+    seen = set()
     for app in apps:
         try:
             stack_of(app)
         except ValueError as e:
             errors.append(str(e))
+        app_id = app.get("id")
+        if not isinstance(app_id, str) or not APP_ID_PATTERN.match(app_id):
+            errors.append(f'{app.get("repo")} needs an "id": lowercase letters, digits and single hyphens, such as "my-app"')
+        elif app_id in seen:
+            errors.append(f'{app.get("repo")}: the id "{app_id}" is used twice')
+        else:
+            seen.add(app_id)
     if errors:
         sys.exit("apps.json is invalid:\n" + "\n".join(f"  - {e}" for e in errors))
     return apps

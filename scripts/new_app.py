@@ -118,16 +118,24 @@ def package_name(name):
     return f"{PACKAGE_PREFIX}.{re.sub('[^A-Za-z0-9]', '', name).lower()}"
 
 
+def app_id(name):
+    """The AppHub id of a new app: its name in lower case, runs of anything but letters and digits as one hyphen (docs/consuming-apps.md)."""
+    return re.sub("[^a-z0-9]+", "-", name.lower()).strip("-")
+
+
 def add_to_apps_json(text, name, repo, stack):
-    """[text] of apps.json with the project added as the last entry, with its [stack], in the layout of the file (one entry a line).
+    """[text] of apps.json with the project added as the last entry, with its [stack] and its AppHub id (`app_id`), in the layout of the file (one entry a line).
     Returns None when the app is already listed, by repo or by name (both exactly as spelled, like nothing else does)."""
     apps = json.loads(text)
     if any(a["repo"].lower() == repo.lower() or a["name"] == name for a in apps):
         return None
+    new_id = app_id(repo.split("/")[-1])
+    if any(a.get("id") == new_id for a in apps):
+        raise ValueError(f'The AppHub id "{new_id}" is already used in apps.json')
     last = text.rstrip().rindex("}")
-    entry = f'  {{"name": {json.dumps(name)}, "repo": {json.dumps(repo)}, "stack": {json.dumps(stack)}}}'
+    entry = f'  {{"name": {json.dumps(name)}, "repo": {json.dumps(repo)}, "id": {json.dumps(new_id)}, "stack": {json.dumps(stack)}}}'
     new = text[: last + 1] + ",\n" + entry + "\n]\n"
-    if json.loads(new)[-1] != {"name": name, "repo": repo, "stack": stack}:  # the layout is only ours to keep; the data must be right
+    if json.loads(new)[-1] != {"name": name, "repo": repo, "id": new_id, "stack": stack}:  # the layout is only ours to keep; the data must be right
         raise ValueError("Could not add the app to apps.json")
     return new
 

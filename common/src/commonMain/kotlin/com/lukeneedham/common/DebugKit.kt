@@ -24,11 +24,6 @@ class DebugKitConfig(
     val maxLogChars: Int = 512_000,
     /** How many crashes to keep. */
     val maxCrashes: Int = 20,
-    /**
-     * The app's GitHub repository name, which is also its name in AppHub (it is independent of the package name).
-     * The debug page's "Open in AppHub" button needs it and is hidden without it.
-     */
-    val repoName: String? = null,
 )
 
 /**
