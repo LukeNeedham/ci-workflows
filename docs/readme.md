@@ -43,7 +43,8 @@ In this order (the title block and the sections are always there, so they cannot
    build and test commands, CI, and a pointer to the shared architecture and conventions), then **`developer.notes`:
    only what is specific to this app** (a secret, a local setup step, a quirk)
 6. Any `sections` of the app (Privacy, Roadmap, Credits, Known issues), as `## <title>`
-7. `## License`: the name of the license in the `LICENSE` file (recognised by its wording: MIT, Apache 2.0, GPL, BSD, "All rights
+7. `## Wishlist`: a link to the app's [`wishlist/` directory](wishlist.md), the same text in every app
+8. `## License`: the name of the license in the `LICENSE` file (recognised by its wording: MIT, Apache 2.0, GPL, BSD, "All rights
    reserved"; otherwise its first line), linking to the file
 
 ## Fields of readme.yml

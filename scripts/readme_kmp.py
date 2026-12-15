@@ -194,6 +194,10 @@ def render(data, repo, facts):
     for section in data.get("sections") or []:
         out += [f"## {str(section['title']).strip()}", "", str(section["body"]).strip(), ""]
     out += [
+        "## Wishlist",
+        "",
+        f"What is wanted next is in the [wishlist](https://github.com/{repo}/tree/main/wishlist), one Markdown file per idea.",
+        "",
         "## License",
         "",
         f"{facts.license}. See [{LICENSE_FILE}]({LICENSE_FILE}).",
