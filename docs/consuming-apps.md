@@ -5,7 +5,7 @@ A `kmp` app uses all three; a `next-js` project uses the workflows and the skill
 are meant**, and "update all consuming apps to the latest library version" is every app in the list.
 
 **The list is [`apps.json`](../apps.json)**, which the [sync](sync.md) also reads: one entry per project, its `name`, its
-`repo` and its `stack`, which is always written out, with no default: `kmp` (Kotlin Multiplatform: an Android app that also
+`repo`, its `id` ([below](#the-apphub-id)) and its `stack`, which is always written out, with no default: `kmp` (Kotlin Multiplatform: an Android app that also
 builds for iOS and the web) or `next-js` (a website only, [next-js-app.md](next-js-app.md)). A `next-js` entry can also have a
 `productionUrl`, the address of its production deployment (`https://lukeneedham.com`): AppHub's pill for the website opens it, and nothing
 else reads it. It is optional, because a new website has no domain yet: add it when it has one. Nothing else is configured per
@@ -15,10 +15,19 @@ Every `kmp` app in this list must have `app-icon.png` at its repo root ([app-ico
 reads the icons from these repos. Every `kmp` app also has a handwritten `readme.yml`, from which CI generates its `README.md` ([readme.md](readme.md)).
 A `next-js` project has neither.
 
+## The AppHub id
+
+Every entry has an `id`: a short, stable slug (`android-dock`, lowercase letters, digits and single hyphens, unique) that names
+the app in AppHub, `https://www.lukeneedham.com/apphub/app/<id>`. It is independent of the repo name and the package name, so
+renaming either never breaks a link. Choose it once and never change it; it defaults to the lowercased repo name for a new app.
+AppHub reads `apps.json` to resolve it. For a `kmp` app the [sync](sync.md) also writes it into the app as the asset
+`apphub-id.txt` (`app/src/androidMain/assets/`, or `app/src/main/assets/` in an app without that source set), which the library's
+debug page reads for its "Open in AppHub" button. Pull request links use it too: `/apphub/pr/<id>/<number>` (the repo name still opens them, for the links posted before the ids).
+
 ## Keeping this list complete
 
 **Whenever a project starts consuming this repo in any way (workflows, library or skill), add it here
-in the same change, or tell the user to**: add its entry to `apps.json`, with its stack. That includes a new app (see
+in the same change, or tell the user to**: add its entry to `apps.json`, with its id and its stack. That includes a new app (see
 [new-app.md](new-app.md)). Remove an entry only when the project stops consuming everything.
 
 ## "Update all consuming apps to the latest library version"

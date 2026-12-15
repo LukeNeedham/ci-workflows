@@ -15,7 +15,7 @@ import new_app as n
 import sync_apps
 
 COMMON = "0.8.0"
-APPS = '[\n  {"name": "AppHub", "repo": "LukeNeedham/AppHub", "stack": "kmp"},\n  {"name": "Krillion wrapper", "repo": "LukeNeedham/krillion-wrapper", "stack": "kmp"}\n]\n'
+APPS = '[\n  {"name": "AppHub", "repo": "LukeNeedham/AppHub", "id": "apphub", "stack": "kmp"},\n  {"name": "Krillion wrapper", "repo": "LukeNeedham/krillion-wrapper", "id": "krillion-wrapper", "stack": "kmp"}\n]\n'
 
 
 class Always(list):
@@ -73,20 +73,29 @@ class AppsJson(unittest.TestCase):
         new = n.add_to_apps_json(APPS, "LyricTutor", "LukeNeedham/LyricTutor", "kmp")
 
         self.assertEqual(
-            '[\n  {"name": "AppHub", "repo": "LukeNeedham/AppHub", "stack": "kmp"},\n  {"name": "Krillion wrapper", "repo": "LukeNeedham/krillion-wrapper", "stack": "kmp"},\n'
-            '  {"name": "LyricTutor", "repo": "LukeNeedham/LyricTutor", "stack": "kmp"}\n]\n', new)
-        self.assertEqual({"name": "LyricTutor", "repo": "LukeNeedham/LyricTutor", "stack": "kmp"}, json.loads(new)[-1])
+            '[\n  {"name": "AppHub", "repo": "LukeNeedham/AppHub", "id": "apphub", "stack": "kmp"},\n  {"name": "Krillion wrapper", "repo": "LukeNeedham/krillion-wrapper", "id": "krillion-wrapper", "stack": "kmp"},\n'
+            '  {"name": "LyricTutor", "repo": "LukeNeedham/LyricTutor", "id": "lyrictutor", "stack": "kmp"}\n]\n', new)
+        self.assertEqual({"name": "LyricTutor", "repo": "LukeNeedham/LyricTutor", "id": "lyrictutor", "stack": "kmp"}, json.loads(new)[-1])
 
     def test_the_real_file_stays_valid_and_gains_exactly_one_entry(self):
         text = (n.TOOLS / "apps.json").read_text()
         # A name that is not in the file, whatever apps it holds by now
         new = n.add_to_apps_json(text, "ANewApp", "LukeNeedham/ANewApp", "kmp")
-        self.assertEqual(json.loads(text) + [{"name": "ANewApp", "repo": "LukeNeedham/ANewApp", "stack": "kmp"}], json.loads(new))
+        self.assertEqual(json.loads(text) + [{"name": "ANewApp", "repo": "LukeNeedham/ANewApp", "id": "anewapp", "stack": "kmp"}], json.loads(new))
 
     def test_an_app_that_is_listed_is_not_added_again(self):
         self.assertIsNone(n.add_to_apps_json(APPS, "AppHub", "LukeNeedham/AppHub", "kmp"))
         self.assertIsNone(n.add_to_apps_json(APPS, "Other", "lukeneedham/apphub", "kmp"), "the repo, whatever its case")
         self.assertIsNone(n.add_to_apps_json(APPS, "AppHub", "LukeNeedham/Else", "kmp"), "the name")
+
+    def test_the_id_is_the_lower_case_name_with_hyphens(self):
+        self.assertEqual("lt-companion", n.app_id("LT-Companion"))
+        self.assertEqual("my-app2", n.app_id("my_app2"))
+        self.assertEqual("lyrictutor", n.app_id("LyricTutor"))
+
+    def test_an_id_that_is_taken_is_refused(self):
+        with self.assertRaises(ValueError):
+            n.add_to_apps_json(APPS, "Other", "LukeNeedham/Krillion_wrapper", "kmp")
 
     def test_a_file_with_no_trailing_newline_works(self):
         new = n.add_to_apps_json(APPS.rstrip(), "LyricTutor", "LukeNeedham/LyricTutor", "kmp")
@@ -315,7 +324,7 @@ class RegisterApp(unittest.TestCase):
         self.assertEqual({"message", "content", "sha", "branch"}, set(body))
         self.assertEqual(("s1", "main", "Add LyricTutor to apps.json"), (body["sha"], body["branch"], body["message"]))
         committed = json.loads(base64.b64decode(body["content"]))
-        self.assertEqual({"name": "LyricTutor", "repo": "LukeNeedham/LyricTutor", "stack": "kmp"}, committed[-1])
+        self.assertEqual({"name": "LyricTutor", "repo": "LukeNeedham/LyricTutor", "id": "lyrictutor", "stack": "kmp"}, committed[-1])
         self.assertEqual(3, len(committed), "only the one entry is added")
 
     def test_an_app_that_is_listed_makes_no_commit(self):
@@ -990,8 +999,8 @@ class Stack(unittest.TestCase):
 
     def test_the_entry_of_apps_json_has_the_stack(self):
         new = n.add_to_apps_json(APPS, "MySite", "LukeNeedham/MySite", "next-js")
-        self.assertEqual({"name": "MySite", "repo": "LukeNeedham/MySite", "stack": "next-js"}, json.loads(new)[-1])
-        self.assertIn('{"name": "MySite", "repo": "LukeNeedham/MySite", "stack": "next-js"}', new)
+        self.assertEqual({"name": "MySite", "repo": "LukeNeedham/MySite", "id": "mysite", "stack": "next-js"}, json.loads(new)[-1])
+        self.assertIn('{"name": "MySite", "repo": "LukeNeedham/MySite", "id": "mysite", "stack": "next-js"}', new)
 
     def test_the_repo_is_described_by_its_stack(self):
         for stack, words in (("kmp", "an Android app"), ("next-js", "a website")):

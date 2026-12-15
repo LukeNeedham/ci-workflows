@@ -108,7 +108,7 @@ Both releases are replaced in place by every run and are kept by the "delete pre
 
 ## Setting up a new project
 
-1. Add the project to [`apps.json`](../apps.json): its `name`, `repo` and `stack` (`kmp`; a website is `next-js`, see [next-js-app.md](next-js-app.md)).
+1. Add the project to [`apps.json`](../apps.json): its `name`, `repo`, `id` ([consuming-apps.md](consuming-apps.md#the-apphub-id)) and `stack` (`kmp`; a website is `next-js`, see [next-js-app.md](next-js-app.md)).
 2. Copy all the files of `callers/` to `.github/workflows/` in the project, unchanged. After the first
    copy the [sync](sync.md) keeps them in line.
 3. Commit them on a branch and open a PR to the target branch.

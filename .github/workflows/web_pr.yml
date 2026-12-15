@@ -95,7 +95,13 @@ jobs:
     steps:
       - uses: LukeNeedham/ci-workflows/.github/actions/ci-scripts@main
 
-      # The AppHub link depends only on the repo name and the PR number, so it is posted once and never changes
+      - name: Find the AppHub id
+        id: appid
+        env:
+          REPO: ${{ github.repository }}
+        run: echo "id=$(python3 "$CI_SCRIPTS/app_id.py" --repo "$REPO")" >> "$GITHUB_OUTPUT"
+
+      # The AppHub link depends only on the app's AppHub id (apps.json) and the PR number, so it is posted once and never changes
       - name: Post AppHub link on PR
         uses: marocchino/sticky-pull-request-comment@v3
         with:
@@ -104,7 +110,7 @@ jobs:
           message: |
             ### 📲 AppHub
 
-            [Open this pull request in AppHub](https://www.lukeneedham.com/apphub/pr/${{ github.event.repository.name }}/${{ github.event.pull_request.number }})
+            [Open this pull request in AppHub](https://www.lukeneedham.com/apphub/pr/${{ steps.appid.outputs.id }}/${{ github.event.pull_request.number }})
 
       - name: Wait for the Vercel preview
         id: preview

@@ -162,16 +162,18 @@ class Workflows(unittest.TestCase):
 class AppsFile(unittest.TestCase):
     apps = json.loads((TOOLS / "apps.json").read_text())
 
-    def test_an_entry_is_just_a_name_a_repo_and_a_stack(self):
+    def test_an_entry_is_just_a_name_a_repo_an_id_and_a_stack(self):
         # Nothing is configured per app: every app of a stack is built the same way. The stack is always written out.
         # The one extra is the production URL of a website, which a person sets once its domain exists (docs/next-js-app.md)
         self.assertTrue(self.apps)
         for entry in self.apps:
-            self.assertLessEqual({"name", "repo", "stack"}, set(entry), entry)
-            self.assertLessEqual(set(entry), {"name", "repo", "stack", "productionUrl"}, entry)
+            self.assertLessEqual({"name", "repo", "id", "stack"}, set(entry), entry)
+            self.assertLessEqual(set(entry), {"name", "repo", "id", "stack", "productionUrl"}, entry)
+            self.assertRegex(entry["id"], r"^[a-z0-9]+(-[a-z0-9]+)*$")
             self.assertIn(entry["stack"], ("kmp", "next-js"), entry)
             self.assertRegex(entry["repo"], r"^[\w.-]+/[\w.-]+$")
             self.assertTrue(entry["name"])
+        self.assertEqual(len(self.apps), len({e["id"] for e in self.apps}), "ids are unique")
 
     def test_a_production_url_is_a_web_address_of_a_website(self):
         for entry in self.apps:
