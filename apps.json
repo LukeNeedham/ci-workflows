@@ -10,7 +10,6 @@
   {"name": "LT Companion", "repo": "LukeNeedham/LT-Companion", "id": "lt-companion", "stack": "kmp"},
   {"name": "LyricTutor", "repo": "LukeNeedham/LyricTutor", "id": "lyrictutor", "stack": "kmp"},
   {"name": "Snake", "repo": "LukeNeedham/Snake", "id": "snake", "stack": "kmp"},
-  {"name": "PushToTalkAi", "repo": "LukeNeedham/PushToTalkAi", "id": "pushtotalkai", "stack": "kmp"},
   {"name": "PersonalWebsite", "repo": "LukeNeedham/PersonalWebsite", "id": "personalwebsite", "stack": "next-js", "productionUrl": "https://lukeneedham.com"},
   {"name": "MatthewPersonalWebsite", "repo": "LukeNeedham/MatthewPersonalWebsite", "id": "matthewpersonalwebsite", "stack": "next-js", "productionUrl": "https://matthewjneedham.com"},
   {"name": "BikeMode", "repo": "LukeNeedham/BikeMode", "id": "bikemode", "stack": "kmp"}
