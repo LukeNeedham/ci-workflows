@@ -24,6 +24,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
+from gradle_retry import run_gradle
 from pr_releases import is_build_tag
 
 SCREENSHOTS = HERE / "screenshots"
@@ -183,7 +184,7 @@ def render(app_dir, gradle_args):
     """Renders every preview into app/build/previews/. Returns the exit code."""
     rendered = app_dir / "app" / "build" / "previews"
     shutil.rmtree(rendered, ignore_errors=True)
-    result = subprocess.run(
+    result = run_gradle(
         [str(app_dir / "gradlew"), "testDebugUnitTest", "--tests", "*AllPreviewsTest",
          "--init-script", str(SCREENSHOTS / "screenshots.init.gradle"),
          f"-Pscreenshots.sources={SCREENSHOTS / 'test'}", "-Ppreviews.allowEmpty=true", *gradle_args],

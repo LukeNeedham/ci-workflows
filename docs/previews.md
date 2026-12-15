@@ -27,6 +27,11 @@ Neither the images nor the comment need the app to do anything: the previews are
 
 ## Every preview must render
 
+**A download that fails is retried.** Both renders run Robolectric, which downloads an Android jar from Maven Central the
+first time it runs, and the shared runners are sometimes rate limited there (`HTTP 429`). `scripts/gradle_retry.py` runs
+Gradle again after 30, 60 and 120 seconds (plus a random few) when the output shows a failed download, up to four runs in
+all. Any other failure is returned at once, so a real failure is never hidden or slowed down.
+
 If any preview cannot be rendered, `previews.py render` fails and lists them as error annotations. In a PR the build job
 still publishes the APK, then the `previews` job of [`android_pr.yml`](../.github/workflows/android_pr.yml) fails (no preview
 comment is posted), so the PR cannot be merged once that check is required. On main the main build still publishes the APK, fails the run, and keeps
