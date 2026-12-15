@@ -1,0 +1,36 @@
+name: Remove App
+
+# Takes an app out of apps.json once its repo has been deleted, so nobody edits the file by hand. The repo is deleted by a
+# person on GitHub, never from here: no secret of this repo can delete repos. The run refuses unless the repo is really gone
+# (it answers 404). Started by hand (*Actions -> Remove App -> Run workflow*) or by the app hub's "Repo is deleted, clean up"
+# button, through the dispatch API. The logic is scripts/remove_app.py; docs/remove-app.md has the rest.
+
+# The run is named after the app, so that a program that started it can find its own run among the others
+run-name: Remove App ${{ inputs.name }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      name:
+        description: The name of the project and of its repo, which is deleted already, for example LyricTutor
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  remove:
+    runs-on: ubuntu-latest
+    # With the sync and New App: all change apps.json
+    concurrency:
+      group: sync-apps
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Remove the app from apps.json
+        env:
+          SYNC_TOKEN: ${{ secrets.SYNC_TOKEN }}
+          APP_NAME: ${{ inputs.name }}
+        run: python3 scripts/remove_app.py "$APP_NAME"

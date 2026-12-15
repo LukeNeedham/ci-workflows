@@ -28,7 +28,7 @@ debug page reads for its "Open in AppHub" button. Pull request links use it too:
 
 **Whenever a project starts consuming this repo in any way (workflows, library or skill), add it here
 in the same change, or tell the user to**: add its entry to `apps.json`, with its id and its stack. That includes a new app (see
-[new-app.md](new-app.md)). Remove an entry only when the project stops consuming everything.
+[new-app.md](new-app.md)). Remove an entry only when the project stops consuming everything. When its repo is deleted, the entry is removed by CI, not by hand ([remove-app.md](remove-app.md)).
 
 ## "Update all consuming apps to the latest library version"
 
