@@ -190,5 +190,11 @@ below are enough.
   the app's package and version; an app with its own debug tools keeps its own debug page with a button to it.
   Scale animation durations with `LocalAnimationSpeed.current.scale(ms)`.
 - **Page transitions** come from the library: the `NavDisplay` of `AppNavigation` sets `transitionSpec = navForwardTransition()`, `popTransitionSpec = navBackTransition()` and `predictivePopTransitionSpec = navBackTransition()` (a slide, never a fade, never an app-specific copy).
+- **An app with an accessibility service** (a class extending `AccessibilityService`) must have the re-enable receiver, which switches its
+  services back on after each update (Android turns them off on every install): a `RestoreAccessibilityReceiver` subclass listing the
+  services, declared in the app's own manifest for `MY_PACKAGE_REPLACED` with the `WRITE_SECURE_SETTINGS` permission, plus
+  `AccessibilityRestorer.restore(...)` in `Application.onCreate`, and a `readme.yml` step for the one-off
+  `adb shell pm grant <id> android.permission.WRITE_SECURE_SETTINGS`. The library declares none of this itself, so apps without accessibility are
+  unaffected. Details: `docs/accessibility.md`.
 - "Update all consuming apps" means every app in `apps.json` of `ci-workflows`: bump `common` in each, one PR per
   app.
