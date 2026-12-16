@@ -15,7 +15,6 @@ uses, and the optional debug pages, so they are written once instead of copied b
 | `navForwardTransition()`, `navBackTransition()` | The page transition of every app: a slide (new page in from the right, the old one a third of the width to the left; back is the reverse), 300 ms, scaled by the animation speed. Passed to the `NavDisplay`'s `transitionSpec`, `popTransitionSpec` and `predictivePopTransitionSpec`; generic in the scope type, so the library has no navigation dependency. Never a fade |
 | `ProvideDebugSettings` | The one composable that provides every debug setting to the UI as composition locals (`LocalDebugSettings`, `LocalAnimationSpeed`, ...), and the `DebugTheme` the pages are drawn with. An app that shows the debug pages wraps its content in it, whether or not it uses a setting yet |
 | `DebugTheme` | The colours and font family of the library's pages and button, passed by the app to `ProvideDebugSettings`. The library uses no Material and reads no app theme |
-| `AccessibilityRestorer`, `RestoreAccessibilityReceiver` | Android only, opt-in: switch an app's accessibility services back on after an update. Declared nowhere in the library's manifest, so only apps with accessibility services that opt in are affected: [accessibility.md](accessibility.md) |
 
 There is no Room, DataStore or navigation library inside it: it keeps plain files (`localStorage`
 on the web), and the pages do not navigate by themselves, so any app can adopt it.
