@@ -14,11 +14,13 @@ there is any. The rules, each in docs/conventions-check.md with the docs it come
 - koin-qualifier     a qualifier is a constant of `KoinQualifier`, never a string literal
 - koin-start         Koin is started with `KoinModules`
 - no-android-view-model  no `AndroidViewModel`
+- koin-view-model    a ViewModel is fetched with `koinViewModel()`, never with the androidx `viewModel()`, `ViewModelProvider`,
+                     `by viewModels()` or `hiltViewModel()`: those build it with a no-arg constructor and crash on launch
 - acronym-naming     an acronym is an ordinary word in a camel case name: `IosSdkManager`, not `iOSSDKManager`
                      (docs/app-conventions.md#naming)
 
 A declaration can be exempted from `acronym-naming` with `@Suppress("AcronymNaming")` on its line or the one before.
-Tests are checked for `no-android-view-model` and `acronym-naming` only.
+Tests are checked for `no-android-view-model`, `koin-view-model` and `acronym-naming` only.
 """
 
 import os
@@ -344,6 +346,25 @@ def acronym_rule(path, raw, clean):
     return found
 
 
+# What fetches a ViewModel without Koin. androidx's `viewModel()` and the others build it with a no-arg constructor (or
+# a factory by hand), so a ViewModel that takes constructor parameters crashes the app when its page opens.
+PLAIN_VIEW_MODEL = re.compile(
+    r"\bimport\s+androidx\.lifecycle\.viewmodel\.compose\.(?:viewModel|\*)(?:\s|$)"
+    r"|\bimport\s+androidx\.(?:activity|fragment\.app)\.(?:viewModels|activityViewModels|\*)(?:\s|$)"
+    r"|\bViewModelProvider\s*[(.]"
+    r"|\bby\s+(?:viewModels|activityViewModels)\b"
+    r"|\bhiltViewModel\b"
+)
+
+
+def view_model_rule(relative, clean):
+    return [Violation(relative, line_of(clean, match.start()), "koin-view-model",
+                      "get a ViewModel with Koin's `koinViewModel<XViewModel>()` (`org.koin.compose.viewmodel.koinViewModel`), "
+                      "never the androidx `viewModel()` / `ViewModelProvider` / `by viewModels()`: they cannot build a ViewModel "
+                      "with constructor parameters and the app crashes on launch")
+            for match in PLAIN_VIEW_MODEL.finditer(clean)]
+
+
 def check(root):
     """Every violation of the app at [root], as Violations with paths relative to it."""
     root = Path(root)
@@ -360,6 +381,7 @@ def check(root):
         for match in re.finditer(r"\bAndroidViewModel\b", clean):
             part.append(Violation(relative, line_of(clean, match.start()), "no-android-view-model",
                                   "`AndroidViewModel` is banned: extend `ViewModel` and take the dependencies as constructor parameters"))
+        part += view_model_rule(relative, clean)
         part += acronym_rule(relative, raw, clean)
         if not is_test(relative):
             part += file_rules(relative, clean)

@@ -173,6 +173,11 @@ Defaults for a normal app. If the user asks for something else, do that instead.
   parameters (repositories, data sources, a small wrapper around the `Context` thing it needs) from Koin
   (`viewModelOf(::XViewModel)`, `koinViewModel()`). Nothing calls `viewModel()` with a factory by hand or an
   `appViewModel { }` helper either.
+- **Always `koinViewModel<XViewModel>()` (`org.koin.compose.viewmodel.koinViewModel`), never the plain androidx `viewModel<XViewModel>()`**
+  (`androidx.lifecycle.viewmodel.compose.viewModel`), `ViewModelProvider`, `by viewModels()` or `hiltViewModel()`. The androidx call
+  builds the ViewModel with a no-arg constructor, which a ViewModel with constructor parameters does not have, so the app **crashes
+  on launch** (it has happened in more than one app). This holds for every place that gets a ViewModel, the page that
+  shows the onboarding or the navigation host included, and an unused `viewModel` import is just as banned: the `koin-view-model` rule of CI fails on it.
 - **Coroutines and Flow** for async work; `viewModelScope` for work tied to a screen.
 - **Networking** (only for apps that make network calls; a new app has no Ktor and no `INTERNET` permission, the optional skill
   `networking-setup` adds them when a feature needs the network): Ktor + OkHttp, every network model a defensive `XDto` mapped to a
@@ -250,8 +255,8 @@ sections you skipped and why. Such an app has no `screenshot` package (no Compos
 - [ ] Every page is an `XPage` + `XPageContent`, named and split as in [pages.md](pages.md); a `screenshot` package with the screenshots worth showing (any number per page, none for some pages, at least one in all), and its `order.txt` ([screenshots.md](screenshots.md)), or, for an app that cannot render previews, `screenshots: manual` and at least one hand-committed screenshot in `docs/screenshots/`
 - [ ] Handwritten `readme.yml` ([readme.md](readme.md)); CI generates `README.md` from it
 - [ ] The app shell as in [app-shell.md](app-shell.md) (`MainActivity` calling only `Root`, `AppNavigation`, an exhaustive `Router`); Compose, Navigation 3, MVVM, Koin for DI, Coil 3 for images, or a stated reason for each departure
-- [ ] Koin for DI, no `AndroidViewModel` anywhere (ViewModels extend `ViewModel` and get dependencies as constructor parameters)
-- [ ] The `conventions` job of the PR passes ([conventions-check.md](conventions-check.md)): it checks the rules of this list that are about the code (Koin, `AndroidViewModel`, names)
+- [ ] Koin for DI, no `AndroidViewModel` anywhere (ViewModels extend `ViewModel` and get dependencies as constructor parameters), and every ViewModel fetched with `koinViewModel()`, never the androidx `viewModel()`
+- [ ] The `conventions` job of the PR passes ([conventions-check.md](conventions-check.md)): it checks the rules of this list that are about the code (Koin, `AndroidViewModel`, `viewModel()`, names)
 - [ ] `KoinModules.kt` contains only `object KoinModules`; qualifier names (if any) are in `object KoinQualifier` (`KoinQualifier.kt`), never string literals; every other object is in its own file
 - [ ] All Koin modules are in the `object KoinModules` (it may delegate to feature objects); `App` starts Koin with `KoinModules.modules`
 - [ ] Koin modules only wire: configuration (builders, timeouts, file names, many arguments) is in a dedicated class or `object` the module calls

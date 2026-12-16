@@ -137,6 +137,22 @@ class CheckTest(unittest.TestCase):
         self.assertEqual([], rules({**GOOD, "app/src/main/java/a/Vm.kt":
             'package a\n/** Not an AndroidViewModel. */\n// AndroidViewModel is banned\nval s = "AndroidViewModel"\n'}))
 
+    def test_the_plain_androidx_view_model_fails(self):
+        for code in ("import androidx.lifecycle.viewmodel.compose.viewModel\n",
+                     "import androidx.lifecycle.viewmodel.compose.*\n",
+                     "import androidx.activity.viewModels\n",
+                     "val vm = ViewModelProvider(this)[XViewModel::class.java]\n",
+                     "class A { val vm: XViewModel by viewModels() }\n",
+                     "val vm = hiltViewModel<XViewModel>()\n"):
+            self.assertIn("koin-view-model", rules({**GOOD, "app/src/main/java/a/XPage.kt": "package a\n" + code}), code)
+        self.assertIn("koin-view-model", rules({**GOOD, "app/src/test/java/a/XTest.kt":
+            "package a\nimport androidx.lifecycle.viewmodel.compose.viewModel\n"}))
+
+    def test_koin_view_model_and_a_helper_named_view_model_pass(self):
+        self.assertEqual([], rules({**GOOD, "app/src/main/java/a/XPage.kt":
+            "package a\nimport org.koin.compose.viewmodel.koinViewModel\nfun f() { val vm = koinViewModel<XViewModel>() }\n",
+            "app/src/test/java/a/XTest.kt": "package a\nprivate fun viewModel() = XViewModel()\nval a = viewModel()\n"}))
+
     def test_an_app_without_koin_or_koin_modules_fails(self):
         self.assertEqual(["koin-required"], rules({"app/src/main/java/a/A.kt": "package a\nclass A\n"}))
         self.assertEqual(["koin-required"], rules({"app/src/main/java/a/A.kt": "package a\nimport org.koin.dsl.module\nclass A\n"}))
