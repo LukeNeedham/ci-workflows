@@ -17,6 +17,7 @@ It checks the **code**, not the Gradle files, and skips `build/`, `.gradle/` and
 | `koin-qualifier` | `named("...")`: a qualifier is a constant of `KoinQualifier` (the object itself may build its names) | [app-shell.md](app-shell.md#the-names) |
 | `koin-start` | A `modules(...)` call outside `di/` that does not use `KoinModules` | [new-app.md](new-app.md#6-app-architecture) |
 | `no-android-view-model` | `AndroidViewModel` in code, in the tests too | [new-app.md](new-app.md#6-app-architecture) |
+| `koin-view-model` | The androidx `viewModel()` (its import `androidx.lifecycle.viewmodel.compose.viewModel`), `ViewModelProvider`, `by viewModels()`, `by activityViewModels()` or `hiltViewModel()`, in code and tests: a ViewModel is fetched with `koinViewModel()` only | [new-app.md](new-app.md#6-app-architecture) |
 | `acronym-naming` | A name that a file declares (class, object, interface, typealias, function, property, parameter) or a file name with an acronym in capitals: `iOSSDKManager` for `IosSdkManager`, `userID` for `userId` | [app-conventions.md](app-conventions.md#naming) |
 
 ## The acronym rule, in detail
