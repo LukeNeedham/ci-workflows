@@ -95,7 +95,7 @@ its format is its own and smaller: [`readme-template-web.yml`](readme-template-w
 
 **The production address is not written in `readme.yml`**: the README links "Website" under the tagline to the `productionUrl` of the site in
 [`apps.json`](../apps.json) ([consuming-apps.md](consuming-apps.md)), the one place that has it, and the link is left out when the site has none.
-`links.web` is an error. There is no `screenshots`, `user` or icon: a visitor uses the site itself, so there is nothing to install, and a screenshot of it would go
+`links.web` is an error. The icon is not a field either: when the site has `app-icon.png` at its repo root, the README shows it above the name exactly as for the apps ([app-icon.md](app-icon.md#a-website)). There is no `screenshots` or `user`: a visitor uses the site itself, so there is nothing to install, and a screenshot of it would go
 stale. Unknown fields, `#`/`##` headings in the text and a `license` field are errors, as for the apps.
 
 The layout, in this order: the name as the one `#` heading and the tagline (with the `links` under it), `## Description`,

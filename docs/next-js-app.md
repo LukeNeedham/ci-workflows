@@ -17,11 +17,11 @@ Nothing is configured per project: every `next-js` project follows the same stan
 | Branch | PRs go to `main` |
 | Hosting | The repo is connected to a project on [Vercel](https://vercel.com), which deploys every PR as a preview and `main` as production |
 
-What does not apply: `app-icon.png`, the screenshots and previews of Compose, the conventions check, the
+What does not apply: the screenshots and previews of Compose, the conventions check, the
 releases, the APK links, the `common` library and the `lukeneedham-conventions` skill.
 
 **The README is generated**, as in the Kotlin apps, from a handwritten `readme.yml` at the repo root, in a layout of its own for
-websites ([readme.md](readme.md#websites)): no icon, no screenshots and no install steps, and the commands, the Node version and the
+websites ([readme.md](readme.md#websites)): no screenshots and no install steps, and the commands, the Node version and the
 license read from the project. Never edit `README.md`; the `readme` job of `web_pr.yml` renders it on every PR and commits it to the PR branch.
 
 ## The architecture

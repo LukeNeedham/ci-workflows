@@ -11,6 +11,7 @@ from generate_readme import (HEADER, LICENSE_FILE, FactsError, common_problems, 
                              missing_license)
 
 CREDITS_FILE = "CREDITS.md"
+ICON_FILE = "app-icon.png"  # the same name and place as in the apps (docs/app-icon.md); a website draws it by hand
 # A website: what its visitors see is the site itself, so there are no screenshots and no install steps
 LINKS = {}  # the production site is not a field: it is the `productionUrl` of the site in apps.json
 KNOWN = {"name", "tagline", "description", "links", "developer", "sections"}
@@ -37,6 +38,7 @@ class Facts:
     license: str = "All rights reserved"
     production_url: str = ""
     credits: bool = False
+    icon: bool = False
 
 
 def production_url(repo, apps_file=APPS_FILE):
@@ -62,7 +64,7 @@ def facts(app_dir, repo=None, apps_file=APPS_FILE):
     text = license_text(app_dir)
     return Facts(manager, f"{manager} install", run, tuple(name for name, _ in SCRIPTS if name in scripts),
                     node.group(0) if node else "", license_name(text) if text else "All rights reserved",
-                    production_url(repo, apps_file), (app_dir / CREDITS_FILE).is_file())
+                    production_url(repo, apps_file), (app_dir / CREDITS_FILE).is_file(), (app_dir / ICON_FILE).is_file())
 
 
 def problems(data, app_dir=None):
@@ -101,6 +103,7 @@ def render(data, repo, facts):
     commands += [f"{command:<{width}}# {comment}" for command, comment in lines]
     out = [
         HEADER,
+        *(['<p align="center">', f'  <img src="{ICON_FILE}" width="128" alt="{name} icon">', "</p>", ""] if facts.icon else []),
         f"# {name}",
         "",
         str(data["tagline"]).strip(),

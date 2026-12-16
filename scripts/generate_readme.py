@@ -8,8 +8,8 @@ has that stack's own fields, facts from the project and layout:
 - `readme_kmp.py`, an Android app (`--stack kmp`, the default). What comes from the project is not in readme.yml: the
   screenshots (the PNGs of docs/screenshots/, which CI renders from the app's screenshot package, docs/screenshots.md),
   the minimum Android version (the minSdk of app/build.gradle.kts) and the license (the LICENSE file).
-- `readme_web.py`, a website (`--stack next-js`). A smaller format (docs/readme.md, "Websites"): no icon, screenshots or
-  install steps; the project facts are the package manager (from the lockfile), the scripts of package.json, the Node
+- `readme_web.py`, a website (`--stack next-js`). A smaller format (docs/readme.md, "Websites"): no screenshots or
+  install steps; the icon is `app-icon.png`, when the site has one; the project facts are the package manager (from the lockfile), the scripts of package.json, the Node
   version (`engines.node`), the production address (`productionUrl` in apps.json), CREDITS.md and the license.
 
     python3 generate_readme.py [app_dir] [--repo owner/name] [--stack kmp|next-js] [--check]

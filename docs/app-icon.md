@@ -27,6 +27,12 @@ pip install cairosvg
 python3 -c "import cairosvg; cairosvg.svg2png(url='app-icon.svg', write_to='app-icon.png', output_width=512, output_height=512)"
 ```
 
+## A website
+
+A website has no adaptive icon, so CI generates nothing: its **`app-icon.png`** is drawn by hand and committed, at the repo root
+and under this exact name, like the apps. It follows the same spec (512x512 circle on a transparent background), and the
+generated README shows it above the name exactly as it does for the apps ([readme.md](readme.md)).
+
 ## How it stays in step
 
 The `app-icon` job of [`android_pr.yml`](../.github/workflows/android_pr.yml) runs on every PR, alongside
