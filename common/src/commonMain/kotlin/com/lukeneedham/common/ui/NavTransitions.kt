@@ -24,7 +24,7 @@ const val NAV_TRANSITION_MS = 300
  *     ...,
  *     transitionSpec = navForwardTransition(),
  *     popTransitionSpec = navBackTransition(),
- *     predictivePopTransitionSpec = navBackTransition(),
+ *     predictivePopTransitionSpec = navPredictiveBackTransition(),
  * )
  * ```
  *
@@ -38,7 +38,7 @@ fun <S> navForwardTransition(): AnimatedContentTransitionScope<S>.() -> ContentT
     }
 }
 
-/** The reverse of [navForwardTransition], for `popTransitionSpec` and `predictivePopTransitionSpec`. */
+/** The reverse of [navForwardTransition], for `popTransitionSpec` (`predictivePopTransitionSpec` takes [navPredictiveBackTransition]). */
 @Composable
 fun <S> navBackTransition(): AnimatedContentTransitionScope<S>.() -> ContentTransform {
     val ms = LocalAnimationSpeed.current.scale(NAV_TRANSITION_MS)
@@ -47,4 +47,14 @@ fun <S> navBackTransition(): AnimatedContentTransitionScope<S>.() -> ContentTran
         (slideInHorizontally(tween(ms)) { -it / 3 } togetherWith slideOutHorizontally(tween(ms)) { it })
             .apply { targetContentZIndex = -1f }
     }
+}
+
+/**
+ * [navBackTransition] for `predictivePopTransitionSpec`, whose lambda also takes the swipe edge (an `Int`) that
+ * the system back gesture started from; the slide is the same whatever the edge.
+ */
+@Composable
+fun <S> navPredictiveBackTransition(): AnimatedContentTransitionScope<S>.(Int) -> ContentTransform {
+    val back = navBackTransition<S>()
+    return { back(this) }
 }

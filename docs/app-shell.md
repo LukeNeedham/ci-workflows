@@ -17,7 +17,7 @@ reads like any other:
 | `KoinQualifier` | The one `object` that holds the names that tell apart Koin bindings of the same type, as `const val`s (`named(KoinQualifier.REPO_CREATION_TOKEN)`), in `di/KoinQualifier.kt` (package `<app package>.di`, the same as `KoinModules`). Only an app that needs a qualifier has it, and no qualifier is ever a string literal in a module. It groups related names in nested objects (`KoinQualifier.Dispatcher.io`). Never `KoinQualifiers`, `Qualifiers` or constants beside `KoinModules`. |
 | `MainActivity` | **The one activity that hosts the app's UI, always with this name**: never `HomeActivity`, `SettingsActivity` or `AppActivity`, no second activity for a screen, and no fragments. It only calls `setContent { Root() }`, and hands `Root` only what the activity alone can provide (a deep link from the intent, a permission or share callback), as parameters. The one exception is an [overlay activity](#exceptions). |
 | `Root` | The one composable `MainActivity` calls: `AppTheme`, `ProvideDebugSettings` and the other app-wide providers, then `AppNavigation()`. Never `App`, `AppRoot`, `MainScreen` or `MainContent`. |
-| `AppNavigation` | Owns the `backStack` and the `NavDisplay`, with `routeEntryProvider` and the page transitions of the `common` library (`navForwardTransition()`, `navBackTransition()`: a slide, never a fade and never a copy of its own). It is the only composable that calls `NavDisplay`, and `Root` the only one that calls it. |
+| `AppNavigation` | Owns the `backStack` and the `NavDisplay`, with `routeEntryProvider` and the page transitions of the `common` library (`navForwardTransition()`, `navBackTransition()`, `navPredictiveBackTransition()`: a slide, never a fade and never a copy of its own). It is the only composable that calls `NavDisplay`, and `Root` the only one that calls it. |
 | `Router` | The exhaustive `when (route)` and the common navigation actions (`navigateTo`, `onBack`); the only place that calls `XPage`s. Not a page: it is never called `RoutePage`, and has no `XPageContent` or ViewModel. |
 | `Route` | The one `sealed interface Route : NavKey`, in `Route.kt`; every page has a member of it ([pages.md](pages.md#names-and-files)). |
 | `AppTheme` | The app's own theme ([app-conventions.md](app-conventions.md#theme)): the composable is always `AppTheme { }`, and an `object AppTheme` reads its values (`AppTheme.current`, or `AppTheme.colors`). Never `<AppName>Theme`, `ProvideAppTheme` or `MaterialTheme`. |
@@ -62,7 +62,7 @@ fun AppNavigation() {
         onBack = { backStack.removeLastOrNull() },
         transitionSpec = navForwardTransition(),
         popTransitionSpec = navBackTransition(),
-        predictivePopTransitionSpec = navBackTransition(),
+        predictivePopTransitionSpec = navPredictiveBackTransition(),
         entryProvider = { key -> routeEntryProvider(backStack, key) },
     )
 }
