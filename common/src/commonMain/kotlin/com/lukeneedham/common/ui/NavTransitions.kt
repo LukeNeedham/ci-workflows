@@ -50,11 +50,22 @@ fun <S> navBackTransition(): AnimatedContentTransitionScope<S>.() -> ContentTran
 }
 
 /**
- * [navBackTransition] for `predictivePopTransitionSpec`, whose lambda also takes the swipe edge (an `Int`) that
- * the system back gesture started from; the slide is the same whatever the edge.
+ * [navBackTransition] for `predictivePopTransitionSpec`, whose lambda also takes the edge the system back gesture
+ * started from (`BackEvent.EDGE_LEFT` is 0, `EDGE_RIGHT` is 1). From the left edge the page being left slides away to
+ * the right, as on a normal back; from the right edge the slide is mirrored, so the page follows the finger.
+ *
+ * The gesture only reaches the app when the manifest's `<application>` sets
+ * `android:enableOnBackInvokedCallback="true"` (the default when targeting SDK 36 or newer).
  */
 @Composable
 fun <S> navPredictiveBackTransition(): AnimatedContentTransitionScope<S>.(Int) -> ContentTransform {
-    val back = navBackTransition<S>()
-    return { back(this) }
+    val ms = LocalAnimationSpeed.current.scale(NAV_TRANSITION_MS)
+    return { edge ->
+        val fromRight = edge == EDGE_RIGHT
+        val sign = if (fromRight) -1 else 1
+        (slideInHorizontally(tween(ms)) { -sign * it / 3 } togetherWith slideOutHorizontally(tween(ms)) { sign * it })
+            .apply { targetContentZIndex = -1f }
+    }
 }
+
+private const val EDGE_RIGHT = 1

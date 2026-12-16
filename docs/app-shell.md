@@ -90,6 +90,7 @@ fun Router(backStack: NavBackStack<NavKey>, route: Route) {
 
 ## The rules
 
+- **Predictive back.** `AppNavigation` passes `navPredictiveBackTransition()` as `predictivePopTransitionSpec` (it follows the swipe, mirrored for the right edge), and the manifest's `<application>` sets `android:enableOnBackInvokedCallback="true"` (the default for `targetSdk` 36 or newer, set it explicitly below that). A `BackHandler` that is always enabled swallows the gesture: enable it only while it has something to close.
 - **`MainActivity` and `Root`.** `MainActivity` has nothing but `setContent { Root() }`. `Root` sets up everything the UI
   sits in, in this order: `AppTheme`, then `ProvideDebugSettings`
   ([using-the-library.md](using-the-library.md#wrap-the-ui-in-providedebugsettings)) and the other app-wide providers, then
