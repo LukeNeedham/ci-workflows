@@ -193,7 +193,7 @@ below are enough.
 - **An app with an accessibility service** (a class extending `AccessibilityService`) must have the re-enable receiver, which switches its
   services back on after each update (Android turns them off on every install): a `RestoreAccessibilityReceiver` subclass listing the
   services, declared in the app's own manifest for `MY_PACKAGE_REPLACED` with the `WRITE_SECURE_SETTINGS` permission, plus
-  `AccessibilityRestorer.restore(...)` in `Application.onCreate`, and a `readme.yml` step for the one-off
+  `AccessibilityRestorer.restore(...)` in `Application.onCreate`, a warning on its settings page while `AccessibilityRestorer.canRestore(context)` is false (only apps with an accessibility service show it), and a `readme.yml` step for the one-off
   `adb shell pm grant <id> android.permission.WRITE_SECURE_SETTINGS`. The library declares none of this itself, so apps without accessibility are
   unaffected. Details: `docs/accessibility.md`.
 - "Update all consuming apps" means every app in `apps.json` of `ci-workflows`: bump `common` in each, one PR per

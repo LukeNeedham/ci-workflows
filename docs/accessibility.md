@@ -44,7 +44,10 @@ that opts in below has the behaviour.
    ```
 
 3. In `Application.onCreate`, after `DebugKit.init`: `AccessibilityRestorer.restore(this, listOf(MyAccessibilityService::class.java))`.
-4. In the app's `readme.yml`, a step telling the user to grant the permission once.
+4. On the app's settings page, a warning while `AccessibilityRestorer.canRestore(context)` is false, telling the user to grant the permission
+   with the adb command above (Bar's settings page has one). **Only apps with an accessibility service show it**: it lives in the app's own UI,
+   and the library has no warning, so an app without accessibility services never shows it or asks for the permission.
+5. In the app's `readme.yml`, a step telling the user to grant the permission once.
 
 ## What the user does, once
 
