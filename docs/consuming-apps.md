@@ -11,9 +11,8 @@ builds for iOS and the web) or `next-js` (a website only, [next-js-app.md](next-
 else reads it. It is optional, because a new website has no domain yet: add it when it has one. Nothing else is configured per
 project ([app-config.md](app-config.md)): every project of a stack gets that stack's workflow callers and skill by the sync.
 
-Every `kmp` app in this list must have `app-icon.png` at its repo root ([app-icon.md](app-icon.md)); the app hub
-reads the icons from these repos. Every `kmp` app also has a handwritten `readme.yml`, from which CI generates its `README.md` ([readme.md](readme.md)).
-A `next-js` project has neither.
+Every app in this list must have `app-icon.png` at its repo root ([app-icon.md](app-icon.md)); the app hub
+reads the icons from these repos. Every app also has a handwritten `readme.yml`, from which CI generates its `README.md` ([readme.md](readme.md)).
 
 ## The AppHub id
 

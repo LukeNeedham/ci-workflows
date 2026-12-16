@@ -218,8 +218,8 @@ PACKAGE = '{"scripts": {"dev": "next dev", "build": "next build", "lint": "eslin
 class website:
     """A folder with the files that the README of a website needs from the project: package.json, a lockfile and a LICENSE."""
 
-    def __init__(self, lockfile="yarn.lock", package=PACKAGE, license="MIT License\n"):
-        self.lockfile, self.package, self.license = lockfile, package, license
+    def __init__(self, lockfile="yarn.lock", package=PACKAGE, license="MIT License\n", icon=False):
+        self.lockfile, self.package, self.license, self.icon = lockfile, package, license, icon
 
     def __enter__(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -230,6 +230,8 @@ class website:
             (folder / self.lockfile).write_text("")
         if self.license is not None:
             (folder / "LICENSE").write_text(self.license)
+        if self.icon:
+            (folder / "app-icon.png").write_bytes(b"")
         return folder
 
     def __exit__(self, *exc):
@@ -250,11 +252,17 @@ class WebsiteReadmeTest(unittest.TestCase):
         with website() as folder:
             self.assertEqual([], g.problems(web_data(), folder, "next-js"))
 
-    def test_the_layout_has_no_icon_screenshots_or_install_steps(self):
+    def test_the_icon_is_shown_when_the_site_has_app_icon_png_as_in_the_apps(self):
+        with_icon = self.render(icon=True)
+        self.assertIn('<img src="app-icon.png" width="128" alt="Demo Site icon">', with_icon)
+        self.assertLess(with_icon.index("app-icon.png"), with_icon.index("# Demo Site"))
+        self.assertNotIn("app-icon", self.render())
+
+    def test_the_layout_has_no_screenshots_or_install_steps(self):
         text = self.render()
         headings = [l[3:] for l in text.splitlines() if l.startswith("## ")]
         self.assertEqual(["Description", "Getting started as a developer", "Wishlist", "License"], headings)
-        for left_out in ("app-icon", "Screenshots", "Android", "AppHub", "Getting started as a user"):
+        for left_out in ("Screenshots", "Android", "AppHub", "Getting started as a user"):
             self.assertNotIn(left_out, text)
         self.assertTrue(text.startswith("<!-- Generated from readme.yml"))
         self.assertIn("# Demo Site\n\nOne line", text)
