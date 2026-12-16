@@ -43,6 +43,8 @@ fun <S> navForwardTransition(): AnimatedContentTransitionScope<S>.() -> ContentT
 fun <S> navBackTransition(): AnimatedContentTransitionScope<S>.() -> ContentTransform {
     val ms = LocalAnimationSpeed.current.scale(NAV_TRANSITION_MS)
     return {
-        slideInHorizontally(tween(ms)) { -it / 3 } togetherWith slideOutHorizontally(tween(ms)) { it }
+        // The page being left slides away on top of the one revealed underneath it
+        (slideInHorizontally(tween(ms)) { -it / 3 } togetherWith slideOutHorizontally(tween(ms)) { it })
+            .apply { targetContentZIndex = -1f }
     }
 }
