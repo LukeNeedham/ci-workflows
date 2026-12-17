@@ -1,31 +1,22 @@
 # Apps with an accessibility service
 
-## ⛔ Android turns the service off on every update, and an app CANNOT switch it back on. Do not try again.
+## Android turns the service off after an update **of an app installed from a file**. Install through a `PackageInstaller` session and it stays on.
 
-Every time an app with an accessibility service is installed over itself (an update), Android turns the service off. The user has to switch
-it back on by hand (Settings > Accessibility > the app). **There is no way to automate this from the app.** It was tried, twice, in two apps, and
-it does not work, **even with the adb permission, even with an update receiver, even with retries.** Do not spend time on it again.
+**Cause (found; confirmed on a Pixel 5, Android 14, with Bar installed and updated through AppHub):** on Android 13 and newer an app installed from a file
+(an `ACTION_VIEW` intent, a browser, a file manager) is a "restricted" sideload, and the system keeps its accessibility service off after every
+install until the user allows restricted settings in the app info. An app installed through a **`PackageInstaller` session** (an app store, `adb install`, AppHub
+since its PR #92) is not restricted, and its accessibility service **stays on across updates**. The fix is how the app is installed, not code in the app.
 
-### What was tried
+## ⛔ What does NOT work: switching the service back on from the app. Do not try again.
 
-In **Bar** (LukeNeedham/Bar PR #18) and, before that, in **Android-Dock** (its PR #4):
+It was tried, twice, in two apps, and it does not work, **even with the adb permission, even with an update receiver, even with retries**:
 
-1. The permission `WRITE_SECURE_SETTINGS`, granted over adb:
-   `adb shell pm grant <application id> android.permission.WRITE_SECURE_SETTINGS` (confirmed `granted=true`).
-2. A `MY_PACKAGE_REPLACED` receiver that added the app's services to the `enabled_accessibility_services` secure setting and set
-   `accessibility_enabled` to 1, immediately and again 3 and 8 seconds later.
+1. The permission `WRITE_SECURE_SETTINGS`, granted over adb (`adb shell pm grant <application id> android.permission.WRITE_SECURE_SETTINGS`, confirmed `granted=true`).
+2. A `MY_PACKAGE_REPLACED` receiver that added the app's services to the `enabled_accessibility_services` secure setting and set `accessibility_enabled` to 1, immediately and again 3 and 8 seconds later.
 3. The same again in `Application.onCreate`, at every app start.
 
-### What happened
-
-Pixel 5, Android 14, both apps:
-
-- Every write **succeeded**: `Settings.Secure.putString` returned normally, with no `SecurityException`.
-- The system **reverted it** each time. Each retry found the services missing again, so did the next app start, and the services never stayed on or bound.
-  Toggling them in the Settings app worked every time.
-- The cause was never found.
-
-### The rule
+In **Bar** (LukeNeedham/Bar PR #18) and, before that, in **Android-Dock** (its PR #4): every write **succeeded** (no `SecurityException`) and the system **reverted it** each time; the
+service never stayed on. The reason is the restricted state above, which the writes do not change.
 
 **No app of this family may add any of the following** (a reviewer, or Claude, who is asked to "automate it" should point here instead):
 
@@ -35,14 +26,10 @@ Pixel 5, Android 14, both apps:
 - a warning in the app that this permission is missing;
 - a shared helper for any of it in the `common` library (it was written and removed again).
 
-What an app does instead: its `readme.yml` tells the user to switch accessibility back on after every update, and if the user says it is off after an
-update, that is expected.
-
-Only reopen this if the platform changes (a new Android version with a different behaviour), and then test it on a real device first,
-with the log lines that show what the system does after the write, before writing any shared code.
+What an app does instead: nothing in the app. It is updated through AppHub (or another installer that uses sessions). If the user says accessibility is off after an
+update, the update was installed from a file: install it through AppHub, or allow restricted settings once in the app info.
 
 ## Something else: the "restricted settings" detour
 
-Separate, and real: on Android 13 and newer, an app installed by an `ACTION_VIEW` intent (as AppHub's installer does) is "restricted", and its
-accessibility switch is greyed out until "Allow restricted settings" is chosen on its app info page. An installer that uses the `PackageInstaller`
-session API should avoid it, but this is not tested. It concerns the first install and has nothing to do with updates.
+The same restricted state, seen on a first install from a file: the accessibility switch is greyed out until "Allow restricted settings" is chosen on the app info page.
+Installing through AppHub (session installer) avoids it.
