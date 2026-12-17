@@ -42,9 +42,21 @@ In `com.lukeneedham.common.accessibility` (Android only), for the setup screen o
 **Not switched on for every app:** the library declares no service, receiver or permission for it in its manifest, and the object does nothing until an app calls it, so an app
 without accessibility services is not affected (R8 drops it). It cannot switch the service on: nothing can, see above.
 
+### The notice: `AccessibilityPersistenceNotice()`
+
+A composable (`com.lukeneedham.common.ui`) for the **settings page of an app with an accessibility service**. It does the check itself (it reads who installed the app, with
+`getInstallSourceInfo`) and needs no state passed in. Drawn with the `DebugTheme` of `ProvideDebugSettings`, so wrap the UI in it.
+
+- **Installed by AppHub or a store** (a session installer: AppHub, Play, F-Droid, Droid-ify, Obtainium, adb): a tick and "Accessibility will persist across updates".
+- **Installed any other way** (from a file, or an installer not on that list): a warning, "Accessibility will switch off on every update", the installer it found,
+  the fix (update through AppHub), and the exact adb command **with the app's own package name written in**, which shows who installed it:
+  `adb shell pm list packages -i <package name>`.
+- Shows nothing on iOS and the web. It declares nothing in the library's manifest, so an app that never places it, or has no accessibility service, is not affected.
+- It is **not** about the adb permission `WRITE_SECURE_SETTINGS`, which does not help (the ⛔ section above): there is no permission to grant and no command that fixes it. The only fix is to install through a session installer.
+
 ## Checklist for an app with an accessibility service
 
-1. Use `AccessibilitySetup` for the setup screen, and do not write the check or the intents again in the app.
+1. Use `AccessibilitySetup` for the setup screen, and do not write the check or the intents again in the app. Place `AccessibilityPersistenceNotice()` on the settings page.
 2. **Document the install method in the app's `readme.yml` (a step) and in its `docs`:** update the app through AppHub, which installs through `PackageInstaller` sessions, so the accessibility service stays on across updates.
    An update installed from a file switches it off, and the user then switches it on again by hand (and allows restricted settings once).
 3. No receiver, no `WRITE_SECURE_SETTINGS`, no retries, no warning about a missing permission (the ⛔ section above).

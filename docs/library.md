@@ -16,6 +16,7 @@ uses, and the optional debug pages, so they are written once instead of copied b
 | `ProvideDebugSettings` | The one composable that provides every debug setting to the UI as composition locals (`LocalDebugSettings`, `LocalAnimationSpeed`, ...), and the `DebugTheme` the pages are drawn with. An app that shows the debug pages wraps its content in it, whether or not it uses a setting yet |
 | `DebugTheme` | The colours and font family of the library's pages and button, passed by the app to `ProvideDebugSettings`. The library uses no Material and reads no app theme |
 | `AccessibilitySetup` | Android only, opt-in: for an app with an accessibility service, whether the service is on and the system pages to switch it on (Settings > Accessibility, the app info). Declares nothing in the manifest, so other apps are not affected: [accessibility.md](accessibility.md) |
+| `AccessibilityPersistenceNotice` | A composable for the settings page of an app with an accessibility service: a tick when the app was installed through an install session (AppHub, a store), so accessibility persists across updates, else a warning with the installer and the exact adb command, with the app's package name, to check it. Does its own check, shows nothing off Android, not placed by any app that does not call it: [accessibility.md](accessibility.md) |
 
 There is no Room, DataStore or navigation library inside it: it keeps plain files (`localStorage`
 on the web), and the pages do not navigate by themselves, so any app can adopt it.
