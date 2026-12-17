@@ -189,7 +189,7 @@ below are enough.
   `NetworkLogInterceptor()` to its OkHttp client or Ktor OkHttp `engine { }`), and puts a `DebugButton` on a settings page (never a floating button). The library's `DebugPage` shows
   the app's package and version; an app with its own debug tools keeps its own debug page with a button to it.
   Scale animation durations with `LocalAnimationSpeed.current.scale(ms)`.
-- **Page transitions** come from the library: the `NavDisplay` of `AppNavigation` sets `transitionSpec = navForwardTransition()`, `popTransitionSpec = navBackTransition()` and `predictivePopTransitionSpec = navBackTransition()` (a slide, never a fade, never an app-specific copy).
+- **Page transitions** come from the library: the `NavDisplay` of `AppNavigation` sets `transitionSpec = navForwardTransition()`, `popTransitionSpec = navBackTransition()` and `predictivePopTransitionSpec = navPredictiveBackTransition()` (a slide, never a fade, never an app-specific copy). The manifest's `<application>` sets `android:enableOnBackInvokedCallback="true"` so the back gesture drives it (predictive back); a `BackHandler` is enabled only while it has something to close.
 - **⛔ Never try to switch an app's accessibility services back on from the app after an update.** It does not work, even with the `WRITE_SECURE_SETTINGS` adb permission
   and an update receiver (tried in Bar and Android-Dock: the system undoes every write). The cause is that an app installed from a file is "restricted" on Android 13+; an app
   installed through a `PackageInstaller` session (AppHub, an app store, `adb install`) keeps its accessibility service on across updates. So: no receiver, no adb grant, no retries,
