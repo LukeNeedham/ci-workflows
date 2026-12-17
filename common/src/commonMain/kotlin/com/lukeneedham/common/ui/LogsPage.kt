@@ -17,6 +17,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -30,12 +32,14 @@ fun LogsPage(onBack: () -> Unit, modifier: Modifier = Modifier) {
     var entries by remember { mutableStateOf(Logger.entries().asReversed()) }
     var minLevel by remember { mutableStateOf(LogLevel.Debug) }
     val shown = entries.filter { it.level >= minLevel }
+    val clipboard = LocalClipboardManager.current
 
     DebugScaffold(
         title = "Logs",
         onBack = onBack,
         modifier = modifier,
         actions = {
+            DebugTextButton(text = "Copy", onClick = { clipboard.setText(AnnotatedString(shown.joinToString("\n") { it.format() })) })
             DebugTextButton(text = "Refresh", onClick = { entries = Logger.entries().asReversed() })
             DebugTextButton(
                 text = "Clear",
@@ -58,13 +62,13 @@ fun LogsPage(onBack: () -> Unit, modifier: Modifier = Modifier) {
             if (shown.isEmpty()) {
                 DebugText("No logs", modifier = Modifier.padding(16.dp))
             } else {
-                SelectionContainer {
-                    LazyColumn(
-                        contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        items(shown) { entry -> LogLine(entry) }
-                    }
+                // Not inside one SelectionContainer: selection over a LazyColumn crashes with "Cannot find value for key N"
+                // once the selected items are recycled. Each line is selectable on its own; "Copy" takes them all.
+                LazyColumn(
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    items(shown) { entry -> SelectionContainer { LogLine(entry) } }
                 }
             }
         }
