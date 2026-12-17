@@ -1,7 +1,9 @@
 package com.lukeneedham.common.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Arrangement
@@ -12,15 +14,19 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
@@ -28,10 +34,11 @@ import androidx.compose.ui.unit.sp
 import com.lukeneedham.common.logger.LogEntry
 import com.lukeneedham.common.logger.LogLevel
 import com.lukeneedham.common.logger.Logger
+import kotlinx.coroutines.launch
 
 /**
- * The logs saved to disk, newest first. Tap a line, then another, to select the lines between; "Copy" copies the selected
- * lines, or every line shown (after the level filter) when none is selected.
+ * The logs saved to disk, newest first. Long press a line and drag to select whole lines (a tap then moves the end of the
+ * selection); "Copy" copies the selected lines, or every line shown (after the level filter) when none is selected.
  */
 @Composable
 fun LogsPage(onBack: () -> Unit, modifier: Modifier = Modifier) {
@@ -39,7 +46,7 @@ fun LogsPage(onBack: () -> Unit, modifier: Modifier = Modifier) {
     var minLevel by remember { mutableStateOf(LogLevel.Debug) }
     val shown = entries.filter { it.level >= minLevel }
     val clipboard = LocalClipboardManager.current
-    // Tapped line indexes into [shown]. [selectionEnd] stays null until the second tap.
+    // Selected lines, as indexes into [shown]. The end can be above the start.
     var selectionStart by remember { mutableStateOf<Int?>(null) }
     var selectionEnd by remember { mutableStateOf<Int?>(null) }
     val selected = selectionStart?.let { start ->
@@ -101,27 +108,61 @@ fun LogsPage(onBack: () -> Unit, modifier: Modifier = Modifier) {
                 DebugText("No logs", modifier = Modifier.padding(16.dp))
             } else {
                 // No SelectionContainer around the LazyColumn: selection over it crashes with "Cannot find value for key N"
-                // once the selected items are recycled. Lines are selected by tapping instead.
+                // once the selected items are recycled. Whole lines are selected by gesture instead.
                 val theme = LocalDebugTheme.current
+                val listState = rememberLazyListState()
+                val scope = rememberCoroutineScope()
+                var dragging by remember { mutableStateOf(false) }
+                val spacingPx = with(LocalDensity.current) { 6.dp.toPx() }
+                val edgePx = with(LocalDensity.current) { 56.dp.toPx() }
+
+                /** The index of the line at [y] in the list's own coordinates, the nearest one for a gap or outside the list. */
+                fun lineAt(y: Float): Int? {
+                    val visible = listState.layoutInfo.visibleItemsInfo
+                    return visible.firstOrNull { y < it.offset + it.size + spacingPx / 2 }?.index ?: visible.lastOrNull()?.index
+                }
+
                 LazyColumn(
+                    state = listState,
+                    // Scrolling would take the drag over from the selection once the finger moves.
+                    userScrollEnabled = !dragging,
+                    modifier = Modifier
+                        .pointerInput(Unit) {
+                            // A tap starts a selection, or moves the end of the one there is.
+                            detectTapGestures { offset ->
+                                val line = lineAt(offset.y) ?: return@detectTapGestures
+                                if (selectionStart == null) selectionStart = line
+                                selectionEnd = line
+                            }
+                        }
+                        .pointerInput(Unit) {
+                            detectDragGesturesAfterLongPress(
+                                onDragStart = { offset ->
+                                    val line = lineAt(offset.y)
+                                    selectionStart = line
+                                    selectionEnd = line
+                                    dragging = line != null
+                                },
+                                onDragEnd = { dragging = false },
+                                onDragCancel = { dragging = false },
+                                onDrag = { change, _ ->
+                                    change.consume()
+                                    val y = change.position.y
+                                    lineAt(y)?.let { selectionEnd = it }
+                                    // Near the top or bottom edge, keep scrolling so the selection can grow past the screen.
+                                    when {
+                                        y < edgePx -> scope.launch { listState.scrollBy(-24f) }
+                                        y > size.height - edgePx -> scope.launch { listState.scrollBy(24f) }
+                                    }
+                                },
+                            )
+                        },
                     contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     itemsIndexed(shown) { index, entry ->
                         val highlight = if (selected != null && index in selected) theme.primary.copy(alpha = 0.2f) else Color.Transparent
-                        Box(
-                            Modifier
-                                .fillMaxWidth()
-                                .background(highlight)
-                                .clickable {
-                                    if (selectionStart == null || selectionEnd != null) {
-                                        selectionStart = index
-                                        selectionEnd = null
-                                    } else {
-                                        selectionEnd = index
-                                    }
-                                },
-                        ) { LogLine(entry) }
+                        Box(Modifier.fillMaxWidth().background(highlight)) { LogLine(entry) }
                     }
                 }
             }
