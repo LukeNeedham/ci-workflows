@@ -29,6 +29,26 @@ service never stayed on. The reason is the restricted state above, which the wri
 What an app does instead: nothing in the app. It is updated through AppHub (or another installer that uses sessions). If the user says accessibility is off after an
 update, the update was installed from a file: install it through AppHub, or allow restricted settings once in the app info.
 
+## What the library gives: `AccessibilitySetup`
+
+In `com.lukeneedham.common.accessibility` (Android only), for the setup screen of an app with an accessibility service:
+
+| | |
+|---|---|
+| `AccessibilitySetup.isEnabled(context, MyService::class.java)` | Whether the service is on. Replaces the app's own copy of the `enabled_accessibility_services` check |
+| `AccessibilitySetup.openSettings(context)` | Opens Settings > Accessibility |
+| `AccessibilitySetup.openAppInfo(context)` | Opens the app info, for "Allow restricted settings" |
+
+**Not switched on for every app:** the library declares no service, receiver or permission for it in its manifest, and the object does nothing until an app calls it, so an app
+without accessibility services is not affected (R8 drops it). It cannot switch the service on: nothing can, see above.
+
+## Checklist for an app with an accessibility service
+
+1. Use `AccessibilitySetup` for the setup screen, and do not write the check or the intents again in the app.
+2. **Document the install method in the app's `readme.yml` (a step) and in its `docs`:** update the app through AppHub, which installs through `PackageInstaller` sessions, so the accessibility service stays on across updates.
+   An update installed from a file switches it off, and the user then switches it on again by hand (and allows restricted settings once).
+3. No receiver, no `WRITE_SECURE_SETTINGS`, no retries, no warning about a missing permission (the ⛔ section above).
+
 ## Something else: the "restricted settings" detour
 
 The same restricted state, seen on a first install from a file: the accessibility switch is greyed out until "Allow restricted settings" is chosen on the app info page.
