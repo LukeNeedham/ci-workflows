@@ -193,6 +193,6 @@ below are enough.
 - **⛔ Never try to switch an app's accessibility services back on from the app after an update.** It does not work, even with the `WRITE_SECURE_SETTINGS` adb permission
   and an update receiver (tried in Bar and Android-Dock: the system undoes every write). The cause is that an app installed from a file is "restricted" on Android 13+; an app
   installed through a `PackageInstaller` session (AppHub, an app store, `adb install`) keeps its accessibility service on across updates. So: no receiver, no adb grant, no retries,
-  no "missing permission" warning. Update through AppHub, and say so in the app's `readme.yml`. For the setup screen use the library's `AccessibilitySetup` (`isEnabled`, `openSettings`, `openAppInfo`), not a copy. Details: `docs/accessibility.md`.
+  no "missing permission" warning. Update through AppHub, and say so in the app's `readme.yml`. Details: `docs/accessibility.md`.
 - "Update all consuming apps" means every app in `apps.json` of `ci-workflows`: bump `common` in each, one PR per
   app.
