@@ -49,6 +49,14 @@ SESSION_START, SESSION_END = "<!-- session -->", "<!-- /session -->"
 PROBLEM_START, PROBLEM_END = "<!-- problem -->", "<!-- /problem -->"
 
 
+# The PRs that CI itself opens (the sync of the apps, the bump of `common`) write their own description and have no session: they have no file
+EXEMPT_PREFIXES = ("sync/", "bump/")
+
+
+def is_exempt(branch):
+    return branch.startswith(EXEMPT_PREFIXES)
+
+
 def path_of(branch):
     return f"PRs/{branch}/pr.json"
 
@@ -321,6 +329,9 @@ def description_of(args, get=None):
 
 def update(args):
     """Writes the description. A file with a problem does not fail this (the build goes on): `check` does."""
+    if is_exempt(args.branch):
+        print(f"{args.branch} is a PR of CI's own: its description is not generated.")
+        return 0
     problems = []
 
     def change(_body):
@@ -337,6 +348,8 @@ def update(args):
 
 def regenerate(repo, pr, branch, sha):
     """Writes the description of the PR again, for a change of what it is made from (the previews of main moved)."""
+    if is_exempt(branch):
+        return 0
     from app_id import app_id
     args = argparse.Namespace(repo=repo, pr=str(pr), branch=branch, sha=sha, app_id=app_id(repo), state=None, web=False)
     return update(args)
@@ -344,6 +357,8 @@ def regenerate(repo, pr, branch, sha):
 
 def check(args):
     """Fails, with an error annotation, when the file of the PR is missing or wrong, so that whoever watches CI sees it."""
+    if is_exempt(args.branch):
+        return 0
     _, problem = parse_file(read_file(args.repo, args.branch, args.sha), args.branch)
     if problem:
         print(f"::error title=PR description cannot be made::{problem}")

@@ -83,3 +83,6 @@ sources give the same description, whenever and by whichever job:
 - Two jobs can write at once, so `modify` reads the description after its write and, if another job replaced it, makes it again
   from the sources as they are then (five attempts).
 - `PRs/<branch>/` is **kept after the PR is merged**, as a small record (a few hundred bytes) of what each PR was for.
+
+**The PRs of CI itself** (branches `sync/` and `bump/`, opened by `sync_apps.py` and `bump_common.py` with the owner's token, so they are not a bot's)
+are exempt: no `pr.json`, no generated description, no failing check, and no session link check. They write their own description.

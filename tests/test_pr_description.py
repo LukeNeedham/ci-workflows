@@ -245,6 +245,18 @@ class UpdateTest(unittest.TestCase):
         self.assertNotIn("an old description", written[0])
 
 
+class ExemptTest(unittest.TestCase):
+    def test_the_sync_and_bump_prs_of_ci_are_left_alone(self):
+        import argparse
+        from unittest import mock
+        for branch in ("sync/ci-workflows", "bump/common"):
+            args = argparse.Namespace(repo="o/r", pr="5", branch=branch, sha="s", app_id="x", state=None, web=False)
+            with mock.patch.object(p, "write_body") as write, mock.patch.object(p, "read_file", return_value=None):
+                self.assertEqual((0, 0), (p.update(args), p.check(args)))
+                write.assert_not_called()
+        self.assertFalse(p.is_exempt("claude/sync/x"))
+
+
 class CheckTest(unittest.TestCase):
     def check(self, text):
         import argparse

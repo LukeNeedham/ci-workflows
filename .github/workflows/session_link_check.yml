@@ -11,7 +11,8 @@ on:
 
 jobs:
   session-link:
-    if: github.event.pull_request.user.type != 'Bot'
+    # The sync and bump PRs of CI (branches sync/ and bump/) are opened with the owner's token, so they are no bot's, but have no session
+    if: github.event.pull_request.user.type != 'Bot' && !startsWith(github.head_ref, 'sync/') && !startsWith(github.head_ref, 'bump/')
     runs-on: ubuntu-latest
     timeout-minutes: 1
     permissions:
