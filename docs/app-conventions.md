@@ -84,6 +84,15 @@ The layout is in the template catalog,
 [`templates/new-app/gradle/libs.versions.toml.tmpl`](../templates/new-app/gradle/libs.versions.toml.tmpl). Moving an
 app that still has versions elsewhere is a move, not an upgrade: keep the versions, the dependency tree must not change.
 
+### The version of `common`
+
+The version of the shared library lives in **one place in every app**: the `common` entry under `[versions]` of
+`gradle/libs.versions.toml`, used through the library entry `common = { module = "com.lukeneedham:common", version.ref = "common" }`
+as `implementation(libs.common)`. Never a string in a build file (`"com.lukeneedham:common:1.0.0"`), never a constant in
+`buildSrc`. CI bumps a non-breaking release of `common` in every app by an auto-merge PR
+([bump-common.md](bump-common.md)), and it finds the version only there: an app that keeps it elsewhere is
+reported as needing a person. An app with no version catalog yet gets one with just these two entries.
+
 ## Strings
 
 **All user-visible text lives in `strings.xml`.** No hard-coded text in composables, ViewModels or

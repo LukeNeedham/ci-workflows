@@ -57,8 +57,9 @@ pages to the navigation.
 
 ## Releasing
 
-Run **Library Release** (Actions tab) with a version like `0.1.0`. It tests, publishes the
-artifacts to the `gh-pages` branch, and creates the release `common-0.1.0`. Pull requests that
+Run **Library Release** (Actions tab) and choose `patch`, `minor` or `major` ([semver](bump-common.md#versions)). It
+tests, publishes the artifacts to the `gh-pages` branch, and creates the release `common-<version>`; for a
+non-breaking release it then opens the [auto-merge PRs that bump the apps](bump-common.md). Pull requests that
 touch `common/` are checked by **Library CI**. A published version cannot be overwritten.
 
 One-time setup: Settings > Pages > Source "Deploy from a branch", branch `gh-pages`, folder `/ (root)`.

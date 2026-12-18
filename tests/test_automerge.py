@@ -91,6 +91,13 @@ class MergeTest(unittest.TestCase):
         self.assertEqual(1, run({"api repos/o/r/pulls/5": (1, "")})[0])
 
 
+class BumpBranchTest(unittest.TestCase):
+    def test_a_bump_pr_may_be_merged_too(self):
+        pr = {"state": "open", "title": a.TITLE_TAG + " Bump common to 1.1.0",
+              "head": {"ref": a.BUMP_BRANCH, "sha": "b" * 40, "repo": {"full_name": "o/r"}}}
+        self.assertIsNone(a.skip_reason(pr, "o/r"))
+
+
 class SyncAgreementTest(unittest.TestCase):
     def test_the_sync_pushes_the_branch_that_the_merge_expects(self):
         self.assertEqual(a.SYNC_BRANCH, sync_apps.BRANCH)

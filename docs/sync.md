@@ -13,6 +13,8 @@ Claude: nothing needs to remember to copy anything.
 | The wishlist | `wishlist/.gitkeep` ([wishlist.md](wishlist.md)) | Created only when the app has no `wishlist/` directory, or it is empty. Never touched once it has items |
 | A note for Claude | A block in the app's `CLAUDE.md`, between `ci-workflows:begin` and `ci-workflows:end` | Replaced each time. Also tells Claude to always paste the PR's AppHub link into the chat when work completes, and to answer the Stop hook's git warnings with `git fetch origin` and nothing else (`CLAUDE.md` is always loaded, unlike the skill). The old "copy the skill by hand" line is replaced by it. The rest of `CLAUDE.md` is the app's |
 
+The bump of `common` ([bump-common.md](bump-common.md)) uses the same token, tag and merge job, from its own branch `bump/common`.
+
 Not synced: the app's `readme.yml`, which is handwritten, and its `README.md`, which the PR build generates from it
 ([readme.md](readme.md)); the sync only reports, in its run summary, which apps have no valid `readme.yml`. Also not
 synced: the library version, and anything else in the app.

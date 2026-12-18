@@ -63,7 +63,8 @@ In this order. Every step can be repeated, so a run that stopped half way is fin
      Multiplatform, Navigation 3 (the JetBrains artifacts) and the lifecycle, Koin, Coil 3, `kotlinx.serialization`, the
      coroutines, `kotlinx-datetime` and the shared library. In `androidMain`, as they are not for every target: activity-compose,
      Koin's Android part, Room (with KSP, `kspAndroid`), DataStore, Media3 and the coroutines'
-     Android part. There is no Ktor, no OkHttp engine and no `INTERNET` permission: the optional skill
+     Android part. The shared library's version is the `common` entry of `gradle/libs.versions.toml` (`libs.common`), the one place
+     the [bump of `common`](bump-common.md) looks. There is no Ktor, no OkHttp engine and no `INTERNET` permission: the optional skill
      [`networking-setup`](../skills/networking-setup/SKILL.md) adds them to an app that needs the network; they move to the source set of the targets that have them. Release builds are minified, with the keep rules
      (`proguard-rules.pro`);
    - **`App`** and **`MainActivity`**, as above;

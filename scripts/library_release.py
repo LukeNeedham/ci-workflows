@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """The checks and git steps of the library release workflow (library_release.yml), run in this repo's checkout.
 
+    python3 scripts/library_release.py resolve-version --bump minor [--version 1.0.0]   (prints version=X.Y.Z as a step output)
     python3 scripts/library_release.py check-version --version 0.7.0
     python3 scripts/library_release.py ensure-gh-pages            (uses GITHUB_SHA)
     python3 scripts/library_release.py check-unpublished --version 0.7.0
@@ -14,7 +15,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from ghactions import error
+from ghactions import error, output
 from release import is_semver
 
 BOT = ("github-actions[bot]", "41898282+github-actions[bot]@users.noreply.github.com")
@@ -30,6 +31,45 @@ def git(*args, check=True, cwd=None):
 def as_bot(cwd=None):
     git("config", "user.name", BOT[0], cwd=cwd)
     git("config", "user.email", BOT[1], cwd=cwd)
+
+
+BUMPS = ("patch", "minor", "major")
+TAG_PREFIX = "common-"
+
+
+def latest_version(tags):
+    """The highest X.Y.Z among the release tags (`common-X.Y.Z`, or `refs/tags/common-X.Y.Z` as ls-remote prints), or None."""
+    versions = []
+    for tag in tags:
+        name = tag.rsplit("/", 1)[-1]
+        if name.startswith(TAG_PREFIX) and is_semver(name[len(TAG_PREFIX):]):
+            versions.append(tuple(int(n) for n in name[len(TAG_PREFIX):].split(".")))
+    return ".".join(map(str, max(versions))) if versions else None
+
+
+def next_version(latest, bump):
+    """The version after [latest] (None for a first release, which is 0.1.0) for a patch, minor or major bump."""
+    if latest is None:
+        return "0.1.0"
+    major, minor, patch = (int(n) for n in latest.split("."))
+    if bump == "major":
+        return f"{major + 1}.0.0"
+    if bump == "minor":
+        return f"{major}.{minor + 1}.0"
+    return f"{major}.{minor}.{patch + 1}"
+
+
+def resolve_version(bump, version=None, tags=None):
+    """Prints the version to release as the step output `version`: [version] when given, else the next one for [bump]."""
+    if not version:
+        if tags is None:
+            listed = git("ls-remote", "--tags", "origin", f"{TAG_PREFIX}*", check=False).stdout.split("\n")
+            tags = [line.split("\t")[-1] for line in listed if line]
+        version = next_version(latest_version(tags), bump)
+    if check_version(version):
+        return 1
+    output("version", version)
+    return 0
 
 
 def check_version(version):
@@ -79,11 +119,16 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("ensure-gh-pages")
+    resolve = commands.add_parser("resolve-version")
+    resolve.add_argument("--bump", choices=BUMPS, default="minor")
+    resolve.add_argument("--version", default="")
     for name in ("check-version", "check-unpublished", "push"):
         commands.add_parser(name).add_argument("--version", required=True)
     a = parser.parse_args()
     try:
-        if a.command == "check-version":
+        if a.command == "resolve-version":
+            code = resolve_version(a.bump, a.version)
+        elif a.command == "check-version":
             code = check_version(a.version)
         elif a.command == "ensure-gh-pages":
             code = ensure_gh_pages(os.environ["GITHUB_SHA"])

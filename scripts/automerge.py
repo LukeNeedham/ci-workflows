@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Merges the sync PR of ci-workflows once the checks of its run have passed (the `automerge` job of android_pr.yml).
+"""Merges the PRs that ci-workflows opens in the apps (the sync, and the bump of `common`) once the checks of its run have passed (the `automerge` job of android_pr.yml).
 
     python3 automerge.py --repo R --pr N --run-sha SHA
 
 Uses GH_TOKEN, which must be a token of the owner: a merge made with the workflow token starts no workflow, so
 build_main.yml would not run on the merged commit.
 
-It merges only a PR that is open, from a branch of the same repo, called SYNC_BRANCH and titled with TITLE_TAG, and
+It merges only a PR that is open, from a branch of the same repo, called SYNC_BRANCH or BUMP_BRANCH and titled with TITLE_TAG, and
 only when the PR is still the one the run checked: the head of the run (--run-sha) must be an ancestor of the head
 now. CI adds commits of its own to the PR branch (the README, the screenshots), which keeps it so; a new sync, which
 force-pushes the branch, does not, and the run of that push merges it instead. Anything else is skipped with a notice.
@@ -24,6 +24,9 @@ from ghactions import error
 # sync_apps.py puts this at the start of the title of the PRs it opens, and pushes them from this branch
 TITLE_TAG = "[auto-merge]"
 SYNC_BRANCH = "sync/ci-workflows"
+# bump_common.py pushes its PRs from this branch
+BUMP_BRANCH = "bump/common"
+BRANCHES = (SYNC_BRANCH, BUMP_BRANCH)
 
 # The states of a comparison of the run's head with the head now, in which the PR is still what the run checked
 SAME_PR = ("ahead", "identical")
@@ -39,8 +42,8 @@ def skip_reason(pr, repo):
         return f"the PR is {pr['state']}"
     if not pr["title"].startswith(TITLE_TAG):
         return f"the title does not start with {TITLE_TAG}"
-    if pr["head"]["ref"] != SYNC_BRANCH:
-        return f"the branch is {pr['head']['ref']}, not {SYNC_BRANCH}"
+    if pr["head"]["ref"] not in BRANCHES:
+        return f"the branch is {pr['head']['ref']}, not {' or '.join(BRANCHES)}"
     if (pr["head"]["repo"] or {}).get("full_name") != repo:
         return "the branch is not in this repo"
     return None
