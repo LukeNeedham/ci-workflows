@@ -2,8 +2,8 @@
 """Bumps the `common` library in every kmp app of apps.json to a released version, as one standing PR per app.
 
 For each kmp app it reads the version of `com.lukeneedham:common` the app uses and compares it with the released
-version (docs/bump-common.md). A **non-breaking** update, the same major version of 1.0.0 or later, is made on the
-branch `bump/common` and opened as a PR titled `[auto-merge] Bump common to X.Y.Z`, which the `automerge` job of the
+version (docs/bump-common.md). It reads and writes the `common` entry of gradle/libs.versions.toml, where every app keeps it. A **non-breaking** update, the same major version of 1.0.0 or later, is made on the
+branch `bump/common` and opened as a PR titled `[auto-merge] Bump common` (a fixed title: a newer release updates the PR that is open), which the `automerge` job of the
 app's PR workflow merges once every job has passed. A **breaking** update (another major version, or any version
 before 1.0.0, where a minor version may break) is left alone and reported: it needs a person.
 
@@ -28,56 +28,42 @@ from automerge import BUMP_BRANCH, TITLE_TAG
 from release import is_semver
 from sync_apps import api, git, load_apps
 
-PR_TITLE = f"{TITLE_TAG} Bump common to "
+# A fixed title, like the branch: a newer release updates the PR that is open instead of opening another
+PR_TITLE = f"{TITLE_TAG} Bump common"
 VERSION = r"[0-9]+\.[0-9]+\.[0-9]+"
 # The version catalog of an app: `common = "0.12.0"` under [versions], used by `version.ref = "common"`
 CATALOG = Path("gradle/libs.versions.toml")
 CATALOG_LINE = re.compile(rf'(?m)^(common\s*=\s*"){VERSION}(?=")')
-# An app with no catalog entry writes the coordinates inline: "com.lukeneedham:common:0.12.0"
-INLINE = re.compile(rf"(com\.lukeneedham:common:){VERSION}")
-SKIPPED_DIRS = {"build", ".gradle", ".git", "node_modules"}
 
 
 def parse(version):
     return tuple(int(part) for part in version.split("."))
 
 
-def build_files(root):
-    """The Gradle and buildSrc files that may name the dependency, without build output."""
-    for path in sorted(Path(root).rglob("*")):
-        if not path.is_file() or SKIPPED_DIRS & set(path.relative_to(root).parts):
-            continue
-        if path.name.endswith((".gradle", ".gradle.kts")) or "buildSrc" in path.relative_to(root).parts and path.suffix == ".kt":
-            yield path
-
-
 def find_version(root):
-    """Where the app sets the version of `common`: a list of (file, current version), empty when it has no `common`."""
-    root = Path(root)
-    catalog = root / CATALOG
-    if catalog.is_file():
-        match = CATALOG_LINE.search(catalog.read_text())
-        if match and "com.lukeneedham:common" in catalog.read_text():
-            return [(CATALOG, re.search(VERSION, match.group(0)).group(0))]
-    found = []
-    for path in build_files(root):
-        for match in INLINE.finditer(path.read_text()):
-            found.append((path.relative_to(root), re.search(VERSION, match.group(0)).group(0)))
-    return found
+    """The version of `common` in the app's version catalog, as [(file, version)]. Empty when the app does not keep it
+    there (docs/app-conventions.md says every app does), so the app needs a person."""
+    catalog = Path(root) / CATALOG
+    if not catalog.is_file():
+        return []
+    text = catalog.read_text()
+    match = CATALOG_LINE.search(text)
+    if not match or "com.lukeneedham:common" not in text:
+        return []
+    return [(CATALOG, re.search(VERSION, match.group(0)).group(0))]
 
 
 def set_version(root, version):
-    """Writes [version] where find_version found it. Returns the files that changed."""
-    root = Path(root)
-    changed = []
-    for relative, _ in find_version(root):
-        path = root / relative
-        text = path.read_text()
-        new = (CATALOG_LINE if relative == CATALOG else INLINE).sub(rf"\g<1>{version}", text)
-        if new != text:
-            path.write_text(new)
-            changed.append(str(relative))
-    return changed
+    """Writes [version] into the catalog. Returns the files that changed."""
+    path = Path(root) / CATALOG
+    if not find_version(root):
+        return []
+    text = path.read_text()
+    new = CATALOG_LINE.sub(rf"\g<1>{version}", text)
+    if new == text:
+        return []
+    path.write_text(new)
+    return [str(CATALOG)]
 
 
 def decide(current, new, force=False):
@@ -95,7 +81,7 @@ def decide(current, new, force=False):
 
 def pr_body(current, version):
     return (
-        f"Bumps `common` from {current} to {version}, a non-breaking update: it has the same major version "
+        f"Bumps `common` to {version} (it was {current} when this was opened), a non-breaking update: it has the same major version "
         f"(see [bump-common.md](https://github.com/LukeNeedham/ci-workflows/blob/main/docs/bump-common.md)).\n\n"
         f"Opened by ci-workflows' `bump_common.yml` and merged by the `automerge` job once every job has passed. "
         f"A failed job leaves it open for you.\n"
@@ -110,7 +96,7 @@ def bump_remote(app, version, token, dry_run, work, force=False):
     git(work, "clone", "--quiet", "--depth", "1", f"{base}/{repo}.git", str(checkout), token=token)
     found = find_version(checkout)
     if not found:
-        return f"{repo}: has no common dependency"
+        return f"{repo}: NEEDS A PERSON, {CATALOG} has no `common` entry (docs/app-conventions.md)"
     versions = {v for _, v in found}
     if len(versions) > 1:
         return f"{repo}: NEEDS A PERSON, common has several versions ({', '.join(sorted(versions))})"
@@ -129,7 +115,7 @@ def bump_remote(app, version, token, dry_run, work, force=False):
     git(checkout, "push", "--quiet", "--force", "origin", BUMP_BRANCH, token=token)
     default = api(token, "GET", f"/repos/{repo}")["default_branch"]
     owner = repo.split("/")[0]
-    title = PR_TITLE + version
+    title = PR_TITLE
     open_prs = api(token, "GET", f"/repos/{repo}/pulls?state=open&head={owner}:{BUMP_BRANCH}")
     if open_prs:
         api(token, "PATCH", f"/repos/{repo}/pulls/{open_prs[0]['number']}", {"title": title, "body": pr_body(current, version)})

@@ -42,32 +42,20 @@ class FindAndSetVersion(App):
         self.assertIn('common = "1.2.3"', text)
         self.assertIn('agp = "8.5.0"', text)
 
-    def test_an_inline_dependency_in_a_build_file_is_found_and_replaced(self):
+    def test_an_inline_dependency_is_not_where_the_version_lives(self):
         self.write("app/build.gradle.kts", 'dependencies { implementation("com.lukeneedham:common:0.11.0") }\n')
 
-        self.assertEqual([(Path("app/build.gradle.kts"), "0.11.0")], b.find_version(self.dir))
-        b.set_version(self.dir, "1.0.1")
-        self.assertIn('"com.lukeneedham:common:1.0.1"', (self.dir / "app/build.gradle.kts").read_text())
-
-    def test_a_dependency_in_buildsrc_is_found(self):
-        self.write("buildSrc/src/main/kotlin/deps.kt", 'const val common = "com.lukeneedham:common:0.8.0"\n')
-
-        self.assertEqual("0.8.0", b.find_version(self.dir)[0][1])
-        b.set_version(self.dir, "0.9.0")
-        self.assertIn("com.lukeneedham:common:0.9.0", (self.dir / "buildSrc/src/main/kotlin/deps.kt").read_text())
+        self.assertEqual([], b.find_version(self.dir))
+        self.assertEqual([], b.set_version(self.dir, "1.0.1"))
+        self.assertIn("0.11.0", (self.dir / "app/build.gradle.kts").read_text())
 
     def test_a_catalog_with_a_common_that_is_not_ours_is_not_touched(self):
         self.write("gradle/libs.versions.toml", '[versions]\ncommon = "9.9.9"\n[libraries]\nx = "a:b:1"\n')
 
         self.assertEqual([], b.find_version(self.dir))
 
-    def test_build_output_is_not_searched(self):
-        self.write("app/build/x.gradle.kts", '"com.lukeneedham:common:0.1.0"')
-
-        self.assertEqual([], b.find_version(self.dir))
-
     def test_an_app_with_no_common_has_nothing_to_bump(self):
-        self.write("app/build.gradle.kts", "plugins {}\n")
+        self.write("gradle/libs.versions.toml", "[versions]\nagp = \"8.5.0\"\n")
 
         self.assertEqual([], b.find_version(self.dir))
         self.assertEqual([], b.set_version(self.dir, "1.0.0"))
@@ -104,8 +92,11 @@ class Decide(unittest.TestCase):
 
 class Agreement(unittest.TestCase):
     def test_the_pr_is_one_that_the_automerge_job_merges(self):
-        self.assertTrue((b.PR_TITLE + "1.0.0").startswith(automerge.TITLE_TAG))
+        self.assertTrue(b.PR_TITLE.startswith(automerge.TITLE_TAG))
         self.assertIn(b.BUMP_BRANCH, automerge.BRANCHES)
+
+    def test_the_title_is_fixed_so_that_a_newer_release_updates_the_open_pr(self):
+        self.assertNotRegex(b.PR_TITLE, r"[0-9]")
 
     def test_the_bump_branch_is_not_the_sync_branch(self):
         self.assertNotEqual(automerge.BUMP_BRANCH, sync_apps.BRANCH)

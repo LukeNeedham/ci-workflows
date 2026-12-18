@@ -22,13 +22,16 @@ is on `0.x`.
 `library_release.yml` calls [`bump_common.yml`](../.github/workflows/bump_common.yml), which runs
 [`scripts/bump_common.py`](../scripts/bump_common.py). For each `kmp` app of `apps.json` it:
 
-1. Reads the version of `com.lukeneedham:common` the app uses: the `common` entry of `gradle/libs.versions.toml`, or,
-   in an app without one, the inline `com.lukeneedham:common:X.Y.Z` of a Gradle or `buildSrc` file.
+1. Reads the version of `common` the app uses: the `common` entry under `[versions]` of `gradle/libs.versions.toml`,
+   the one place every app keeps it ([app-conventions.md](app-conventions.md#the-version-of-common)). An app that keeps
+   it elsewhere is reported as needing a person: move it to the catalog.
 2. Decides. It makes the update when the new version is higher, **the app is on 1.0.0 or later and the major version
    is the same**. Skipping several releases is fine: the major is the same, so none of them was breaking.
 3. Otherwise it changes nothing and says `NEEDS A PERSON` in the run summary, with the reason.
 4. Pushes the branch `bump/common` (force-pushed: it belongs to the bump) and opens a PR titled
-   `[auto-merge] Bump common to X.Y.Z`, or updates the one that is open.
+   `[auto-merge] Bump common`, or updates the one that is open. Branch and title are fixed, so there is never more than
+   one bump PR per app: a newer release replaces the version in the PR that is still open (the version is in the commit and
+   the description).
 
 The PR is merged by the `automerge` job of the app's PR workflow, once every job has passed, exactly as the
 [sync PRs](sync.md#merging-the-prs) are. A failed build leaves it open, and the PR then needs a person.
@@ -47,5 +50,5 @@ updates that are breaking: this is how the apps get the first `1.0.0`, or a new 
 done. The script can run locally too (`--dry-run` shows what it would do and pushes nothing). It needs `SYNC_TOKEN`,
 the same secret as the [sync](sync.md).
 
-There is no schedule: an app that was missed (a build that failed, so its PR is open, or a new app) is caught by the
+There is no schedule: the bump runs only when a release is published (or by hand). An app that was missed is caught by the
 next release, or by running the workflow by hand.
