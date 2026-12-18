@@ -23,3 +23,4 @@
   `git fetch origin` and check again, and do nothing else. CI pushes commits of its own to a PR branch after you push (the README,
   the screenshots), so your local copy of the remote branch is out of date and Git thinks commits are local only. Never amend, rebase or force-push to silence
   the hook, never edit the hook, and do not write about it at length. It reaches the apps through the managed `CLAUDE.md` block.
+- **PR descriptions are generated** from `PRs/<branch>/pr.json` of the app by CI: [`docs/pr-description.md`](docs/pr-description.md).
