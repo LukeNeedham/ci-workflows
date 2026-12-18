@@ -58,7 +58,8 @@ jobs:
           REPO: ${{ github.repository }}
         run: echo "id=$(python3 "$CI_SCRIPTS/app_id.py" --repo "$REPO")" >> "$GITHUB_OUTPUT"
 
-      # The description of the PR (scripts/pr_description.py): built from PRs/<branch>/pr.json and the state of this build
+      # The description of the PR (scripts/pr_description.py) is made from its sources, the check of this job among them: this shows the
+      # build in progress. The finished build is shown by the job `description-final` of android_pr.yml, once this job is done.
       - name: Show the build in progress in the PR description
         if: github.event_name == 'pull_request'
         shell: bash
@@ -70,7 +71,7 @@ jobs:
           python3 "$CI_SCRIPTS/pr_description.py" update
           --repo "${{ github.repository }}" --pr "${{ github.event.pull_request.number }}"
           --branch "$BRANCH" --sha "${{ github.event.pull_request.head.sha }}"
-          --app-id "${{ steps.appid.outputs.id }}" --state "building"
+          --app-id "${{ steps.appid.outputs.id }}"
 
       - uses: actions/checkout@v4
 
@@ -112,6 +113,21 @@ jobs:
           body: "Debug build generated automatically from branch: ${{ github.head_ref || github.ref_name }} at ${{ steps.meta.outputs.time }}"
           prerelease: true
           draft: false
+
+      # The APK is out: show it at once, without waiting for the previews and the screenshots that come after it. The description is made from
+      # its sources, and the release of this run is one of them (the check of this job has not ended yet, the APK has).
+      - name: Show the APK in the PR description
+        if: github.event_name == 'pull_request'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          # A branch name is chosen by whoever pushes it: never put it in the script itself
+          BRANCH: ${{ github.head_ref }}
+        run: >
+          python3 "$CI_SCRIPTS/pr_description.py" update
+          --repo "${{ github.repository }}" --pr "${{ github.event.pull_request.number }}"
+          --branch "$BRANCH" --sha "${{ github.event.pull_request.head.sha }}"
+          --app-id "${{ steps.appid.outputs.id }}"
 
       # The Android jar of Robolectric stays between runs: Maven Central rate limits the runners (docs/previews.md)
       - uses: LukeNeedham/ci-workflows/.github/actions/robolectric-cache@main
@@ -162,43 +178,3 @@ jobs:
           python3 "$CI_SCRIPTS/previews.py" pr --repo "${{ github.repository }}" --pr "${{ github.event.pull_request.number }}"
           --tag "${{ steps.meta.outputs.tag }}" --sha "${{ github.event.pull_request.head.sha }}"
           --base "${{ github.event.pull_request.base.ref }}"
-
-      - name: Show the finished build in the PR description
-        if: github.event_name == 'pull_request' && success()
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-          # A branch name is chosen by whoever pushes it: never put it in the script itself
-          BRANCH: ${{ github.head_ref }}
-        run: >
-          python3 "$CI_SCRIPTS/pr_description.py" update
-          --repo "${{ github.repository }}" --pr "${{ github.event.pull_request.number }}"
-          --branch "$BRANCH" --sha "${{ github.event.pull_request.head.sha }}"
-          --app-id "${{ steps.appid.outputs.id }}" --state "succeeded"
-
-      # Don't leave the description claiming a build is in progress if the job dies
-      # A run cancelled by a newer push must stay quiet: the newer run owns the description now.
-      # Only a run cancelled by hand (head commit unchanged) reports "cancelled".
-      - name: Check whether a newer push superseded this run
-        id: superseded
-        if: github.event_name == 'pull_request' && cancelled()
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-          RUN_SHA: ${{ github.event.pull_request.head.sha }}
-        run: python3 "$CI_SCRIPTS/pr_releases.py" superseded --repo "$REPO" --pr "$PR_NUMBER" --sha "$RUN_SHA"
-
-      - name: Show the failed build in the PR description
-        if: github.event_name == 'pull_request' && (failure() || (cancelled() && steps.superseded.outputs.superseded != 'true'))
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-          # A branch name is chosen by whoever pushes it: never put it in the script itself
-          BRANCH: ${{ github.head_ref }}
-        run: >
-          python3 "$CI_SCRIPTS/pr_description.py" update
-          --repo "${{ github.repository }}" --pr "${{ github.event.pull_request.number }}"
-          --branch "$BRANCH" --sha "${{ github.event.pull_request.head.sha }}"
-          --app-id "${{ steps.appid.outputs.id }}" --state "${{ job.status == 'cancelled' && 'cancelled' || 'failed' }}"

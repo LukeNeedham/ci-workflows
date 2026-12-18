@@ -98,9 +98,16 @@ class SyncApp(unittest.TestCase):
 
     def test_every_app_gets_every_caller_including_the_release_one(self):
         s.sync_callers(self.dir, "kmp")
-        for name in ("trigger_on_pull_request.yml", "build_main.yml", "delete_prereleases.yml", "release.yml", "check_session_link.yml"):
+        for name in ("trigger_on_pull_request.yml", "build_main.yml", "delete_prereleases.yml", "release.yml"):
             self.assertTrue((self.dir / ".github/workflows" / name).is_file(), name)
         self.assertEqual(sorted(p.name for p in (TOOLS / "callers").glob("*.yml")), sorted(s.CALLERS))
+
+    def test_a_caller_that_is_retired_is_deleted_from_the_app(self):
+        old = self.dir / ".github/workflows/check_session_link.yml"
+        old.parent.mkdir(parents=True, exist_ok=True)
+        old.write_text("old")
+        self.assertIn(".github/workflows/check_session_link.yml", s.sync_callers(self.dir, "kmp"))
+        self.assertFalse(old.exists())
 
     def test_the_skill_is_mirrored_and_stray_files_go(self):
         self.write(".claude/skills/lukeneedham-conventions/SKILL.md", "old")
@@ -130,7 +137,7 @@ class SyncApp(unittest.TestCase):
         changed = s.sync_app(self.dir, "next-js")
 
         self.assertIn(".claude/skills/next-js-conventions/SKILL.md", changed)
-        self.assertEqual(["check_session_link.yml", "web_pr.yml"], sorted(p.name for p in (self.dir / ".github/workflows").iterdir()))
+        self.assertEqual(["web_pr.yml"], sorted(p.name for p in (self.dir / ".github/workflows").iterdir()))
         for name in s.NEXT_JS_CALLERS:
             self.assertEqual(
                 (TOOLS / "callers/next-js" / name).read_bytes(), (self.dir / ".github/workflows" / name).read_bytes())

@@ -161,6 +161,48 @@ jobs:
           SHA: ${{ github.event.pull_request.head.sha }}
         run: python3 "$CI_SCRIPTS/pr_description.py" check --repo "$REPO" --branch "$BRANCH" --sha "$SHA"
 
+  # The description again, once the build is done: it is made from the checks, so the build is in it as it ended (succeeded, failed or
+  # cancelled), with its APK and previews. Nothing in the description depends on who writes it, so this job and the others agree.
+  # A run that a newer push replaced stays quiet: the newer run owns the description now.
+  description-final:
+    needs: [config, build]
+    if: ${{ always() && github.event_name == 'pull_request' && github.event.pull_request.state == 'open' && github.event.action != 'edited' && needs.config.outputs.generate == 'true' }}
+    runs-on: ubuntu-latest
+    concurrency:
+      group: pr-description-${{ github.repository }}-${{ github.event.pull_request.number }}
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: LukeNeedham/ci-workflows/.github/actions/ci-scripts@main
+      - name: Find the AppHub id
+        id: appid
+        env:
+          REPO: ${{ github.repository }}
+        run: echo "id=$(python3 "$CI_SCRIPTS/app_id.py" --repo "$REPO")" >> "$GITHUB_OUTPUT"
+      - name: Check whether a newer push superseded this run
+        id: superseded
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          RUN_SHA: ${{ github.event.pull_request.head.sha }}
+        run: python3 "$CI_SCRIPTS/pr_releases.py" superseded --repo "$REPO" --pr "$PR_NUMBER" --sha "$RUN_SHA"
+      - name: Write the PR description
+        if: steps.superseded.outputs.superseded != 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          BRANCH: ${{ github.head_ref }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+          APP_ID: ${{ steps.appid.outputs.id }}
+        run: >
+          python3 "$CI_SCRIPTS/pr_description.py" update --repo "$REPO" --pr "$PR" --branch "$BRANCH" --sha "$SHA"
+          --app-id "$APP_ID"
+
   build:
     needs: config
     if: needs.config.outputs.generate == 'true'
@@ -183,7 +225,7 @@ jobs:
   # (GENERATED_COMMIT_TOKEN): a merge made with the workflow token starts no workflow, so build_main.yml would not run on
   # the merged commit. Without the secret it only says so. automerge.py checks the PR again before it merges.
   automerge:
-    needs: [config, build, previews, conventions, screenshots, readme, description]
+    needs: [config, build, previews, conventions, screenshots, readme, description, description-final]
     if: >-
       ${{ !cancelled()
       && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled')

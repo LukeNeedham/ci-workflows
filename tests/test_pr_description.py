@@ -183,8 +183,8 @@ def release(tag, created="2026-12-18T09:00:00Z", apk=True):
 
 
 class BuildOfTest(unittest.TestCase):
-    def build(self, checks, override=None, **kwargs):
-        return p.build_of("o/r", "5", "claude/x", SHA, override, fake_github(checks, **kwargs))
+    def build(self, checks, **kwargs):
+        return p.build_of("o/r", "5", "claude/x", SHA, fake_github(checks, **kwargs))
 
     def test_a_finished_build_has_its_run_and_its_apk_from_the_release_of_the_run(self):
         info = self.build({SHA: [check("success")]}, releases=[release("claude-x-77-2")])
@@ -199,14 +199,14 @@ class BuildOfTest(unittest.TestCase):
         self.assertEqual("building", info["state"])
         self.assertIn("claude-x-70-1", info["old_apk"])
 
+    def test_a_build_whose_apk_is_out_has_succeeded_before_its_job_ends(self):
+        info = self.build({SHA: [check(None, status="in_progress")]}, releases=[release("claude-x-77-2", "2026-12-18T09:16:00Z")])
+        self.assertEqual(("succeeded", "18/12/2026 09:16:00 UTC"), (info["state"], info["time"]))
+        self.assertIn("claude-x-77-2/app-debug.apk", info["apk_url"])
+
     def test_failed_and_cancelled_checks_are_failed_and_cancelled(self):
         self.assertEqual("failed", self.build({SHA: [check("failure")]})["state"])
         self.assertEqual("cancelled", self.build({SHA: [check("cancelled")]})["state"])
-
-    def test_the_state_of_the_run_that_is_building_wins_over_its_unfinished_check(self):
-        info = self.build({SHA: [check(None, status="in_progress")]}, override="succeeded", releases=[release("claude-x-77-2")])
-        self.assertEqual("succeeded", info["state"])
-        self.assertIn("claude-x-77-2", info["apk_url"])
 
     def test_a_commit_that_was_not_built_shows_the_build_of_the_commit_before(self):
         info = self.build({SHA: [check("skipped")], OLD: [check("success", run=60)]}, releases=[release("claude-x-60-2")])
@@ -230,8 +230,8 @@ class UpdateTest(unittest.TestCase):
     def test_the_description_is_made_whole_whatever_is_there_and_written_once(self):
         import argparse
         from unittest import mock
-        args = argparse.Namespace(repo="o/r", pr="5", branch="claude/x", sha=SHA, app_id="x", state="succeeded", web=False)
-        get = fake_github({SHA: [check(None, status="in_progress")]}, releases=[release("claude-x-77-2")])
+        args = argparse.Namespace(repo="o/r", pr="5", branch="claude/x", sha=SHA, app_id="x", web=False)
+        get = fake_github({SHA: [check("success")]}, releases=[release("claude-x-77-2")])
         written = []
         with mock.patch.object(p, "read_file", return_value=GOOD), mock.patch.object(p, "read_screenshots", return_value=[]), \
                 mock.patch.object(p, "previews_block", return_value="<!-- previews-diff -->\nP\n" + p.PREVIEWS_END), \
