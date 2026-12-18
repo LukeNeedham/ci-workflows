@@ -106,6 +106,17 @@ compare theirs with ([previews.md](previews.md)). It can also be run by hand fro
 Both releases are replaced in place by every run and are kept by the "delete pre-releases" sweep. The asset of `main-build` is
 `app-debug.apk`; its release notes start with a `commit: <sha>` line, which is what tells a tool which commit the APK is.
 
+## Session link check
+
+[`session_link_check.yml`](../.github/workflows/session_link_check.yml) fails a PR fast (one step, no build) when its description has
+no Claude Code session link (`https://claude.ai/code/session_...`): AppHub lists the session of a PR from that link. It re-runs when the
+description is edited. A PR opened by a bot (the sync, dependabot) is skipped. The logic is
+[`scripts/check_session_link.py`](../scripts/check_session_link.py).
+
+**File:** [`callers/check_session_link.yml`](../callers/check_session_link.yml): copy it, unchanged, to
+`.github/workflows/check_session_link.yml` in your project (every Android app has it, from the sync). To block merging on it, make its
+check required in the branch protection of the app.
+
 ## Setting up a new project
 
 1. Add the project to [`apps.json`](../apps.json): its `name`, `repo`, `id` ([consuming-apps.md](consuming-apps.md#the-apphub-id)) and `stack` (`kmp`; a website is `next-js`, see [next-js-app.md](next-js-app.md)).

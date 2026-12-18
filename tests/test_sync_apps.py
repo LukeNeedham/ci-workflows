@@ -98,7 +98,7 @@ class SyncApp(unittest.TestCase):
 
     def test_every_app_gets_every_caller_including_the_release_one(self):
         s.sync_callers(self.dir, "kmp")
-        for name in ("trigger_on_pull_request.yml", "build_main.yml", "delete_prereleases.yml", "release.yml"):
+        for name in ("trigger_on_pull_request.yml", "build_main.yml", "delete_prereleases.yml", "release.yml", "check_session_link.yml"):
             self.assertTrue((self.dir / ".github/workflows" / name).is_file(), name)
         self.assertEqual(sorted(p.name for p in (TOOLS / "callers").glob("*.yml")), sorted(s.CALLERS))
 
