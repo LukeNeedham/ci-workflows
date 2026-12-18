@@ -1,0 +1,51 @@
+# Bumping `common` in the apps
+
+A release of the shared library ([library.md](library.md#releasing)) reaches the apps **by itself** when it is
+non-breaking. Nobody opens, checks or merges those PRs.
+
+## Versions
+
+`common` follows [semver](https://semver.org). Run **Library Release** and choose the kind:
+
+| Kind | Use it for | The apps |
+|---|---|---|
+| `patch` | A fix that changes no API and no look | Bumped by auto-merge PRs |
+| `minor` | Something added; nothing that was there is removed or behaves differently | Bumped by auto-merge PRs |
+| `major` | Anything an app has to adapt to: a removed or renamed API, a changed signature, a changed behaviour | Not touched: you or Claude update each app |
+
+The version is the next one after the latest `common-<version>` tag; the *version* input sets it by hand instead
+(only for the first `1.0.0`). Before `1.0.0` a minor version may break, so no app is bumped automatically while it
+is on `0.x`.
+
+## What happens after a release
+
+`library_release.yml` calls [`bump_common.yml`](../.github/workflows/bump_common.yml), which runs
+[`scripts/bump_common.py`](../scripts/bump_common.py). For each `kmp` app of `apps.json` it:
+
+1. Reads the version of `com.lukeneedham:common` the app uses: the `common` entry of `gradle/libs.versions.toml`, or,
+   in an app without one, the inline `com.lukeneedham:common:X.Y.Z` of a Gradle or `buildSrc` file.
+2. Decides. It makes the update when the new version is higher, **the app is on 1.0.0 or later and the major version
+   is the same**. Skipping several releases is fine: the major is the same, so none of them was breaking.
+3. Otherwise it changes nothing and says `NEEDS A PERSON` in the run summary, with the reason.
+4. Pushes the branch `bump/common` (force-pushed: it belongs to the bump) and opens a PR titled
+   `[auto-merge] Bump common to X.Y.Z`, or updates the one that is open.
+
+The PR is merged by the `automerge` job of the app's PR workflow, once every job has passed, exactly as the
+[sync PRs](sync.md#merging-the-prs) are. A failed build leaves it open, and the PR then needs a person.
+
+**The gate is a green build.** The previews comparison is a PR comment, not a job, and a preview that shows
+today's date changes on its own at midnight, so it is no gate. Previews in an app must not depend on the date,
+the time or random data.
+
+A major release starts nothing. To update the apps, follow
+[Update all consuming apps](consuming-apps.md#update-all-consuming-apps-to-the-latest-library-version) by hand.
+
+## By hand
+
+*Actions → Bump common → Run workflow*, with a released version, optionally for some apps. *force* also makes the
+updates that are breaking: this is how the apps get the first `1.0.0`, or a new major version once its changes are
+done. The script can run locally too (`--dry-run` shows what it would do and pushes nothing). It needs `SYNC_TOKEN`,
+the same secret as the [sync](sync.md).
+
+There is no schedule: an app that was missed (a build that failed, so its PR is open, or a new app) is caught by the
+next release, or by running the workflow by hand.

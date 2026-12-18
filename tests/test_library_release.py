@@ -35,6 +35,40 @@ class Repo:
         self.dir.cleanup()
 
 
+class NextVersionTest(unittest.TestCase):
+    def test_the_latest_version_is_the_highest_number_not_the_last_string(self):
+        tags = ["refs/tags/common-0.9.0", "refs/tags/common-0.12.0", "refs/tags/common-0.10.1"]
+        self.assertEqual("0.12.0", l.latest_version(tags))
+
+    def test_tags_that_are_not_releases_are_ignored(self):
+        self.assertEqual("1.0.0", l.latest_version(["common-1.0.0", "common-1.0.0-rc1", "v9.9.9", "common-x"]))
+        self.assertIsNone(l.latest_version([]))
+
+    def test_each_kind_of_release_resets_the_numbers_below_it(self):
+        self.assertEqual("1.2.4", l.next_version("1.2.3", "patch"))
+        self.assertEqual("1.3.0", l.next_version("1.2.3", "minor"))
+        self.assertEqual("2.0.0", l.next_version("1.2.3", "major"))
+
+    def test_the_first_release_is_0_1_0(self):
+        self.assertEqual("0.1.0", l.next_version(None, "major"))
+
+    def test_a_version_given_by_hand_wins(self):
+        out = io.StringIO()
+        with redirect_stdout(out):
+            self.assertEqual(0, l.resolve_version("minor", "1.0.0", tags=["common-0.12.0"]))
+        self.assertIn("version=1.0.0", out.getvalue())
+
+    def test_the_next_version_is_worked_out_from_the_tags(self):
+        out = io.StringIO()
+        with redirect_stdout(out):
+            self.assertEqual(0, l.resolve_version("patch", "", tags=["common-1.2.3"]))
+        self.assertIn("version=1.2.4", out.getvalue())
+
+    def test_a_malformed_version_by_hand_fails(self):
+        with redirect_stdout(io.StringIO()):
+            self.assertEqual(1, l.resolve_version("minor", "v1", tags=[]))
+
+
 class LibraryReleaseTest(unittest.TestCase):
     def test_the_version_must_be_major_minor_patch(self):
         self.assertEqual(0, l.check_version("0.7.0"))
