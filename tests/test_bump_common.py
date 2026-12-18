@@ -124,7 +124,6 @@ class NewestVersion(unittest.TestCase):
 
 class Agreement(unittest.TestCase):
     def test_the_pr_is_one_that_the_automerge_job_merges(self):
-        self.assertTrue(b.PR_TITLE.startswith(automerge.TITLE_TAG))
         self.assertIn(b.BUMP_BRANCH, automerge.BRANCHES)
 
     def test_the_title_is_fixed_so_that_a_newer_release_updates_the_open_pr(self):

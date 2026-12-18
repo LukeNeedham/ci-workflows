@@ -60,7 +60,7 @@ jobs:
 
       # The description of the PR (scripts/pr_description.py): built from PRs/<branch>/pr.json and the state of this build
       - name: Show the build in progress in the PR description
-        if: github.event_name == 'pull_request' && github.event.pull_request.user.type != 'Bot'
+        if: github.event_name == 'pull_request'
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
@@ -164,7 +164,7 @@ jobs:
           --base "${{ github.event.pull_request.base.ref }}"
 
       - name: Show the finished build in the PR description
-        if: github.event_name == 'pull_request' && github.event.pull_request.user.type != 'Bot' && success()
+        if: github.event_name == 'pull_request' && success()
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
@@ -191,7 +191,7 @@ jobs:
         run: python3 "$CI_SCRIPTS/pr_releases.py" superseded --repo "$REPO" --pr "$PR_NUMBER" --sha "$RUN_SHA"
 
       - name: Show the failed build in the PR description
-        if: github.event_name == 'pull_request' && github.event.pull_request.user.type != 'Bot' && (failure() || (cancelled() && steps.superseded.outputs.superseded != 'true'))
+        if: github.event_name == 'pull_request' && (failure() || (cancelled() && steps.superseded.outputs.superseded != 'true'))
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}

@@ -26,14 +26,14 @@ nothing to configure per app. The sync overwrites whatever the app has in a call
 
 [`sync_apps.yml`](../.github/workflows/sync_apps.yml) runs when `skills/`, `callers/`, `apps.json` or the script
 change on `main`, every Monday, and by hand (*Actions → Sync Apps → Run workflow*, optionally for some apps).
-For each app that differs it pushes the branch `sync/ci-workflows` and opens a PR, **[auto-merge] Sync from
+For each app that differs it pushes the branch `sync/ci-workflows` and opens a PR, **Sync from
 ci-workflows**; if that PR is already open it is updated, title included (the branch is force-pushed: it belongs to
 the sync). Nothing is pushed to an app's default branch, and an app that is already in line gets no PR.
 CI does run on the PRs, because they are opened with a token and not with `GITHUB_TOKEN`.
 
 ## Merging the PRs
 
-Nobody merges them. The title starts with `[auto-merge]`, and the `automerge` job of
+Nobody merges them. Their `PRs/sync/ci-workflows/pr.json` (committed by the sync, type `ci`) says `"automerge": true`, and the `automerge` job of
 [`android_pr.yml`](../.github/workflows/android_pr.yml) (or [`web_pr.yml`](../.github/workflows/web_pr.yml) for a `next-js` project) merges such a PR with a merge commit once every other job of
 its run has passed or been skipped. A failed or cancelled job leaves the PR open for you. The job is in the shared
 workflow, which the callers use at `@main`, so it needs nothing in the apps and no setting in them.

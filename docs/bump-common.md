@@ -32,7 +32,7 @@ the artifacts, so that the PRs are not built before the library can be resolved.
    is the same**. Skipping several releases is fine: the major is the same, so none of them was breaking.
 3. Otherwise it changes nothing and says `NEEDS A PERSON` in the run summary, with the reason.
 4. Pushes the branch `bump/common` (force-pushed: it belongs to the bump) and opens a PR titled
-   `[auto-merge] Bump common`, or updates the one that is open. Branch and title are fixed, so there is never more than
+   `Bump common` (its `PRs/bump/common/pr.json` is of type `ci` and says `"automerge": true`), or updates the one that is open. Branch and title are fixed, so there is never more than
    one bump PR per app: a newer release replaces the version in the PR that is still open (the version is in the commit and
    the description).
 

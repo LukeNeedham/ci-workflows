@@ -81,6 +81,8 @@ def skip_reason(event, action, base, files, push_files=(), before_built=True):
     generated files needs to be skipped: CI's commit builds nothing new, but the code under it must have been built by someone."""
     if event != "pull_request":
         return None
+    if action == "edited":
+        return "the PR was edited, which only has its description written again"
     if base and base != BRANCH:
         return f"the PR targets {base}, and only PRs into {BRANCH} are built"
     if action != "closed" and only_skipped_files(files):

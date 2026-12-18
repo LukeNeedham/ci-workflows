@@ -12,12 +12,13 @@ In the app repo, on the PR branch. The branch name is the directory (`claude/fix
 
 ```json
 {
+  "type": "llm",
   "session": "https://claude.ai/code/session_...",
   "description": "What this PR does, in Markdown."
 }
 ```
 
-Both fields are required. The file is read from the pushed commit, so the description is always that of the pushed code.
+All three fields are required (the `type` is [below](#the-type-of-a-pr)). The file is written by the LLM that makes the change, in the same PR; a change written by a human has no type yet, and is not handled for now. The file is read from the pushed commit, so the description is always that of the pushed code.
 
 ## What CI makes of it
 
@@ -43,7 +44,8 @@ of a block is in a hidden `<!-- name: JSON -->` line inside it, so the wording o
 |---|---|---|
 | `apphub-link` | the AppHub link | |
 | `description` | the `description` of the file | |
-| `session` | the `session` link of the file | |
+| `session` | the `session` link of the file (not for a `ci` PR) | |
+| `pr-type` | the `type` of the file: `llm` or `ci` | |
 | `problem` | what is wrong with the file (instead of the two above) | |
 | `build` | the build: in progress, succeeded, failed, cancelled | `build-data`: `state`, `commit`, `apk`, `run`, `time`, `previousApk` |
 | `previews-diff` | the preview comparison | `previews-data`: a list of `name`, `kind` (new, modified, removed), `before`, `after` |
@@ -83,3 +85,25 @@ sources give the same description, whenever and by whichever job:
 - Two jobs can write at once, so `modify` reads the description after its write and, if another job replaced it, makes it again
   from the sources as they are then (five attempts).
 - `PRs/<branch>/` is **kept after the PR is merged**, as a small record (a few hundred bytes) of what each PR was for.
+
+## Hand edits are rewritten at once
+
+The callers also run on `edited`, so editing the description (or the title) by hand starts the `description` job, which writes the
+generated text back within a minute. Nothing else runs for an `edited` event (`app_config.py` has nothing to do for it, and the website
+jobs skip it). The job writes with the workflow token, which starts no workflow, so there is no loop. A PR that is not open is left alone.
+The description is generated for a PR into any branch, `main` or not: only the build and the other jobs are for `main`.
+
+## The type of a PR
+
+**Every PR has a `PRs/<branch>/pr.json`, and its `type` says what kind of PR it is** (a file with no `type` is wrong: there is no default, and nothing is guessed from the branch or the author). The type
+decides which fields the file needs and what is made of it, so nothing is excluded by the name of a branch or by who opened the PR, a bot included (a bot commits its `pr.json` too):
+
+| `type` | For | Fields | The description |
+|---|---|---|---|
+| `llm` | a change written by an LLM (Claude Code), which writes its own `pr.json` | `session`, `description` | the text, the Claude Code footer and the session link |
+| `ci` | a PR of CI itself: the sync of the apps (`sync/ci-workflows`) and the bump of `common` (`bump/common`) | `description` | the text only, no session |
+
+`sync_apps.py` and `bump_common.py` commit the file of their PR themselves (`write_ci_file`, with the text of their PR as the `description`),
+so those PRs are generated like any other and a missing file fails them like any other. The type is also in the description, in the block
+`pr-type`, which the session link check reads: a `ci` PR needs no session link. A `ci` PR may also say `"automerge": true`, and then the `automerge` job of the PR workflows merges it once every job has passed
+(`scripts/automerge.py`: no title or branch name is looked at; any other type with `automerge` is a problem). To add a type, add it to `TYPES` in `scripts/pr_description.py` with its fields.

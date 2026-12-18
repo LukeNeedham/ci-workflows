@@ -7,7 +7,7 @@ it waits until the artifacts are served by GitHub Pages, so that the PRs do not 
 
 For each kmp app it reads the version of `com.lukeneedham:common` the app uses and compares it with that version
 (docs/bump-common.md). It reads and writes the `common` entry of gradle/libs.versions.toml, where every app keeps it. A **non-breaking** update, the same major version of 1.0.0 or later, is made on the
-branch `bump/common` and opened as a PR titled `[auto-merge] Bump common` (a fixed title: a newer release updates the PR that is open), which the `automerge` job of the
+branch `bump/common` and opened as a PR titled `Bump common` (a fixed title: a newer release updates the PR that is open), which the `automerge` job of the
 app's PR workflow merges once every job has passed. A **breaking** update (another major version, or any version
 before 1.0.0, where a minor version may break) is left alone and reported: it needs a person.
 
@@ -31,12 +31,13 @@ import urllib.request
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from automerge import BUMP_BRANCH, TITLE_TAG
+from automerge import BUMP_BRANCH
 from library_release import TAG_PREFIX, git as local_git, latest_version
+from pr_description import write_ci_file
 from sync_apps import api, git, load_apps
 
 # A fixed title, like the branch: a newer release updates the PR that is open instead of opening another
-PR_TITLE = f"{TITLE_TAG} Bump common"
+PR_TITLE = "Bump common"
 VERSION = r"[0-9]+\.[0-9]+\.[0-9]+"
 # The version catalog of an app: `common = "0.12.0"` under [versions], used by `version.ref = "common"`
 CATALOG = Path("gradle/libs.versions.toml")
@@ -155,6 +156,8 @@ def bump_remote(app, version, token, dry_run, work, force=False):
         return f"{repo}: NEEDS A PERSON, could not change the version in {found[0][0]}"
     if dry_run:
         return f"{repo}: would bump {current} to {version} in {', '.join(changed)}"
+    # The PR is one of CI's (`type` ci in its PRs/<branch>/pr.json): the description is generated from this file like any other
+    write_ci_file(checkout, BUMP_BRANCH, pr_body(current, version))
     git(checkout, "add", "-A")
     git(checkout, "commit", "--quiet", "-m", f"Bump common to {version}")
     git(checkout, "push", "--quiet", "--force", "origin", BUMP_BRANCH, token=token)

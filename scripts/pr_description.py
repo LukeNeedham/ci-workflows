@@ -41,7 +41,6 @@ BUILD_START, BUILD_END = "<!-- build -->", "<!-- /build -->"
 PREVIEWS_START, PREVIEWS_END = "<!-- previews-diff -->", "<!-- /previews-diff -->"
 SHOTS_START, SHOTS_END = "<!-- screenshots -->", "<!-- /screenshots -->"
 WEB_START, WEB_END = "<!-- web-preview-link -->", "<!-- /web-preview-link -->"
-FIELDS = ("session", "description")
 # What AppHub reads is between markers or in a hidden `<!-- name: JSON -->` of its own, never scraped from the text a person reads
 APPHUB_START, APPHUB_END = "<!-- apphub-link -->", "<!-- /apphub-link -->"
 TEXT_START, TEXT_END = "<!-- description -->", "<!-- /description -->"
@@ -49,12 +48,24 @@ SESSION_START, SESSION_END = "<!-- session -->", "<!-- /session -->"
 PROBLEM_START, PROBLEM_END = "<!-- problem -->", "<!-- /problem -->"
 
 
+# What kind of PR it is, by the `type` of its file, which every file must have: the fields it needs, and what is made of it
+TYPES = {
+    # A change written by an LLM (Claude Code): it writes its own pr.json, with the link of its session. A change by a human has no type yet
+    "llm": ("session", "description"),
+    "ci": ("description",),                # a PR of CI itself (the sync of the apps, the bump of `common`): no session
+}
+# Only a PR of CI itself may say `"automerge": true`: the `automerge` job of the PR workflows then merges it (scripts/automerge.py)
+AUTOMERGE_TYPES = ("ci",)
+TYPE_START, TYPE_END = "<!-- pr-type -->", "<!-- /pr-type -->"
+
+
 def path_of(branch):
     return f"PRs/{branch}/pr.json"
 
 
 def parse_file(text, branch):
-    """The content of the file as a dict, or the problem as a string, when [text] (None if the file is missing) is no good."""
+    """The content of the file as a dict (`type`, `description`, and `session` for the types that have one), or the problem as a
+    string, when [text] (None if the file is missing) is no good."""
     path = path_of(branch)
     if text is None:
         return None, f"`{path}` is missing. Add it to this branch with the `session` link and the `description` of the PR."
@@ -63,14 +74,37 @@ def parse_file(text, branch):
     except ValueError as e:
         return None, f"`{path}` is not valid JSON: {e}."
     if not isinstance(data, dict):
-        return None, f"`{path}` must hold a JSON object with the fields {', '.join(f'`{f}`' for f in FIELDS)}."
-    for field in FIELDS:
+        return None, f"`{path}` must hold a JSON object with the fields `session` and `description`."
+    kind = data.get("type")
+    names = ", ".join(f"`{t}`" for t in TYPES)
+    if kind is None:
+        return None, f"`{path}` has no `type`: it is required, and is one of {names}."
+    if kind not in TYPES:
+        return None, f"The `type` of `{path}` is `{kind}`: it must be one of {names}."
+    for field in TYPES[kind]:
         value = data.get(field)
         if not isinstance(value, str) or not value.strip():
-            return None, f"`{path}` has no `{field}` (a non-empty string is required)."
-    if not SESSION_LINK.fullmatch(data["session"].strip()):
-        return None, f"The `session` of `{path}` is not a https://claude.ai/code/session_... link."
-    return {"session": data["session"].strip(), "description": data["description"].strip()}, None
+            return None, f"`{path}` has no `{field}` (a non-empty string is required{' for a PR of type `' + kind + '`'})."
+    automerge = data.get("automerge", False)
+    if not isinstance(automerge, bool):
+        return None, f"The `automerge` of `{path}` must be true or false."
+    if automerge and kind not in AUTOMERGE_TYPES:
+        return None, f"`{path}` has `automerge`, which only a PR of type {' or '.join(f'`{t}`' for t in AUTOMERGE_TYPES)} may have."
+    result = {"type": kind, "description": data["description"].strip(), "automerge": automerge}
+    if "session" in TYPES[kind]:
+        if not SESSION_LINK.fullmatch(data["session"].strip()):
+            return None, f"The `session` of `{path}` is not a https://claude.ai/code/session_... link."
+        result["session"] = data["session"].strip()
+    return result, None
+
+
+def write_ci_file(checkout, branch, description):
+    """Writes the file of a PR of CI itself (`type` ci, which the `automerge` job merges) into the checkout [checkout] of an app, and
+    returns its path there."""
+    path = Path(checkout) / path_of(branch)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps({"type": "ci", "automerge": True, "description": description.strip()}, indent=2) + "\n")
+    return path_of(branch)
 
 
 def data_comment(name, value):
@@ -126,9 +160,11 @@ def render(repo, pr, app_id, data, problem, build, previews=None, screenshots=No
         parts.append(f"{PROBLEM_START}\n## ⚠️ This description cannot be made\n\n{problem}\n\n"
                      f"The file is read again on every push.\n{PROBLEM_END}")
     else:
-        parts += [f"{TEXT_START}\n{data['description']}\n{TEXT_END}",
-                  f"🤖 Generated with [Claude Code](https://claude.com/claude-code)\n\n"
-                  f"{SESSION_START}\n{data['session']}\n{SESSION_END}"]
+        parts.append(f"{TEXT_START}\n{data['description']}\n{TEXT_END}")
+        if data.get("session"):
+            parts.append(f"🤖 Generated with [Claude Code](https://claude.com/claude-code)\n\n"
+                         f"{SESSION_START}\n{data['session']}\n{SESSION_END}")
+        parts.append(f"{TYPE_START}\n{data['type']}\n{TYPE_END}")
     for section in (build, website, previews, screenshots):
         if section:
             parts.append(section.strip())

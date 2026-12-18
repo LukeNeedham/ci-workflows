@@ -1,3 +1,4 @@
+import base64
 import contextlib
 import io
 import json
@@ -9,13 +10,24 @@ import sync_apps
 from fakes import FakeGh
 
 
+CI = {"type": "ci", "automerge": True, "description": "Keeps this repo in line."}
+
+
+def file_of(data=CI):
+    return json.dumps(data)
+
+
 def pr(**changes):
     base = {
         "state": "open",
-        "title": f"{a.TITLE_TAG} Sync from ci-workflows",
+        "title": "Sync from ci-workflows",
         "head": {"ref": a.SYNC_BRANCH, "sha": "b" * 40, "repo": {"full_name": "o/r"}},
     }
     return {**base, **changes}
+
+
+def data_of(content=CI):
+    return a.parse_file(json.dumps(content), a.SYNC_BRANCH)
 
 
 def run(answers, sha="a" * 40):
@@ -30,32 +42,45 @@ def merges(calls):
 
 
 class SkipReasonTest(unittest.TestCase):
-    def test_the_sync_pr_may_be_merged(self):
-        self.assertIsNone(a.skip_reason(pr(), "o/r"))
+    def reason(self, pr_, content=CI):
+        data, problem = data_of(content)
+        return a.skip_reason(pr_, "o/r", data, problem)
+
+    def test_a_pr_that_says_automerge_may_be_merged(self):
+        self.assertIsNone(self.reason(pr()))
 
     def test_a_closed_pr_is_left_alone(self):
-        self.assertIn("closed", a.skip_reason(pr(state="closed"), "o/r"))
+        self.assertIn("closed", self.reason(pr(state="closed")))
 
-    def test_a_pr_without_the_tag_is_left_alone(self):
-        self.assertIn(a.TITLE_TAG, a.skip_reason(pr(title="Sync from ci-workflows"), "o/r"))
-
-    def test_another_branch_is_left_alone_whatever_the_title(self):
+    def test_the_title_and_the_branch_do_not_matter(self):
         other = {"ref": "claude/x", "sha": "b" * 40, "repo": {"full_name": "o/r"}}
-        self.assertIn("claude/x", a.skip_reason(pr(head=other), "o/r"))
+        self.assertIsNone(self.reason(pr(title="Something else", head=other)))
+
+    def test_a_pr_that_does_not_say_automerge_is_left_alone(self):
+        self.assertIn("automerge", self.reason(pr(), {**CI, "automerge": False}))
+        self.assertIn("automerge", self.reason(pr(), {"type": "ci", "description": "x"}))
+
+    def test_a_pr_that_is_no_ci_pr_cannot_say_automerge(self):
+        self.assertIn("only a PR of type", self.reason(pr(), {"type": "llm", "automerge": True, "description": "x",
+                                                              "session": "https://claude.ai/code/session_x"}))
+
+    def test_a_pr_without_a_good_file_is_left_alone_with_the_reason(self):
+        self.assertIn("is missing", a.skip_reason(pr(), "o/r", *a.parse_file(None, "b")))
 
     def test_a_fork_is_left_alone(self):
         fork = {"ref": a.SYNC_BRANCH, "sha": "b" * 40, "repo": {"full_name": "x/r"}}
-        self.assertIn("not in this repo", a.skip_reason(pr(head=fork), "o/r"))
+        self.assertIn("not in this repo", self.reason(pr(head=fork)))
 
     def test_a_deleted_fork_is_left_alone(self):
         gone = {"ref": a.SYNC_BRANCH, "sha": "b" * 40, "repo": None}
-        self.assertIn("not in this repo", a.skip_reason(pr(head=gone), "o/r"))
+        self.assertIn("not in this repo", self.reason(pr(head=gone)))
 
 
 class MergeTest(unittest.TestCase):
-    def answers(self, status="ahead", **changes):
+    def answers(self, status="ahead", content=CI, **changes):
         return {
             "api repos/o/r/pulls/5": (0, json.dumps(pr(**changes))),
+            "api repos/o/r/contents": (0, base64.b64encode(json.dumps(content).encode()).decode()),
             "api repos/o/r/compare": (0, status + "\n"),
         }
 
@@ -79,7 +104,7 @@ class MergeTest(unittest.TestCase):
             self.assertIn("changed", out)
 
     def test_a_pr_that_does_not_qualify_is_not_merged_and_is_not_a_failure(self):
-        code, calls, _ = run(self.answers(title="Something else"))
+        code, calls, _ = run(self.answers(content={**CI, "automerge": False}))
         self.assertEqual(0, code)
         self.assertEqual([], merges(calls))
 
@@ -91,19 +116,18 @@ class MergeTest(unittest.TestCase):
         self.assertEqual(1, run({"api repos/o/r/pulls/5": (1, "")})[0])
 
 
-class BumpBranchTest(unittest.TestCase):
-    def test_a_bump_pr_may_be_merged_too(self):
-        pr = {"state": "open", "title": a.TITLE_TAG + " Bump common to 1.1.0",
-              "head": {"ref": a.BUMP_BRANCH, "sha": "b" * 40, "repo": {"full_name": "o/r"}}}
-        self.assertIsNone(a.skip_reason(pr, "o/r"))
-
-
 class SyncAgreementTest(unittest.TestCase):
     def test_the_sync_pushes_the_branch_that_the_merge_expects(self):
         self.assertEqual(a.SYNC_BRANCH, sync_apps.BRANCH)
 
-    def test_the_sync_titles_its_pr_with_the_tag_that_the_merge_expects(self):
-        self.assertTrue(sync_apps.PR_TITLE.startswith(a.TITLE_TAG))
+    def test_the_sync_writes_the_file_that_asks_to_be_merged(self):
+        import tempfile
+        from pathlib import Path
+        import pr_description
+        with tempfile.TemporaryDirectory() as d:
+            path = pr_description.write_ci_file(d, sync_apps.BRANCH, "Text")
+            data, problem = a.parse_file((Path(d) / path).read_text(), sync_apps.BRANCH)
+        self.assertEqual((None, True), (problem, data["automerge"]))
 
 
 if __name__ == "__main__":

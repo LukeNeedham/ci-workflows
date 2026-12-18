@@ -11,6 +11,7 @@ import os
 import re
 import sys
 
+CI_TYPE = "<!-- pr-type -->\nci\n<!-- /pr-type -->"
 SESSION_LINK = re.compile(r"https://claude\.ai/code/session_[A-Za-z0-9_-]+")
 
 MESSAGE = (
@@ -20,8 +21,9 @@ MESSAGE = (
 
 
 def has_session_link(body):
-    """Whether the PR description [body] (None when it is empty) holds a Claude Code session link."""
-    return bool(body and SESSION_LINK.search(body))
+    """Whether the PR description [body] (None when it is empty) holds a Claude Code session link, or says it is a PR of CI's
+    own (`type` ci in its PRs/<branch>/pr.json, which has no session)."""
+    return bool(body and (SESSION_LINK.search(body) or CI_TYPE in body))
 
 
 def main():
