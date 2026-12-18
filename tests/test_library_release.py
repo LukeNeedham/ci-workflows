@@ -1,7 +1,9 @@
 import io
+import os
 import subprocess
 import tempfile
 import unittest
+from unittest import mock
 from contextlib import redirect_stdout
 from pathlib import Path
 
@@ -52,21 +54,29 @@ class NextVersionTest(unittest.TestCase):
     def test_the_first_release_is_0_1_0(self):
         self.assertEqual("0.1.0", l.next_version(None, "major"))
 
+    def resolved(self, bump, version, tags):
+        """The output `version` of resolve_version, read from the file that GitHub Actions gives a step (GITHUB_OUTPUT)."""
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "output"
+            with mock.patch.dict(os.environ, {"GITHUB_OUTPUT": str(path)}):
+                code = l.resolve_version(bump, version, tags=tags)
+            return code, path.read_text() if path.exists() else ""
+
     def test_a_version_given_by_hand_wins(self):
-        out = io.StringIO()
-        with redirect_stdout(out):
-            self.assertEqual(0, l.resolve_version("minor", "1.0.0", tags=["common-0.12.0"]))
-        self.assertIn("version=1.0.0", out.getvalue())
+        code, written = self.resolved("minor", "1.0.0", ["common-0.12.0"])
+        self.assertEqual(0, code)
+        self.assertEqual("version=1.0.0\n", written)
 
     def test_the_next_version_is_worked_out_from_the_tags(self):
-        out = io.StringIO()
-        with redirect_stdout(out):
-            self.assertEqual(0, l.resolve_version("patch", "", tags=["common-1.2.3"]))
-        self.assertIn("version=1.2.4", out.getvalue())
+        code, written = self.resolved("patch", "", ["common-1.2.3"])
+        self.assertEqual(0, code)
+        self.assertEqual("version=1.2.4\n", written)
 
     def test_a_malformed_version_by_hand_fails(self):
         with redirect_stdout(io.StringIO()):
-            self.assertEqual(1, l.resolve_version("minor", "v1", tags=[]))
+            code, written = self.resolved("minor", "v1", [])
+        self.assertEqual(1, code)
+        self.assertEqual("", written)
 
 
 class LibraryReleaseTest(unittest.TestCase):
