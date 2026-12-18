@@ -1,18 +1,22 @@
 #!/usr/bin/env python3
-"""Bumps the `common` library in every kmp app of apps.json to a released version, as one standing PR per app.
+"""Bumps the `common` library in every kmp app of apps.json to the newest published version, as one standing PR per app.
 
-For each kmp app it reads the version of `com.lukeneedham:common` the app uses and compares it with the released
-version (docs/bump-common.md). It reads and writes the `common` entry of gradle/libs.versions.toml, where every app keeps it. A **non-breaking** update, the same major version of 1.0.0 or later, is made on the
+The version is never an input: it is always the newest `common-X.Y.Z` release of this repo (its tags), whether this runs
+after a release or by hand, so a run can never bump an app to an older version than the one that exists. After a release
+it waits until the artifacts are served by GitHub Pages, so that the PRs do not build before they can be resolved.
+
+For each kmp app it reads the version of `com.lukeneedham:common` the app uses and compares it with that version
+(docs/bump-common.md). It reads and writes the `common` entry of gradle/libs.versions.toml, where every app keeps it. A **non-breaking** update, the same major version of 1.0.0 or later, is made on the
 branch `bump/common` and opened as a PR titled `[auto-merge] Bump common` (a fixed title: a newer release updates the PR that is open), which the `automerge` job of the
 app's PR workflow merges once every job has passed. A **breaking** update (another major version, or any version
 before 1.0.0, where a minor version may break) is left alone and reported: it needs a person.
 
 Needs the environment variable SYNC_TOKEN, as sync_apps.py does.
 
-    python3 scripts/bump_common.py --version 1.2.0                 every kmp app
-    python3 scripts/bump_common.py --version 1.2.0 --apps Bar      only these (by name or repo)
-    python3 scripts/bump_common.py --version 1.0.0 --force         also the breaking updates
-    python3 scripts/bump_common.py --version 1.2.0 --dry-run       clone and show the changes, push nothing
+    python3 scripts/bump_common.py                 every kmp app
+    python3 scripts/bump_common.py --apps Bar      only these (by name or repo)
+    python3 scripts/bump_common.py --force         also the breaking updates
+    python3 scripts/bump_common.py --dry-run       clone and show the changes, push nothing
 """
 
 import argparse
@@ -21,11 +25,14 @@ import re
 import shutil
 import sys
 import tempfile
+import time
+import urllib.error
+import urllib.request
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from automerge import BUMP_BRANCH, TITLE_TAG
-from release import is_semver
+from library_release import TAG_PREFIX, git as local_git, latest_version
 from sync_apps import api, git, load_apps
 
 # A fixed title, like the branch: a newer release updates the PR that is open instead of opening another
@@ -34,6 +41,44 @@ VERSION = r"[0-9]+\.[0-9]+\.[0-9]+"
 # The version catalog of an app: `common = "0.12.0"` under [versions], used by `version.ref = "common"`
 CATALOG = Path("gradle/libs.versions.toml")
 CATALOG_LINE = re.compile(rf'(?m)^(common\s*=\s*"){VERSION}(?=")')
+
+
+# Where the library is served: the .module file of a version exists once GitHub Pages has deployed it
+MAVEN = "https://lukeneedham.github.io/ci-workflows/maven/com/lukeneedham/common/{v}/common-{v}.module"
+SERVED_TIMEOUT = 15 * 60
+SERVED_INTERVAL = 20
+
+
+def newest_published(tags=None):
+    """The newest released version of `common`, from the release tags of this repo (read from its remote, so a shallow
+    checkout is enough). Raises when there is none."""
+    if tags is None:
+        listed = local_git("ls-remote", "--tags", "origin", f"{TAG_PREFIX}*", cwd=Path(__file__).resolve().parent.parent).stdout
+        tags = [line.split("\t")[-1] for line in listed.splitlines() if line]
+    version = latest_version(tags)
+    if version is None:
+        raise RuntimeError("there is no common release yet")
+    return version
+
+
+def is_served(version):
+    try:
+        with urllib.request.urlopen(MAVEN.format(v=version), timeout=30):
+            return True
+    except (urllib.error.URLError, OSError):
+        return False
+
+
+def wait_until_served(version, served=is_served, sleep=time.sleep, timeout=SERVED_TIMEOUT, interval=SERVED_INTERVAL):
+    """Waits until [version] can be downloaded. GitHub Pages takes a few minutes to deploy a release, and a PR built
+    before that cannot resolve the library. Returns whether it is served."""
+    waited = 0
+    while not served(version):
+        if waited >= timeout:
+            return False
+        sleep(interval)
+        waited += interval
+    return True
 
 
 def parse(version):
@@ -126,20 +171,21 @@ def bump_remote(app, version, token, dry_run, work, force=False):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--version", required=True, help="the released version, as major.minor.patch")
     parser.add_argument("--apps", help="comma-separated names or repos (default: every kmp app)")
     parser.add_argument("--force", action="store_true", help="also make the updates that are breaking")
     parser.add_argument("--dry-run", action="store_true", help="show what would change, push nothing")
     args = parser.parse_args()
-    if not is_semver(args.version):
-        sys.exit(f"The version must be major.minor.patch, but it is '{args.version}'")
-
+    version = newest_published()
+    print(f"The newest published version of common is {version}.")
     token = os.environ.get("SYNC_TOKEN")
     if not token and not args.dry_run:
         print("::error::The secret SYNC_TOKEN is not set. See docs/sync.md.")
         sys.exit(1)
     if token:
         print(f"::add-mask::{token}")
+    if not args.dry_run and not wait_until_served(version):
+        print(f"::error::common {version} is not served by GitHub Pages after {SERVED_TIMEOUT // 60} minutes, so the apps cannot build with it. Run Bump common again once it is.")
+        sys.exit(1)
     apps = [a for a in load_apps() if a["stack"] == "kmp"]
     if args.apps:
         wanted = {a.strip() for a in args.apps.split(",")}
@@ -153,7 +199,7 @@ def main():
     try:
         for app in apps:
             try:
-                lines.append(bump_remote(app, args.version, token, args.dry_run, work, args.force))
+                lines.append(bump_remote(app, version, token, args.dry_run, work, args.force))
             except Exception as e:  # one broken app must not stop the others
                 failures += 1
                 lines.append(f"{app['repo']}: FAILED {e}")
@@ -164,7 +210,7 @@ def main():
     summary = os.environ.get("GITHUB_STEP_SUMMARY")
     if summary:
         with open(summary, "a") as f:
-            f.write(f"### Bump common to {args.version}\n\n" + "\n".join(f"- {line}" for line in lines) + "\n")
+            f.write(f"### Bump common to {version}\n\n" + "\n".join(f"- {line}" for line in lines) + "\n")
     sys.exit(1 if failures else 0)
 
 

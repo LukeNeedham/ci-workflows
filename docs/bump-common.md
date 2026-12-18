@@ -20,7 +20,10 @@ is on `0.x`.
 ## What happens after a release
 
 `library_release.yml` calls [`bump_common.yml`](../.github/workflows/bump_common.yml), which runs
-[`scripts/bump_common.py`](../scripts/bump_common.py). For each `kmp` app of `apps.json` it:
+[`scripts/bump_common.py`](../scripts/bump_common.py). The version is **never an input**: it is always the newest
+published release of `common` (the highest `common-X.Y.Z` tag), after a release and by hand alike, so a run can never bump
+an app to an older version than the one that exists. After a release it first waits (up to 15 minutes) until GitHub Pages serves
+the artifacts, so that the PRs are not built before the library can be resolved. For each `kmp` app of `apps.json` it:
 
 1. Reads the version of `common` the app uses: the `common` entry under `[versions]` of `gradle/libs.versions.toml`,
    the one place every app keeps it ([app-conventions.md](app-conventions.md#the-version-of-common)). An app that keeps
@@ -45,7 +48,7 @@ A major release starts nothing. To update the apps, follow
 
 ## By hand
 
-*Actions → Bump common → Run workflow*, with a released version, optionally for some apps. *force* also makes the
+*Actions → Bump common → Run workflow*, optionally for some apps. It bumps to the newest published version, whichever it is. *force* also makes the
 updates that are breaking: this is how the apps get the first `1.0.0`, or a new major version once its changes are
 done. The script can run locally too (`--dry-run` shows what it would do and pushes nothing). It needs `SYNC_TOKEN`,
 the same secret as the [sync](sync.md).

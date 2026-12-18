@@ -97,6 +97,4 @@ jobs:
     needs: release
     if: inputs.bump != 'major' && !endsWith(needs.release.outputs.version, '.0.0')
     uses: ./.github/workflows/bump_common.yml
-    with:
-      version: ${{ needs.release.outputs.version }}
     secrets: inherit

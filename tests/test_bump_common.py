@@ -90,6 +90,38 @@ class Decide(unittest.TestCase):
         self.assertTrue(b.decide("1.9.0", "1.10.0")[0])
 
 
+class NewestVersion(unittest.TestCase):
+    def test_it_is_the_highest_release_tag_not_the_last_one_listed(self):
+        tags = ["refs/tags/common-1.9.0", "refs/tags/common-1.10.0", "refs/tags/common-1.2.0"]
+        self.assertEqual("1.10.0", b.newest_published(tags))
+
+    def test_without_a_release_it_fails_instead_of_bumping_to_nothing(self):
+        with self.assertRaises(RuntimeError):
+            b.newest_published(["refs/tags/v1"])
+
+    def test_it_waits_until_the_release_is_served(self):
+        answers = iter([False, False, True])
+        slept = []
+
+        served = b.wait_until_served("1.0.0", served=lambda v: next(answers), sleep=slept.append, timeout=100, interval=10)
+
+        self.assertTrue(served)
+        self.assertEqual([10, 10], slept)
+
+    def test_it_gives_up_when_the_release_is_never_served(self):
+        slept = []
+
+        served = b.wait_until_served("1.0.0", served=lambda v: False, sleep=slept.append, timeout=30, interval=10)
+
+        self.assertFalse(served)
+        self.assertEqual([10, 10, 10], slept)
+
+    def test_a_release_that_is_already_served_is_not_waited_for(self):
+        slept = []
+        self.assertTrue(b.wait_until_served("1.0.0", served=lambda v: True, sleep=slept.append))
+        self.assertEqual([], slept)
+
+
 class Agreement(unittest.TestCase):
     def test_the_pr_is_one_that_the_automerge_job_merges(self):
         self.assertTrue(b.PR_TITLE.startswith(automerge.TITLE_TAG))

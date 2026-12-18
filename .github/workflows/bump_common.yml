@@ -1,6 +1,7 @@
 name: Bump common
 
-# Opens, in every kmp app of apps.json, a PR that bumps the `common` library to a released version, when that update is
+# Opens, in every kmp app of apps.json, a PR that bumps the `common` library to the NEWEST published version (always: it is
+# not an input, so a run can never bump to an older one), when that update is
 # non-breaking (same major version, 1.0.0 or later). The PR is titled [auto-merge], so the app's PR workflow merges it
 # once every job has passed. Breaking updates are listed in the run summary and left to a person. The logic is
 # scripts/bump_common.py; see docs/bump-common.md. Needs the secret SYNC_TOKEN (docs/sync.md).
@@ -10,9 +11,6 @@ name: Bump common
 on:
   workflow_call:
     inputs:
-      version:
-        type: string
-        required: true
       apps:
         type: string
         default: ''
@@ -21,10 +19,6 @@ on:
         default: false
   workflow_dispatch:
     inputs:
-      version:
-        description: Version to bump to, as major.minor.patch (a released common version)
-        type: string
-        required: true
       apps:
         description: Only these apps, comma-separated names or repos. Empty bumps all
         type: string
@@ -52,11 +46,10 @@ jobs:
       - name: Bump the apps
         env:
           SYNC_TOKEN: ${{ secrets.SYNC_TOKEN }}
-          VERSION: ${{ inputs.version }}
           APPS: ${{ inputs.apps }}
           FORCE: ${{ inputs.force }}
         run: |
-          args=(--version "$VERSION")
+          args=()
           if [ -n "$APPS" ]; then args+=(--apps "$APPS"); fi
           if [ "$FORCE" = true ]; then args+=(--force); fi
           python3 scripts/bump_common.py "${args[@]}"
