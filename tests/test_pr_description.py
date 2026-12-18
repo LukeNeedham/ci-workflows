@@ -71,5 +71,52 @@ class RenderTest(unittest.TestCase):
         self.assertIsNone(p.screenshots_section("o/r", "abc", []))
 
 
+class BlocksTest(unittest.TestCase):
+    def test_a_block_is_found_between_its_markers(self):
+        body = "text\n<!-- previews-diff -->\nA\n<!-- /previews-diff -->\nmore"
+        self.assertEqual("<!-- previews-diff -->\nA\n<!-- /previews-diff -->", p.extract_block(body, p.PREVIEWS_START, p.PREVIEWS_END))
+        self.assertIsNone(p.extract_block("nothing", p.PREVIEWS_START, p.PREVIEWS_END))
+        self.assertIsNone(p.extract_block(None, p.PREVIEWS_START, p.PREVIEWS_END))
+        self.assertIsNone(p.extract_block("<!-- previews-diff --> but no end", p.PREVIEWS_START, p.PREVIEWS_END))
+
+    def test_replacing_a_block_leaves_the_rest_alone(self):
+        body = "head\n\n<!-- previews-diff -->\nold\n<!-- /previews-diff -->\n\ntail\n"
+        new = "<!-- previews-diff -->\nnew\n<!-- /previews-diff -->"
+        self.assertEqual("head\n\n" + new + "\n\ntail\n", p.replace_block(body, p.PREVIEWS_START, p.PREVIEWS_END, new))
+
+    def test_a_block_that_is_not_there_is_appended(self):
+        new = "<!-- previews-diff -->\nnew\n<!-- /previews-diff -->"
+        self.assertEqual("head\n\n" + new + "\n", p.replace_block("head", p.PREVIEWS_START, p.PREVIEWS_END, new))
+        self.assertEqual(new + "\n", p.replace_block("", p.PREVIEWS_START, p.PREVIEWS_END, new))
+
+    def test_the_sections_have_their_markers(self):
+        self.assertTrue(p.build_section("failed", "a" * 40, "o/r").startswith(p.BUILD_START))
+        self.assertTrue(p.build_section("failed", "a" * 40, "o/r").endswith(p.BUILD_END))
+        self.assertTrue(p.screenshots_section("o/r", "abc", ["a.png"]).endswith(p.SHOTS_END))
+        self.assertEqual("<!-- web-preview-link -->\n### 🌐 Preview\n<!-- /web-preview-link -->", p.website_section("### 🌐 Preview\n"))
+
+    def test_the_website_preview_comes_after_the_build_and_before_the_previews(self):
+        body = p.render("o/r", "5", "site", {"session": LINK, "description": "x"}, None, "BUILD", previews="PREVIEWS", website="WEB")
+        self.assertLess(body.index("BUILD"), body.index("WEB"))
+        self.assertLess(body.index("WEB"), body.index("PREVIEWS"))
+
+
+class CheckTest(unittest.TestCase):
+    def check(self, text):
+        import argparse
+        from unittest import mock
+        args = argparse.Namespace(repo="o/r", branch="b", sha="abc")
+        with mock.patch.object(p, "read_file", return_value=text):
+            return p.check(args)
+
+    def test_a_good_file_passes(self):
+        self.assertEqual(0, self.check(GOOD))
+
+    def test_a_missing_or_wrong_file_fails_the_step(self):
+        self.assertEqual(1, self.check(None))
+        self.assertEqual(1, self.check("{oops"))
+        self.assertEqual(1, self.check(json.dumps({"session": LINK})))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -34,7 +34,16 @@ Nothing fails. The description says what is wrong in place of the text of the PR
 an object, lacks a field, or the `session` is no session link. The AppHub link and the build are still there, and the
 placeholder has no session link, so the session link check fails the PR until the file is right.
 
-## Transition
+## The sections, and who reads them
 
-The sticky comments (the AppHub link, the build and the preview comparison) are still posted. They go once AppHub reads the
-description.
+Each generated section sits between two markers, which the scripts and AppHub find it by: `<!-- build -->`,
+`<!-- previews-diff -->`, `<!-- screenshots -->` and, for a website, `<!-- web-preview-link -->` (each closed by the same marker
+with a `/`). There are **no sticky comments any more**: the AppHub link, the build and the preview comparison are all in the
+description. `previews.py` edits only its own block (also when `main` moves and the comparison of every open PR is redone),
+`pr_releases.py stale` reads the last APK link and `was_built.py` the last built commit from the build block, and AppHub reads
+every section from the description.
+
+## The check that fails
+
+`android_pr.yml` and `web_pr.yml` have a job `description` that fails, with the reason as an error annotation, when the file is
+missing or wrong. It does not stop the build: the placeholder is in the description, and the job is what shows it in the checks.

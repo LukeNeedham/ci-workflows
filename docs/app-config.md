@@ -44,9 +44,9 @@ app-icon check, no comment) when:
   `GENERATED_PATHS` in `scripts/app_config.py` is the list. This looks at the push (`github.event.before` to `after`),
   not at the whole PR, so a PR that also changes code skips only these commits. If the push cannot be listed (a
   force-push, say), the run builds. **It is skipped only if the commit before the push was built**
-  ([`scripts/was_built.py`](../scripts/was_built.py) reads the sticky comment of the PR, which names the commit of the latest build and
+  ([`scripts/was_built.py`](../scripts/was_built.py) reads the build block of the description of the PR, which names the commit of the latest build and
   whether it was cancelled): two pushes within seconds (yours, then CI's) can leave the first without a run, and it must not then be
-  skipped for being "under" a generated commit. If the comment cannot be read, the run builds.
+  skipped for being "under" a generated commit. If the description cannot be read, the run builds.
 
 ### Generated files are made for the commit that was built
 

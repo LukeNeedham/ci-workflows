@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """The logic of the PR build and cleanup workflows (android_pr_build.yml, android_pr_cleanup.yml): the pre-release
-that holds a pull request's APK, its tag, and the sticky comment that links to it.
+that holds a pull request's APK and its tag (the description of the PR links to it: pr_description.py).
 
-    python3 pr_releases.py stale      --repo R --pr N --header H --timezone TZ --sha SHA
+    python3 pr_releases.py stale      --repo R --pr N --timezone TZ --sha SHA
     python3 pr_releases.py meta       --timezone TZ --apk-path P --branch B --run-number N --run-attempt A
     python3 pr_releases.py superseded --repo R --pr N --sha SHA
     python3 pr_releases.py cleanup    --branch B
@@ -52,15 +52,12 @@ def gh(*args):
     return subprocess.run(["gh", *args], capture_output=True, text=True)
 
 
-def stale(repo, pr, header, timezone, sha):
-    """The outputs for the comment that says a build is on its way, and the link of the previous APK, kept in it."""
+def stale(repo, pr, timezone, sha):
+    """The outputs for the build that is on its way, and the link of the previous APK, which the description has kept."""
     output("short-sha", sha[:7])
     output("time", now(timezone))
-    # The sticky comment action embeds this marker in the comment it manages
-    marker = f"Sticky Pull Request Comment{header} "
-    jq = f".[] | select(.body | contains({json.dumps(marker)})) | .body"
-    result = gh("api", "--paginate", f"repos/{repo}/issues/{pr}/comments", "--jq", jq)
-    match = APK_LINK.search(result.stdout)
+    result = gh("api", f"repos/{repo}/pulls/{pr}", "--jq", '.body // ""')
+    match = APK_LINK.search(result.stdout) if result.returncode == 0 else None
     output("old-url", match.group(0) if match else "")
     return 0
 
@@ -104,7 +101,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     commands = parser.add_subparsers(dest="command", required=True)
     p = commands.add_parser("stale")
-    for name in ("repo", "pr", "header", "timezone", "sha"):
+    for name in ("repo", "pr", "timezone", "sha"):
         p.add_argument(f"--{name}", required=True)
     p = commands.add_parser("meta")
     for name in ("timezone", "apk-path", "branch", "run-number", "run-attempt"):
@@ -115,7 +112,7 @@ def main():
     commands.add_parser("cleanup").add_argument("--branch", required=True)
     a = parser.parse_args()
     if a.command == "stale":
-        code = stale(a.repo, a.pr, a.header, a.timezone, a.sha)
+        code = stale(a.repo, a.pr, a.timezone, a.sha)
     elif a.command == "meta":
         code = meta(a.timezone, a.apk_path, a.branch, a.run_number, a.run_attempt)
     elif a.command == "superseded":

@@ -26,6 +26,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 from gradle_retry import run_gradle
 from pr_releases import is_build_tag
+import pr_description
 
 SCREENSHOTS = HERE / "screenshots"
 MAIN_TAG = "previews-main"
@@ -161,13 +162,9 @@ def read_manifest(repo, tag):
 
 
 def upsert_comment(repo, pr, body):
-    """Edits the comment of ours on the PR (found by its marker), or posts it."""
-    jq = f'.[] | select(.body | contains("{MARKER}")) | .id'
-    ids = gh("api", "--paginate", f"repos/{repo}/issues/{pr}/comments", "--jq", jq).stdout.split()
-    if ids:
-        gh("api", "-X", "PATCH", f"repos/{repo}/issues/comments/{ids[0]}", "-f", f"body={body}")
-    else:
-        gh("api", "-X", "POST", f"repos/{repo}/issues/{pr}/comments", "-f", f"body={body}")
+    """Puts the preview comparison in its block of the description of the PR (scripts/pr_description.py)."""
+    if pr_description.set_previews(repo, pr, body):
+        raise RuntimeError(f"Could not write the previews to the description of PR #{pr}")
 
 
 # ---------------------------------------------------------------------------------------------------
