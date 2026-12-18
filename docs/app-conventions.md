@@ -68,6 +68,22 @@ one thing. A class that needs "and" to describe it is two classes.
 
 Do not add a second library for a job in this table. Anything else not listed is the app's own choice.
 
+### Every dependency is in the version catalog
+
+All dependencies and plugins are declared in `gradle/libs.versions.toml` and used through the generated `libs`
+accessors, in the app module and the root build file alike:
+
+- **Versions** are entries under `[versions]`, libraries under `[libraries]` with `version.ref` (a BOM is used as
+  `implementation(platform(libs.x))`), plugins under `[plugins]` (used as `alias(libs.plugins.x)`).
+- **Never** an inline version string (`implementation("io.insert-koin:koin-android:4.0.0")`), a version constant in
+  `buildSrc` (a `deps` object), or a `val` at the top of a build file. An app has no `buildSrc` for versions.
+- One place to look, one place to bump, and scripts (the `common` bump, a dependency update) only have to read one
+  file.
+
+The layout is in the template catalog,
+[`templates/new-app/gradle/libs.versions.toml.tmpl`](../templates/new-app/gradle/libs.versions.toml.tmpl). Moving an
+app that still has versions elsewhere is a move, not an upgrade: keep the versions, the dependency tree must not change.
+
 ## Strings
 
 **All user-visible text lives in `strings.xml`.** No hard-coded text in composables, ViewModels or
