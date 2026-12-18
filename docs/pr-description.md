@@ -33,7 +33,7 @@ All three fields are required (the `type` is [below](#the-type-of-a-pr)). The fi
 
 Nothing fails. The description says what is wrong in place of the text of the PR: the file is missing, is not JSON, is not
 an object, lacks a field, or the `session` is no session link. The AppHub link and the build are still there, and the
-placeholder has no session link, so the session link check fails the PR until the file is right.
+placeholder has no session link, and the `description` job fails the PR until the file is right.
 
 ## The sections, and who reads them
 
@@ -78,9 +78,10 @@ sources give the same description, whenever and by whichever job:
 - The **`description` job** runs on every push, built or not, one at a time per PR (`concurrency`, no cancelling). `PRs/` is
   not Android source (`SKIPPED_PATHS`) and a push of only that is not built (`GENERATED_PATHS`), so editing `pr.json` rebuilds
   nothing but still regenerates the description. It then fails if the file is bad.
-- The **build** writes the description again when it starts and when it ends, with `--state` for its own state (its check run
-  is not finished while its steps run); `previews.py refresh` writes it again for every open PR when `main`'s previews move;
-  `web_pr.yml` writes it again when the preview is ready.
+- The **build** job writes the description when it starts (its own check is then in progress, so it shows the build in progress), and
+  the job **`description-final`** writes it when the build is done (its check has then ended, so the description shows the build as it
+  ended). No writer passes a state: every writer makes the same text from the same sources, so none of them can undo another.
+  `previews.py refresh` writes it again for every open PR when `main`'s previews move; `web_pr.yml` writes it again when the preview is ready.
 - The data of the checks, runs and releases is public: it is read with the token of the job, or without it when that is not allowed.
 - Two jobs can write at once, so `modify` reads the description after its write and, if another job replaced it, makes it again
   from the sources as they are then (five attempts).
@@ -105,5 +106,13 @@ decides which fields the file needs and what is made of it, so nothing is exclud
 
 `sync_apps.py` and `bump_common.py` commit the file of their PR themselves (`write_ci_file`, with the text of their PR as the `description`),
 so those PRs are generated like any other and a missing file fails them like any other. The type is also in the description, in the block
-`pr-type`, which the session link check reads: a `ci` PR needs no session link. A `ci` PR may also say `"automerge": true`, and then the `automerge` job of the PR workflows merges it once every job has passed
+`pr-type`. A `ci` PR may also say `"automerge": true`, and then the `automerge` job of the PR workflows merges it once every job has passed
 (`scripts/automerge.py`: no title or branch name is looked at; any other type with `automerge` is a problem). To add a type, add it to `TYPES` in `scripts/pr_description.py` with its fields.
+
+## Where it is in the workflows
+
+One composite action, [`.github/actions/pr-description`](../.github/actions/pr-description/action.yml), writes the description (and, with `check`,
+fails when `pr.json` is wrong; the session link is part of that check, and only for the type `llm`). It is called by the job `description`
+(every push and edit) and `description-final` (once the build is done) of `android_pr.yml`, by two steps of `android_pr_build.yml`
+(the build started, the APK out), and by the jobs `preview` and `description` of `web_pr.yml`. There is no separate workflow for the
+session link: `session_link_check.yml` only stays, doing nothing, for the apps that have not yet synced the removal of their caller.

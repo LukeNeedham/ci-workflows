@@ -13,11 +13,10 @@ input**: it is made again, whole, from these sources, by whoever writes it, so i
 JSON or lacks a field does not stop the build: the description then says what is wrong, in place of the text, and `check` (a job of
 its own) fails so that it is seen.
 
-    python3 pr_description.py update --repo R --pr N --branch B --sha SHA --app-id ID [--state building|succeeded|failed|cancelled] [--web]
+    python3 pr_description.py update --repo R --pr N --branch B --sha SHA --app-id ID [--web]
     python3 pr_description.py check  --repo R --branch B --sha SHA        fails when the file is missing or wrong
 
-`--state` is the state of the build of SHA, for the steps of the run that is building it (its check is not finished while they run);
-without it the state is that of the check. Uses GH_TOKEN. `update` reads the file from the commit SHA, so the description is always that of the pushed code.
+Uses GH_TOKEN. `update` reads the file from the commit SHA, so the description is always that of the pushed code.
 """
 
 import argparse
@@ -261,10 +260,9 @@ def newest_build_check(check_runs):
     return max(runs, key=lambda r: r.get("started_at") or "") if runs else None
 
 
-def build_of(repo, pr, branch, head, override=None, get=None):
+def build_of(repo, pr, branch, head, get=None):
     """The build of the PR, from GitHub's own records of the checks of its commits and the releases (never from the description):
-    the newest commit that was built, with its state, run and APK. [override] is the state of the build of [head] as its own
-    run knows it, for the steps of that run (its check is not finished while they run). None when no commit of the PR was built."""
+    the newest commit that was built, with its state, run and APK. None when no commit of the PR was built."""
     get = get or api
     try:
         commits = [c["sha"] for c in get(f"/repos/{repo}/pulls/{pr}/commits?per_page=100")]
@@ -275,9 +273,7 @@ def build_of(repo, pr, branch, head, override=None, get=None):
             check = newest_build_check(get(f"/repos/{repo}/commits/{sha}/check-runs?per_page=100")["check_runs"])
         except Exception:  # noqa: BLE001
             check = None
-        if sha == head and override:
-            state = override
-        elif check is None or check["conclusion"] in ("skipped", "neutral"):
+        if check is None or check["conclusion"] in ("skipped", "neutral"):
             continue
         else:
             state = STATES.get(check["conclusion"], "building") if check["status"] == "completed" else "building"
@@ -305,8 +301,14 @@ def finish_build(repo, branch, sha, state, check, get):
     def apk_of(release):
         return next((a["browser_download_url"] for a in release["assets"] if a["name"].endswith(".apk")), None)
 
+    # The release of the run is made while the build job is still going (the previews and the screenshots come after the APK), so its
+    # APK is a source of its own: a build whose check has not ended, but whose APK is out, has succeeded as far as AppHub is concerned
+    released = next((r for r in releases if r["tag_name"] == tag and apk_of(r)), None)
+    if state == "building" and released:
+        state = "succeeded"
+        check = {**(check or {}), "completed_at": released["created_at"]}
     if state == "succeeded":
-        apk_url = next((apk_of(r) for r in releases if r["tag_name"] == tag), None)
+        apk_url = apk_of(released) if released else None
     else:
         older = [r for r in releases if is_build_tag(r["tag_name"], branch) and r["tag_name"] != tag and apk_of(r)]
         old_apk = apk_of(max(older, key=lambda r: r["created_at"])) if older else None
@@ -346,7 +348,7 @@ def description_of(args, get=None):
     if args.web:
         website = website_block(args.repo, args.sha)
     else:
-        info = build_of(args.repo, args.pr, args.branch, args.sha, None if args.state in (None, "none") else args.state, get)
+        info = build_of(args.repo, args.pr, args.branch, args.sha, get)
         if info:
             build = build_section(info["state"], info["sha"], args.repo, info["run_url"], info["run_number"], info["time"],
                                   info["apk_url"], info["old_apk"])
@@ -374,7 +376,7 @@ def update(args):
 def regenerate(repo, pr, branch, sha):
     """Writes the description of the PR again, for a change of what it is made from (the previews of main moved)."""
     from app_id import app_id
-    args = argparse.Namespace(repo=repo, pr=str(pr), branch=branch, sha=sha, app_id=app_id(repo), state=None, web=False)
+    args = argparse.Namespace(repo=repo, pr=str(pr), branch=branch, sha=sha, app_id=app_id(repo), web=False)
     return update(args)
 
 
@@ -391,7 +393,7 @@ def check(args):
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("command", choices=["update", "check"])
-    for name in ("repo", "pr", "branch", "sha", "app-id", "state"):
+    for name in ("repo", "pr", "branch", "sha", "app-id"):
         parser.add_argument(f"--{name}")
     parser.add_argument("--web", action="store_true", help="a website: its preview in place of the build")
     args = parser.parse_args()

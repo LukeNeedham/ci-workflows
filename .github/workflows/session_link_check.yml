@@ -1,25 +1,16 @@
 name: Session link check
 
-# Reusable workflow: fails fast when the description of a pull request has no Claude Code session link. AppHub finds the
-# session of a PR from that link, so a PR without one is not linked to its session. No PR is skipped, a bot's included: every PR
-# has a PRs/<branch>/pr.json, and a PR of CI's own (`type` ci) has no session and says so in its generated description
-# (block pr-type). The logic is scripts/check_session_link.py.
-#
-# Caller: callers/check_session_link.yml. It has no settings: every project is checked the same way.
+# Retired: kept only so that the callers of the apps that still have `check_session_link.yml` do not fail until the sync removes it
+# (sync_apps.py, OBSOLETE_CALLERS). The session link of a PR is checked from its PRs/<branch>/pr.json by the `description` job of
+# android_pr.yml and web_pr.yml (docs/pr-description.md): the generated description is written by CI after this check would have run,
+# so a check of the description itself would fail on the text of the person who opened the PR. Delete this file once every app has synced.
 
 on:
   workflow_call: {}
 
 jobs:
   session-link:
-    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 1
-    permissions:
-      contents: read
     steps:
-      - uses: LukeNeedham/ci-workflows/.github/actions/ci-scripts@main
-      - name: Check the PR description
-        env:
-          PR_BODY: ${{ github.event.pull_request.body }}
-        run: python3 "$CI_SCRIPTS/check_session_link.py"
+      - run: echo "::notice::Retired. The session link is checked from PRs/<branch>/pr.json by the description job."

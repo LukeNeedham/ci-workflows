@@ -52,8 +52,10 @@ PR_TITLE = "Sync from ci-workflows"
 # The Actions secret of every app that holds the token which pushes the files CI generates
 COMMIT_TOKEN_SECRET = "GENERATED_COMMIT_TOKEN"
 # Every kmp app gets every caller. The release one fails with a clear message if the app is not set up for releases
-CALLERS = ["trigger_on_pull_request.yml", "build_main.yml", "delete_prereleases.yml", "release.yml", "check_session_link.yml"]
-NEXT_JS_CALLERS = ["web_pr.yml", "check_session_link.yml"]
+CALLERS = ["trigger_on_pull_request.yml", "build_main.yml", "delete_prereleases.yml", "release.yml"]
+NEXT_JS_CALLERS = ["web_pr.yml"]
+# Callers that were synced once and are not any more: the sync deletes them from the apps (the session link is checked by the description job)
+OBSOLETE_CALLERS = ["check_session_link.yml"]
 
 # The stacks an app in apps.json can be built with, and what each one gets from the sync. There is no default: every
 # entry of apps.json names its stack (docs/sync.md). `callers` is the folder of callers/ the stack's callers are in.
@@ -132,6 +134,11 @@ def sync_callers(app_dir, stack, tools=TOOLS):
         if not target.exists() or target.read_bytes() != content:
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(content)
+            changed.append(str(target.relative_to(app_dir)))
+    for name in OBSOLETE_CALLERS:
+        target = workflows / name
+        if target.exists():
+            target.unlink()
             changed.append(str(target.relative_to(app_dir)))
     return changed
 
