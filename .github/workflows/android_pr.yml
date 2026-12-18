@@ -123,7 +123,7 @@ jobs:
   # the description says what is wrong and this job fails, so that whoever watches CI sees it. The build goes on without it.
   description:
     needs: config
-    if: ${{ github.event_name == 'pull_request' && github.event.action != 'closed' }}
+    if: ${{ github.event_name == 'pull_request' && github.event.pull_request.state == 'open' }}
     runs-on: ubuntu-latest
     concurrency:
       group: pr-description-${{ github.repository }}-${{ github.event.pull_request.number }}
@@ -187,7 +187,7 @@ jobs:
     if: >-
       ${{ !cancelled()
       && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled')
-      && github.event_name == 'pull_request' && github.event.action != 'closed'
+      && github.event_name == 'pull_request' && github.event.action != 'closed' && github.event.action != 'edited'
       && github.event.pull_request.head.repo.full_name == github.repository }}
     runs-on: ubuntu-latest
     permissions:

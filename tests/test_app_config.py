@@ -53,6 +53,9 @@ class Jobs(unittest.TestCase):
     def test_a_closed_pr_cleans_up_and_generates_nothing(self):
         self.assertEqual(("false", "true"), self.jobs(event="pull_request", action="closed"))
 
+    def test_an_edited_pr_builds_and_cleans_up_nothing(self):
+        self.assertEqual(("false", "false"), self.jobs(event="pull_request", action="edited"))
+
     def test_a_skipped_run_does_neither(self):
         self.assertEqual(("false", "false"), self.jobs(event="pull_request", action="opened", base="develop"))
         self.assertEqual(("false", "false"), self.jobs(event="pull_request", action="closed", base="develop"))

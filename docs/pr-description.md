@@ -85,6 +85,13 @@ sources give the same description, whenever and by whichever job:
   from the sources as they are then (five attempts).
 - `PRs/<branch>/` is **kept after the PR is merged**, as a small record (a few hundred bytes) of what each PR was for.
 
+## Hand edits are rewritten at once
+
+The callers also run on `edited`, so editing the description (or the title) by hand starts the `description` job, which writes the
+generated text back within a minute. Nothing else runs for an `edited` event (`app_config.py` has nothing to do for it, and the website
+jobs skip it). The job writes with the workflow token, which starts no workflow, so there is no loop. A PR that is not open is left alone.
+The description is generated for a PR into any branch, `main` or not: only the build and the other jobs are for `main`.
+
 ## The type of a PR
 
 **Every PR has a `PRs/<branch>/pr.json`, and its `type` says what kind of PR it is** (a file with no `type` is wrong: there is no default, and nothing is guessed from the branch or the author). The type

@@ -40,8 +40,8 @@ closes.
 **File:** [`callers/trigger_on_pull_request.yml`](../callers/trigger_on_pull_request.yml): copy it, unchanged, to
 `.github/workflows/trigger_on_pull_request.yml` in your project. There is nothing to edit in it.
 
-It runs on all the pull request types (`opened`, `reopened`, `synchronize`, `closed`): `closed` runs the cleanup of the PR's
-builds, the others build. Only PRs into `main` are built; the shared workflow skips the rest.
+It runs on all the pull request types (`opened`, `reopened`, `synchronize`, `edited`, `closed`): `closed` runs the cleanup of the PR's
+builds, `edited` only writes the description again, the others build. Only PRs into `main` are built; the shared workflow skips the rest.
 
 ### Settings
 
