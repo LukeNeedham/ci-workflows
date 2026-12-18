@@ -1,0 +1,24 @@
+name: Session link check
+
+# Reusable workflow: fails fast when the description of a pull request has no Claude Code session link. AppHub finds the
+# session of a PR from that link, so a PR without one is not linked to its session. A PR opened by a bot (the sync, dependabot)
+# has no session and is skipped. The logic is scripts/check_session_link.py.
+#
+# Caller: callers/check_session_link.yml. It has no settings: every project is checked the same way.
+
+on:
+  workflow_call: {}
+
+jobs:
+  session-link:
+    if: github.event.pull_request.user.type != 'Bot'
+    runs-on: ubuntu-latest
+    timeout-minutes: 1
+    permissions:
+      contents: read
+    steps:
+      - uses: LukeNeedham/ci-workflows/.github/actions/ci-scripts@main
+      - name: Check the PR description
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: python3 "$CI_SCRIPTS/check_session_link.py"
