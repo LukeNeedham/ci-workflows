@@ -70,6 +70,9 @@ class Skipping(unittest.TestCase):
     def test_a_pr_that_changes_only_docs_and_markdown_is_skipped(self):
         self.assertEqual("true", self.skip(files=["docs/setup.md", "README.md", "CLAUDE.md", "app/NOTES.md", "docs/a.png"]))
 
+    def test_a_pr_that_changes_only_its_description_file_is_skipped(self):
+        self.assertEqual("true", self.skip(files=["PRs/claude/fix/pr.json"]))
+
     def test_markdown_in_a_src_folder_builds(self):
         self.assertEqual("false", self.skip(files=["README.md", "app/src/main/assets/help.md"]))
 

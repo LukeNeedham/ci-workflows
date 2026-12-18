@@ -1,7 +1,7 @@
 # The PR description is generated
 
 **Nobody writes the description of a PR by hand.** CI builds it, on every push and whenever the build starts or ends
-([`scripts/pr_description.py`](../scripts/pr_description.py), run by `android_pr_build.yml`). A description that is
+([`scripts/pr_description.py`](../scripts/pr_description.py), run by the `description` job of `android_pr.yml` and by `android_pr_build.yml`). A description that is
 generated cannot lose its build link or its session link to an edit, and a change of state is an edit of the description,
 which bumps the PR's `updated_at`: that is what lets AppHub see a build finish from the one search request that lists the
 open PRs.
@@ -58,3 +58,14 @@ There are **no sticky comments any more**: the AppHub link, the build and the pr
 
 `android_pr.yml` and `web_pr.yml` have a job `description` that fails, with the reason as an error annotation, when the file is
 missing or wrong. It does not stop the build: the placeholder is in the description, and the job is what shows it in the checks.
+
+## Who writes it, and when
+
+- The **`description` job** runs on every push, built or not: it writes the AppHub link, the text, the session link and the
+  screenshots from `PRs/<branch>/pr.json` and keeps the build, the website and the previews as they are (`--state none`).
+  `PRs/` is not Android source (`SKIPPED_PATHS`), so a push that only edits `pr.json` builds nothing but still regenerates the
+  description. The job runs one at a time per PR (`concurrency`, no cancelling) and then fails if the file is bad.
+- The **build** writes the `build` block, `previews.py` the `previews-diff` block, and `web_pr.yml` the `web-preview-link` block.
+- Each job writes the whole text, so `modify` reads the description after its write and, if another job replaced it,
+  does it again on top of the newer text (five attempts).
+- `PRs/<branch>/` is **kept after the PR is merged**, as a small record (a few hundred bytes) of what each PR was for.

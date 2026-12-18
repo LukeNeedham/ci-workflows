@@ -125,6 +125,51 @@ class BlocksTest(unittest.TestCase):
         self.assertLess(body.index("WEB"), body.index("PREVIEWS"))
 
 
+class ModifyTest(unittest.TestCase):
+    def run_modify(self, reads, change=lambda b: b + "x"):
+        """Runs modify with the descriptions GitHub answers with, in order; returns (result, what was written)."""
+        from unittest import mock
+        written = []
+        with mock.patch.object(p, "read_body", side_effect=reads), \
+                mock.patch.object(p, "write_body", side_effect=lambda r, n, b: written.append(b) or 0), \
+                mock.patch.object(p.clock, "sleep"):
+            return p.modify("o/r", "1", change), written
+
+    def test_a_write_that_stays_is_done(self):
+        self.assertEqual((0, ["ax"]), self.run_modify(["a", "ax"]))
+
+    def test_a_write_that_was_replaced_is_made_again_on_the_newer_description(self):
+        result, written = self.run_modify(["a", "other", "b", "bx"])
+        self.assertEqual((0, ["ax", "bx"]), (result, written))
+
+    def test_no_write_is_made_when_nothing_changes(self):
+        self.assertEqual((0, []), self.run_modify(["a"], lambda b: b))
+
+    def test_it_gives_up_when_it_is_always_replaced(self):
+        result, written = self.run_modify(["a", "z"] * 5)
+        self.assertEqual((1, 5), (result, len(written)))
+
+    def test_a_description_that_cannot_be_read_fails(self):
+        self.assertEqual((1, []), self.run_modify([None]))
+
+
+class UpdateKeepsTest(unittest.TestCase):
+    def test_a_push_without_a_build_keeps_the_build_the_previews_and_the_website(self):
+        import argparse
+        from unittest import mock
+        old = "\n".join([p.build_section("succeeded", "a" * 40, "o/r"), "W", p.PREVIEWS_START + "P" + p.PREVIEWS_END])
+        old = old.replace("\nW\n", "\n" + p.WEB_START + "W" + p.WEB_END + "\n")
+        args = argparse.Namespace(repo="o/r", pr="1", branch="b", sha="s" * 40, app_id="x", state="none", tag=None,
+                                  apk_name=None, web_file=None, run_url=None, run_number=None, time=None, old_apk=None)
+        written = []
+        with mock.patch.object(p, "read_file", return_value=GOOD), mock.patch.object(p, "read_screenshots", return_value=[]), \
+                mock.patch.object(p, "write_body", side_effect=lambda r, n, b: written.append(b) or 0), \
+                mock.patch.object(p, "read_body", side_effect=lambda r, n: written[-1] if written else old):
+            self.assertEqual(0, p.update(args))
+        for kept in ("Build succeeded", "W" + p.WEB_END, "P" + p.PREVIEWS_END, "Does a thing."):
+            self.assertIn(kept, written[0])
+
+
 class CheckTest(unittest.TestCase):
     def check(self, text):
         import argparse

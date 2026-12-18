@@ -11,7 +11,7 @@ the APK link, which follows from the release tag of the run), the changed previe
 website its preview, with --web-file). A file that is missing, is not JSON or lacks a field does not stop the build: the description
 then says what is wrong, in place of the text, and `check` (a job of its own) fails so that it is seen.
 
-    python3 pr_description.py update --repo R --pr N --branch B --sha SHA --app-id ID --state building|succeeded|failed|cancelled|none
+    python3 pr_description.py update --repo R --pr N --branch B --sha SHA --app-id ID --state building|succeeded|failed|cancelled|none (none keeps the build, website and previews)
                                      [--run-url URL --run-number N --time T --tag TAG --apk-name NAME --old-apk URL --web-file FILE]
     python3 pr_description.py check  --repo R --branch B --sha SHA        fails when the file is missing or wrong
 
@@ -22,8 +22,10 @@ import argparse
 import base64
 import json
 import re
+import random
 import subprocess
 import sys
+import time as clock
 
 SESSION_LINK = re.compile(r"https://claude\.ai/code/session_[A-Za-z0-9_-]+")
 # Each generated section of the description sits between two markers, which AppHub and the scripts find it by
@@ -161,13 +163,26 @@ def read_body(repo, pr):
     return result.stdout if result.returncode == 0 else None
 
 
+def modify(repo, pr, change, attempts=5):
+    """Writes the description [change] makes from the one that is there, and checks it is what the PR holds afterwards.
+    Several jobs write the description and each writes the whole text, so a write that lands between the read and the
+    write of another is lost: whoever sees its own write replaced reads again and redoes it on top of the newer one."""
+    for attempt in range(attempts):
+        body = read_body(repo, pr)
+        if body is None:
+            return 1
+        new = change(body)
+        if new == body or (write_body(repo, pr, new) == 0 and read_body(repo, pr) == new):
+            return 0
+        clock.sleep(random.uniform(1, 3))
+    print(f"::warning title=PR description::Another job kept replacing the description of #{pr}, so it may be out of date.")
+    return 1
+
+
 def set_previews(repo, pr, text):
     """Puts the preview comparison [text] (previews.py comment_body) in its block of the description. Only that block changes."""
-    body = read_body(repo, pr)
-    if body is None:
-        return 1
     block = text.strip() + "\n" + PREVIEWS_END
-    return write_body(repo, pr, replace_block(body, PREVIEWS_START, PREVIEWS_END, block))
+    return modify(repo, pr, lambda body: replace_block(body, PREVIEWS_START, PREVIEWS_END, block))
 
 
 def write_body(repo, pr, body):
@@ -184,18 +199,25 @@ def read_screenshots(repo, sha):
 
 
 def update(args):
-    """Writes the description. A file with a problem does not fail this (the build goes on): `check` does."""
+    """Writes the description. A file with a problem does not fail this (the build goes on): `check` does.
+    With `--state none` the build, the website and the previews are kept as they are: only the parts made from the
+    file and the commit are written, which is what the job that runs on every push does, build or not."""
     data, problem = parse_file(read_file(args.repo, args.branch, args.sha), args.branch)
     apk_url = (f"https://github.com/{args.repo}/releases/download/{args.tag}/{args.apk_name}"
                if args.tag and args.apk_name else None)
     build = None if args.state == "none" else build_section(
         args.state, args.sha, args.repo, args.run_url, args.run_number, args.time, apk_url, args.old_apk)
     website = website_section(open(args.web_file).read()) if args.web_file else None
-    # Kept from the description as it is: set by previews.py, after the build, and when main moves
-    previews = extract_block(read_body(args.repo, args.pr), PREVIEWS_START, PREVIEWS_END)
-    body = render(args.repo, args.pr, args.app_id, data, problem, build, previews=previews, website=website,
-                  screenshots=screenshots_section(args.repo, args.sha, read_screenshots(args.repo, args.sha)))
-    if write_body(args.repo, args.pr, body):
+    shots = screenshots_section(args.repo, args.sha, read_screenshots(args.repo, args.sha))
+
+    def change(body):
+        # Kept from the description as it is: they are written by other jobs, at other times
+        return render(args.repo, args.pr, args.app_id, data, problem,
+                      build or extract_block(body, BUILD_START, BUILD_END),
+                      previews=extract_block(body, PREVIEWS_START, PREVIEWS_END),
+                      website=website or extract_block(body, WEB_START, WEB_END), screenshots=shots)
+
+    if modify(args.repo, args.pr, change):
         return 1
     if problem:
         print(f"::warning title=PR description::{problem}")
