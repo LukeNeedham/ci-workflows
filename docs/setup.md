@@ -114,7 +114,7 @@ description is edited. A PR opened by a bot (the sync, dependabot) is skipped. T
 [`scripts/check_session_link.py`](../scripts/check_session_link.py).
 
 **File:** [`callers/check_session_link.yml`](../callers/check_session_link.yml): copy it, unchanged, to
-`.github/workflows/check_session_link.yml` in your project (every Android app has it, from the sync). To block merging on it, make its
+`.github/workflows/check_session_link.yml` in your project (every app has it, from the sync: the file is in `callers/` for an Android app and in `callers/next-js/` for a website). To block merging on it, make its
 check required in the branch protection of the app.
 
 ## Setting up a new project

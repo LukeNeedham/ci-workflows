@@ -130,9 +130,10 @@ class SyncApp(unittest.TestCase):
         changed = s.sync_app(self.dir, "next-js")
 
         self.assertIn(".claude/skills/next-js-conventions/SKILL.md", changed)
-        self.assertEqual(["web_pr.yml"], sorted(p.name for p in (self.dir / ".github/workflows").iterdir()))
-        self.assertEqual(
-            (TOOLS / "callers/next-js/web_pr.yml").read_bytes(), (self.dir / ".github/workflows/web_pr.yml").read_bytes())
+        self.assertEqual(["check_session_link.yml", "web_pr.yml"], sorted(p.name for p in (self.dir / ".github/workflows").iterdir()))
+        for name in s.NEXT_JS_CALLERS:
+            self.assertEqual(
+                (TOOLS / "callers/next-js" / name).read_bytes(), (self.dir / ".github/workflows" / name).read_bytes())
         self.assertEqual(["next-js-conventions"], sorted(p.name for p in (self.dir / ".claude/skills").iterdir()))
         claude = (self.dir / "CLAUDE.md").read_text()
         self.assertIn("no Android app", claude)
@@ -143,10 +144,14 @@ class SyncApp(unittest.TestCase):
         self.assertNotIn("XPageContent", claude)
         self.assertEqual([], s.sync_app(self.dir, "next-js"), "a second run changes nothing")
 
-    def test_the_next_js_caller_has_one_comment_saying_where_it_is_copied_from(self):
-        comments = [l for l in (TOOLS / "callers/next-js/web_pr.yml").read_text().splitlines() if "#" in l]
-        self.assertEqual(
-            ["# Copied from LukeNeedham/ci-workflows (callers/next-js/web_pr.yml). Do not edit it here: change it there."], comments)
+    def test_a_next_js_caller_has_one_comment_saying_where_it_is_copied_from(self):
+        for name in s.NEXT_JS_CALLERS:
+            comments = [l for l in (TOOLS / "callers/next-js" / name).read_text().splitlines() if "#" in l]
+            self.assertEqual(
+                [f"# Copied from LukeNeedham/ci-workflows (callers/next-js/{name}). Do not edit it here: change it there."], comments)
+
+    def test_the_next_js_callers_are_all_the_files_of_its_folder(self):
+        self.assertEqual(sorted(p.name for p in (TOOLS / "callers/next-js").glob("*.yml")), sorted(s.NEXT_JS_CALLERS))
 
     def test_every_stack_names_skills_and_callers_that_exist(self):
         self.assertEqual(["kmp", "next-js"], sorted(s.STACKS))

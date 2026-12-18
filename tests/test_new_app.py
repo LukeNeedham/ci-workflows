@@ -972,7 +972,7 @@ class NextJsFirstCommit(unittest.TestCase):
         self.assertIn(".claude/skills/next-js-conventions/SKILL.md", changed)
         self.assertIn(".github/workflows/web_pr.yml", changed)
         self.assertIn("package.json", changed)
-        self.assertEqual(["web_pr.yml"], sorted(p.name for p in (self.dir / ".github/workflows").iterdir()))
+        self.assertEqual(["check_session_link.yml", "web_pr.yml"], sorted(p.name for p in (self.dir / ".github/workflows").iterdir()))
         for left_out in ("settings.gradle.kts", "gradlew", "app", "app-icon.png"):
             self.assertFalse((self.dir / left_out).exists(), left_out)
 
