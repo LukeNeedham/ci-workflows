@@ -203,7 +203,10 @@ def read_file(repo, branch, sha):
 def read_body(repo, pr):
     """The description of the PR as it is now; None when GitHub could not be asked."""
     result = gh("api", f"repos/{repo}/pulls/{pr}", "--jq", ".body // \"\"")
-    return result.stdout if result.returncode == 0 else None
+    if result.returncode != 0:
+        return None
+    # `gh --jq` ends what it prints with a line break that is not part of the body
+    return result.stdout[:-1] if result.stdout.endswith("\n") else result.stdout
 
 
 def modify(repo, pr, change, attempts=5):

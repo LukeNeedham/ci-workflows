@@ -125,6 +125,22 @@ class BlocksTest(unittest.TestCase):
         self.assertLess(body.index("WEB"), body.index("PREVIEWS"))
 
 
+class ReadBodyTest(unittest.TestCase):
+    def read(self, stdout):
+        import subprocess
+        from unittest import mock
+        with mock.patch.object(p, "gh", return_value=subprocess.CompletedProcess([], 0, stdout, "")):
+            return p.read_body("o/r", "1")
+
+    def test_the_line_break_gh_adds_is_not_part_of_the_body(self):
+        body = p.render("o/r", "1", "app", {"type": "llm", "session": LINK, "description": "x"}, None, None)
+        self.assertTrue(body.endswith("\n"))
+        self.assertEqual(body, self.read(body + "\n"))
+
+    def test_an_empty_body_is_empty(self):
+        self.assertEqual("", self.read("\n"))
+
+
 class ModifyTest(unittest.TestCase):
     def run_modify(self, reads, change=lambda b: b + "x"):
         """Runs modify with the descriptions GitHub answers with, in order; returns (result, what was written)."""
