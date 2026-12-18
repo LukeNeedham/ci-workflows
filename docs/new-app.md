@@ -41,7 +41,7 @@ then follow it, and tell the user about anything you skipped and why.
 | Thing | Use |
 |---|---|
 | Language | Kotlin, no Java |
-| Build | Gradle Kotlin DSL, version catalog in `gradle/libs.versions.toml`, Gradle wrapper |
+| Build | Gradle Kotlin DSL, Gradle wrapper, and **every** dependency and plugin in the version catalog `gradle/libs.versions.toml` (used as `libs.…`, never an inline version or `buildSrc`, see [app-conventions.md](app-conventions.md#every-dependency-is-in-the-version-catalog)) |
 | Versions | Match this repo: AGP `8.13.2`, Kotlin `2.2.21`, Gradle `8.14.3` (see `gradle/libs.versions.toml`, `gradle/wrapper/gradle-wrapper.properties`). Bump all three together |
 | `compileSdk` / `targetSdk` | 36 (the shared library needs 36) |
 | `minSdk` | 23 or higher (the shared library needs 23) |
