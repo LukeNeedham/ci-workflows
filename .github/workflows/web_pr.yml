@@ -112,7 +112,7 @@ jobs:
 
       # The description of the PR, generated from PRs/<branch>/pr.json (docs/pr-description.md), with the preview in it
       - name: Show the preview in the PR description
-        if: ${{ !cancelled() && steps.preview.outputs.comment == 'true' && github.event.pull_request.user.type != 'Bot' }}
+        if: ${{ !cancelled() && steps.preview.outputs.comment == 'true' }}
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
@@ -127,7 +127,7 @@ jobs:
 
   # Fails, with the reason, when PRs/<branch>/pr.json is missing or wrong (the description then says what is wrong)
   description:
-    if: github.event_name == 'pull_request' && github.base_ref == 'main' && github.event.pull_request.user.type != 'Bot'
+    if: github.event_name == 'pull_request' && github.base_ref == 'main'
     runs-on: ubuntu-latest
     concurrency:
       group: pr-description-${{ github.repository }}-${{ github.event.pull_request.number }}
@@ -165,7 +165,7 @@ jobs:
           SHA: ${{ github.event.pull_request.head.sha }}
         run: python3 "$CI_SCRIPTS/pr_description.py" check --repo "$REPO" --branch "$BRANCH" --sha "$SHA"
 
-  # Merges the PR that sync_apps.yml opens (its title starts with [auto-merge], see scripts/automerge.py) once every job
+  # Merges the PR that sync_apps.yml opens (its PRs/<branch>/pr.json says "automerge": true, see scripts/automerge.py) once every job
   # above has passed, like android_pr.yml does. It uses the owner's token: a merge made with the workflow token starts no
   # workflow. Without the secret it only says so. automerge.py checks the PR again before it merges.
   automerge:
@@ -174,7 +174,6 @@ jobs:
       ${{ !cancelled()
       && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled')
       && github.event_name == 'pull_request'
-      && startsWith(github.event.pull_request.title, '[auto-merge]')
       && github.event.pull_request.head.repo.full_name == github.repository }}
     runs-on: ubuntu-latest
     permissions:

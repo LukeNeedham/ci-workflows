@@ -87,8 +87,8 @@ sources give the same description, whenever and by whichever job:
 
 ## The type of a PR
 
-**Every PR has a `PRs/<branch>/pr.json`, and its `type` says what kind of PR it is** (the default, with no `type`, is `claude`). The type
-decides which fields the file needs and what is made of it, so nothing is excluded by the name of a branch or by who opened the PR:
+**Every PR has a `PRs/<branch>/pr.json`, and its `type` says what kind of PR it is** (a file with no `type` is wrong: there is no default, and nothing is guessed from the branch or the author). The type
+decides which fields the file needs and what is made of it, so nothing is excluded by the name of a branch or by who opened the PR, a bot included (a bot commits its `pr.json` too):
 
 | `type` | For | Fields | The description |
 |---|---|---|---|
@@ -97,5 +97,5 @@ decides which fields the file needs and what is made of it, so nothing is exclud
 
 `sync_apps.py` and `bump_common.py` commit the file of their PR themselves (`write_ci_file`, with the text of their PR as the `description`),
 so those PRs are generated like any other and a missing file fails them like any other. The type is also in the description, in the block
-`pr-type`, which the session link check reads: a `ci` PR needs no session link. A `ci` type grants nothing else: `automerge` still checks the
-branch, the title and the tag of a PR itself. To add a type, add it to `TYPES` in `scripts/pr_description.py` with its fields.
+`pr-type`, which the session link check reads: a `ci` PR needs no session link. A `ci` PR may also say `"automerge": true`, and then the `automerge` job of the PR workflows merges it once every job has passed
+(`scripts/automerge.py`: no title or branch name is looked at; any other type with `automerge` is a problem). To add a type, add it to `TYPES` in `scripts/pr_description.py` with its fields.

@@ -2,7 +2,7 @@ name: Bump common
 
 # Opens, in every kmp app of apps.json, a PR that bumps the `common` library to the NEWEST published version (always: it is
 # not an input, so a run can never bump to an older one), when that update is
-# non-breaking (same major version, 1.0.0 or later). The PR is titled [auto-merge], so the app's PR workflow merges it
+# non-breaking (same major version, 1.0.0 or later). Its PRs/bump/common/pr.json says "automerge": true, so the app's PR workflow merges it
 # once every job has passed. Breaking updates are listed in the run summary and left to a person. The logic is
 # scripts/bump_common.py; see docs/bump-common.md. Needs the secret SYNC_TOKEN (docs/sync.md).
 #
