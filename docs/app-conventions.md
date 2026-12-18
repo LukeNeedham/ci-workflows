@@ -125,6 +125,24 @@ object AppTheme {
   (`private fun Preview()`), in the file `XPageContent.kt`; `XPage`, `XViewModel` and `XUiState` each have their own file too. Any README screenshots are separate (a page can have several, or none): a file per page that has some in the
   app's `screenshot` package, with its own mock data ([screenshots.md](screenshots.md)).
 
+## Clocks and randomness in composables
+
+A preview, and so the previews comparison of a PR, must show the same image every time it is rendered. Two things break that.
+
+- **No composable reads the clock.** Not `LocalDate.now()`, `Clock.System.now()`, `System.currentTimeMillis()` or anything
+  like them, in the composable or in a lambda of it (`LaunchedEffect`, `onClick`). The date or time comes from the
+  ViewModel (which takes it from a repository that reads the clock and, when the app shows a date, changes it at
+  midnight), and goes down as a parameter (`today: LocalDate`) like any other state. The previews and the screenshots then pass a
+  fixed date, and the composable behaves the same in the preview, in a test and on a phone. `Day.isToday` that reads the clock in
+  its constructor is the example of what not to do: `isToday` is `day.date == today`, with `today` a parameter.
+- **A preview uses no unseeded randomness.** `Random.nextInt()`, `Random.Default`, `list.shuffled()`, `list.random()`,
+  `UUID.randomUUID()` and `Math.random()` give another image on every render. `Random(3)` (a seeded `Random`) is fine, and so is
+  `list.shuffled(Random(3))`.
+
+A clock that the UI needs by its nature, such as a relative time ("5 s ago") that keeps counting, may stay in a composable:
+put `@Suppress("ClockInComposable")` on its line, the one above, or on the function, with a comment saying why. The same goes for
+`@Suppress("UnseededRandomInPreview")`. CI checks both rules ([conventions-check.md](conventions-check.md)).
+
 ## One-off events
 
 State goes in the `UiState` `StateFlow`. **One-off events** (navigate, show a snackbar, share) go
