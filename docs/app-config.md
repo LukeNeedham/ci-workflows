@@ -40,7 +40,7 @@ app-icon check, no comment) when:
   cannot differ. A single other file builds as usual. A renamed file counts at its old path too. `SKIPPED_PATHS` and
   `is_skipped_file` in `scripts/app_config.py` are the rule; to skip more, extend them;
 - **the push that started the run changed only files that CI generates** (`docs/screenshots/`, `README.md`,
-  `app-icon.png`, the README of the screenshot package): that is CI's own commit, which cannot change the APK.
+  `app-icon.png`, the README of the screenshot package, `PRs/`): that is CI's own commit or only the description of the PR, which cannot change the APK.
   `GENERATED_PATHS` in `scripts/app_config.py` is the list. This looks at the push (`github.event.before` to `after`),
   not at the whole PR, so a PR that also changes code skips only these commits. If the push cannot be listed (a
   force-push, say), the run builds. **It is skipped only if the commit before the push was built**

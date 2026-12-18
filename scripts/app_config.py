@@ -32,7 +32,7 @@ SKIPPED_PATHS = [".claude/", "docs/", "PRs/"]
 # The files that CI generates and commits to the PR branch (scripts/commit_generated.py). A push that changes only
 # these is CI's own commit: no APK can differ, so the run has nothing to do. The README of the screenshot package is in
 # the app's own folder, so it is matched by name.
-GENERATED_PATHS = ["docs/screenshots/", "README.md", "app-icon.png"]
+GENERATED_PATHS = ["docs/screenshots/", "README.md", "app-icon.png", "PRs/"]
 GENERATED_SUFFIXES = ["/screenshot/README.md"]
 
 SETTINGS = {

@@ -52,7 +52,7 @@ of a block is in a hidden `<!-- name: JSON -->` line inside it, so the wording o
 
 There are **no sticky comments any more**: the AppHub link, the build and the preview comparison are all in the description.
 `previews.py` edits only its own block (also when `main` moves and the comparison of every open PR is redone),
-`pr_releases.py stale` reads the last APK link and `was_built.py` the last built commit from the build block.
+`was_built.py` reads the last built commit from the build block.
 
 ## The check that fails
 
@@ -61,11 +61,25 @@ missing or wrong. It does not stop the build: the placeholder is in the descript
 
 ## Who writes it, and when
 
-- The **`description` job** runs on every push, built or not: it writes the AppHub link, the text, the session link and the
-  screenshots from `PRs/<branch>/pr.json` and keeps the build, the website and the previews as they are (`--state none`).
-  `PRs/` is not Android source (`SKIPPED_PATHS`), so a push that only edits `pr.json` builds nothing but still regenerates the
-  description. The job runs one at a time per PR (`concurrency`, no cancelling) and then fails if the file is bad.
-- The **build** writes the `build` block, `previews.py` the `previews-diff` block, and `web_pr.yml` the `web-preview-link` block.
-- Each job writes the whole text, so `modify` reads the description after its write and, if another job replaced it,
-  does it again on top of the newer text (five attempts).
+**The description that is there is never an input.** Whoever writes it makes the whole text again from the sources, so the same
+sources give the same description, whenever and by whichever job:
+
+| Part | Source |
+|---|---|
+| text and session link | `PRs/<branch>/pr.json` at the pushed commit |
+| AppHub link | `apps.json` (the id) and the PR number |
+| screenshots | `docs/screenshots/` at the pushed commit |
+| build | the check run `<caller job> / build / build` of the newest commit of the PR that was built (a commit that was not built shows the build before it); its run gives the number and attempt, hence the release tag, hence the APK of that release. A build that is not finished is in progress; the previous APK is the newest older build release of the branch |
+| previews | the manifest of that build's release, against the manifest of `previews-main` |
+| website | the deployments of Vercel for the commit |
+
+- The **`description` job** runs on every push, built or not, one at a time per PR (`concurrency`, no cancelling). `PRs/` is
+  not Android source (`SKIPPED_PATHS`) and a push of only that is not built (`GENERATED_PATHS`), so editing `pr.json` rebuilds
+  nothing but still regenerates the description. It then fails if the file is bad.
+- The **build** writes the description again when it starts and when it ends, with `--state` for its own state (its check run
+  is not finished while its steps run); `previews.py refresh` writes it again for every open PR when `main`'s previews move;
+  `web_pr.yml` writes it again when the preview is ready.
+- The data of the checks, runs and releases is public: it is read with the token of the job, or without it when that is not allowed.
+- Two jobs can write at once, so `modify` reads the description after its write and, if another job replaced it, makes it again
+  from the sources as they are then (five attempts).
 - `PRs/<branch>/` is **kept after the PR is merged**, as a small record (a few hundred bytes) of what each PR was for.

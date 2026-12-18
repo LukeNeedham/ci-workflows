@@ -146,7 +146,7 @@ command line.
 
 | Script | Used by |
 |---|---|
-| `pr_releases.py` | the PR build (stale comment, metadata, superseded) and the cleanup |
+| `pr_releases.py` | the PR build (metadata, superseded) and the cleanup |
 | `release.py` | `android_release.yml` |
 | `library_release.py` | `library_release.yml` |
 | `automerge.py` | the `automerge` job of `android_pr.yml` and of `web_pr.yml` |

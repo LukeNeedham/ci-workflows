@@ -153,21 +153,96 @@ class ModifyTest(unittest.TestCase):
         self.assertEqual((1, []), self.run_modify([None]))
 
 
-class UpdateKeepsTest(unittest.TestCase):
-    def test_a_push_without_a_build_keeps_the_build_the_previews_and_the_website(self):
+SHA = "a" * 40
+OLD = "b" * 40
+
+
+def check(conclusion, started="2026-12-18T09:14:45Z", status="completed", run=77, name="android / build / build"):
+    return {"name": name, "status": status, "conclusion": conclusion, "started_at": started,
+            "completed_at": "2026-12-18T09:17:42Z", "html_url": f"https://github.com/o/r/actions/runs/{run}/job/1"}
+
+
+def fake_github(checks, commits=(OLD, SHA), releases=()):
+    """A `get` answering with [checks] (a dict of commit to its check runs), the commits of the PR and the releases."""
+    def get(path):
+        if "/pulls/" in path:
+            return [{"sha": c} for c in commits]
+        if "/check-runs" in path:
+            return {"check_runs": checks.get(path.split("/commits/")[1].split("/")[0], [])}
+        if "/actions/runs/" in path:
+            return {"run_number": int(path.rsplit("/", 1)[1]), "run_attempt": 2}
+        if "/releases" in path:
+            return list(releases)
+        raise AssertionError(path)
+    return get
+
+
+def release(tag, created="2026-12-18T09:00:00Z", apk=True):
+    return {"tag_name": tag, "created_at": created,
+            "assets": [{"name": "app-debug.apk", "browser_download_url": f"https://github.com/o/r/releases/download/{tag}/app-debug.apk"}] if apk else []}
+
+
+class BuildOfTest(unittest.TestCase):
+    def build(self, checks, override=None, **kwargs):
+        return p.build_of("o/r", "5", "claude/x", SHA, override, fake_github(checks, **kwargs))
+
+    def test_a_finished_build_has_its_run_and_its_apk_from_the_release_of_the_run(self):
+        info = self.build({SHA: [check("success")]}, releases=[release("claude-x-77-2")])
+        self.assertEqual(("succeeded", SHA, 77, "claude-x-77-2"), (info["state"], info["sha"], info["run_number"], info["tag"]))
+        self.assertEqual("https://github.com/o/r/releases/download/claude-x-77-2/app-debug.apk", info["apk_url"])
+        self.assertEqual("18/12/2026 09:17:42 UTC", info["time"])
+
+    def test_a_build_that_is_not_finished_is_in_progress_and_keeps_the_previous_apk(self):
+        info = self.build({SHA: [check(None, status="in_progress")]},
+                          releases=[release("claude-x-70-1", "2026-12-17T00:00:00Z"), release("claude-x-60-1", "2026-12-16T00:00:00Z"),
+                                    release("other-5-1", "2026-12-18T00:00:00Z")])
+        self.assertEqual("building", info["state"])
+        self.assertIn("claude-x-70-1", info["old_apk"])
+
+    def test_failed_and_cancelled_checks_are_failed_and_cancelled(self):
+        self.assertEqual("failed", self.build({SHA: [check("failure")]})["state"])
+        self.assertEqual("cancelled", self.build({SHA: [check("cancelled")]})["state"])
+
+    def test_the_state_of_the_run_that_is_building_wins_over_its_unfinished_check(self):
+        info = self.build({SHA: [check(None, status="in_progress")]}, override="succeeded", releases=[release("claude-x-77-2")])
+        self.assertEqual("succeeded", info["state"])
+        self.assertIn("claude-x-77-2", info["apk_url"])
+
+    def test_a_commit_that_was_not_built_shows_the_build_of_the_commit_before(self):
+        info = self.build({SHA: [check("skipped")], OLD: [check("success", run=60)]}, releases=[release("claude-x-60-2")])
+        self.assertEqual((OLD, "succeeded"), (info["sha"], info["state"]))
+
+    def test_the_newest_check_of_a_rerun_job_counts(self):
+        info = self.build({SHA: [check("failure", "2026-12-18T09:00:00Z"), check("success", "2026-12-18T10:00:00Z")]})
+        self.assertEqual("succeeded", info["state"])
+
+    def test_no_build_at_all_is_none(self):
+        self.assertIsNone(self.build({}))
+        self.assertIsNone(self.build({SHA: [check("success", name="android / conventions")]}))
+
+    def test_the_description_that_is_there_is_not_an_input(self):
+        import inspect
+        self.assertNotIn("read_body", inspect.getsource(p.description_of))
+        self.assertNotIn("extract_block", inspect.getsource(p.description_of))
+
+
+class UpdateTest(unittest.TestCase):
+    def test_the_description_is_made_whole_whatever_is_there_and_written_once(self):
         import argparse
         from unittest import mock
-        old = "\n".join([p.build_section("succeeded", "a" * 40, "o/r"), "W", p.PREVIEWS_START + "P" + p.PREVIEWS_END])
-        old = old.replace("\nW\n", "\n" + p.WEB_START + "W" + p.WEB_END + "\n")
-        args = argparse.Namespace(repo="o/r", pr="1", branch="b", sha="s" * 40, app_id="x", state="none", tag=None,
-                                  apk_name=None, web_file=None, run_url=None, run_number=None, time=None, old_apk=None)
+        args = argparse.Namespace(repo="o/r", pr="5", branch="claude/x", sha=SHA, app_id="x", state="succeeded", web=False)
+        get = fake_github({SHA: [check(None, status="in_progress")]}, releases=[release("claude-x-77-2")])
         written = []
         with mock.patch.object(p, "read_file", return_value=GOOD), mock.patch.object(p, "read_screenshots", return_value=[]), \
+                mock.patch.object(p, "previews_block", return_value="<!-- previews-diff -->\nP\n" + p.PREVIEWS_END), \
+                mock.patch.object(p, "api", get), \
                 mock.patch.object(p, "write_body", side_effect=lambda r, n, b: written.append(b) or 0), \
-                mock.patch.object(p, "read_body", side_effect=lambda r, n: written[-1] if written else old):
+                mock.patch.object(p, "read_body", side_effect=lambda r, n: written[-1] if written else "an old description"):
             self.assertEqual(0, p.update(args))
-        for kept in ("Build succeeded", "W" + p.WEB_END, "P" + p.PREVIEWS_END, "Does a thing."):
-            self.assertIn(kept, written[0])
+        self.assertEqual(1, len(written))
+        for part in ("Build succeeded", "claude-x-77-2/app-debug.apk", p.PREVIEWS_END, "Does a thing.", "pr/x/5"):
+            self.assertIn(part, written[0])
+        self.assertNotIn("an old description", written[0])
 
 
 class CheckTest(unittest.TestCase):

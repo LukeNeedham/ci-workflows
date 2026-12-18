@@ -8,8 +8,8 @@
 
 `render` renders every preview of the app to app/build/previews/ (AllPreviewsTest); it fails if any preview cannot be
 rendered, so a PR cannot be merged with one that does not render. `publish-main` keeps the images of main as the assets of the pre-release `previews-main`.
-`pr` uploads all the images of a PR build to the pre-release TAG of that build and comments on the PR with the previews
-that differ from main's. `refresh` redoes that comment for every open PR into BASE, after main moved. Uses GH_TOKEN.
+`pr` uploads all the images of a PR build to the pre-release TAG of that build (the description shows the previews that
+differ from main's: pr_description.py). `refresh` writes the description again of every open PR into BASE, after main moved. Uses GH_TOKEN.
 """
 
 import argparse
@@ -167,12 +167,6 @@ def read_manifest(repo, tag):
         return None
 
 
-def upsert_comment(repo, pr, body):
-    """Puts the preview comparison in its block of the description of the PR (scripts/pr_description.py)."""
-    if pr_description.set_previews(repo, pr, body):
-        raise RuntimeError(f"Could not write the previews to the description of PR #{pr}")
-
-
 # ---------------------------------------------------------------------------------------------------
 # Commands
 # ---------------------------------------------------------------------------------------------------
@@ -228,11 +222,6 @@ def publish_main(repo, sha, app_dir):
     return 0
 
 
-def pr_comment(repo, pr, tag, head, base_branch):
-    base = read_manifest(repo, MAIN_TAG)
-    upsert_comment(repo, pr, comment_body(repo, tag, head, base, main_sha_now=current_sha(repo, base_branch)))
-
-
 def current_sha(repo, branch):
     result = gh("api", f"repos/{repo}/commits/{branch}", "--jq", ".sha", check=False)
     return result.stdout.strip() or None
@@ -242,7 +231,6 @@ def publish_pr(repo, pr, tag, sha, app_dir, base_branch):
     out = images_dir(app_dir)
     head = manifest_of(out, sha)
     upload(repo, tag, out, head)
-    pr_comment(repo, pr, tag, head, base_branch)
     return 0
 
 
@@ -258,8 +246,8 @@ def refresh(repo, base_branch):
         head = read_manifest(repo, latest)
         if head is None:
             continue
-        print(f"Refreshing the previews of PR #{pr['number']} ({latest})")
-        pr_comment(repo, pr["number"], latest, head, base_branch)
+        print(f"Refreshing the description of PR #{pr['number']} ({latest})")
+        pr_description.regenerate(repo, pr["number"], pr["head"]["ref"], pr["head"]["sha"])
     return 0
 
 

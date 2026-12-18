@@ -58,22 +58,6 @@ jobs:
           REPO: ${{ github.repository }}
         run: echo "id=$(python3 "$CI_SCRIPTS/app_id.py" --repo "$REPO")" >> "$GITHUB_OUTPUT"
 
-      # Runs first so the PR shows a new build is coming as soon as the job starts. The previous
-      # APK link is kept but flagged as stale. Skipped on manual dispatches (no PR to write to).
-      - name: Mark previous build as stale
-        id: prev
-        if: github.event_name == 'pull_request'
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-          TZ_NAME: ${{ inputs.timezone }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        run: >
-          python3 "$CI_SCRIPTS/pr_releases.py" stale
-          --repo "$REPO" --pr "$PR_NUMBER" --timezone "$TZ_NAME" --sha "$HEAD_SHA"
-
       # The description of the PR (scripts/pr_description.py): built from PRs/<branch>/pr.json and the state of this build
       - name: Show the build in progress in the PR description
         if: github.event_name == 'pull_request' && github.event.pull_request.user.type != 'Bot'
@@ -87,9 +71,6 @@ jobs:
           --repo "${{ github.repository }}" --pr "${{ github.event.pull_request.number }}"
           --branch "$BRANCH" --sha "${{ github.event.pull_request.head.sha }}"
           --app-id "${{ steps.appid.outputs.id }}" --state "building"
-          --run-url "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
-          --run-number "${{ github.run_number }}" --time "${{ steps.prev.outputs.time }}"
-          --old-apk "${{ steps.prev.outputs.old-url }}"
 
       - uses: actions/checkout@v4
 
@@ -194,9 +175,6 @@ jobs:
           --repo "${{ github.repository }}" --pr "${{ github.event.pull_request.number }}"
           --branch "$BRANCH" --sha "${{ github.event.pull_request.head.sha }}"
           --app-id "${{ steps.appid.outputs.id }}" --state "succeeded"
-          --run-url "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
-          --run-number "${{ github.run_number }}" --time "${{ steps.meta.outputs.time }}"
-          --tag "${{ steps.meta.outputs.tag }}" --apk-name "${{ steps.meta.outputs.apk-name }}"
 
       # Don't leave the description claiming a build is in progress if the job dies
       # A run cancelled by a newer push must stay quiet: the newer run owns the description now.
@@ -224,6 +202,3 @@ jobs:
           --repo "${{ github.repository }}" --pr "${{ github.event.pull_request.number }}"
           --branch "$BRANCH" --sha "${{ github.event.pull_request.head.sha }}"
           --app-id "${{ steps.appid.outputs.id }}" --state "${{ job.status == 'cancelled' && 'cancelled' || 'failed' }}"
-          --run-url "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
-          --run-number "${{ github.run_number }}" --time "${{ steps.prev.outputs.time }}"
-          --old-apk "${{ steps.prev.outputs.old-url }}"

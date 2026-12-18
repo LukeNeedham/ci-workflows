@@ -6,16 +6,18 @@ The description is generated and nobody edits it by hand: the PR's own text and 
 
     {"session": "https://claude.ai/code/session_...", "description": "What this PR does."}
 
-Everything else is made here: the AppHub link (from the app's AppHub id and the PR number), the build (state, commit, run and
-the APK link, which follows from the release tag of the run), the changed previews and the README screenshots (and for a
-website its preview, with --web-file). A file that is missing, is not JSON or lacks a field does not stop the build: the description
-then says what is wrong, in place of the text, and `check` (a job of its own) fails so that it is seen.
+Everything else is made here: the AppHub link (from the app's AppHub id and the PR number), the build (from the checks and releases of
+GitHub: state, commit, run and the APK link, which follows from the release tag of the run), the changed previews and the README
+screenshots (and for a website, with --web, its preview from the deployments of Vercel). **The description that is there is never an
+input**: it is made again, whole, from these sources, by whoever writes it, so it is the same each time. A file that is missing, is not
+JSON or lacks a field does not stop the build: the description then says what is wrong, in place of the text, and `check` (a job of
+its own) fails so that it is seen.
 
-    python3 pr_description.py update --repo R --pr N --branch B --sha SHA --app-id ID --state building|succeeded|failed|cancelled|none (none keeps the build, website and previews)
-                                     [--run-url URL --run-number N --time T --tag TAG --apk-name NAME --old-apk URL --web-file FILE]
+    python3 pr_description.py update --repo R --pr N --branch B --sha SHA --app-id ID [--state building|succeeded|failed|cancelled] [--web]
     python3 pr_description.py check  --repo R --branch B --sha SHA        fails when the file is missing or wrong
 
-Uses GH_TOKEN. `update` reads the file from the commit SHA, so the description is always that of the pushed code.
+`--state` is the state of the build of SHA, for the steps of the run that is building it (its check is not finished while they run);
+without it the state is that of the check. Uses GH_TOKEN. `update` reads the file from the commit SHA, so the description is always that of the pushed code.
 """
 
 import argparse
@@ -26,6 +28,12 @@ import random
 import subprocess
 import sys
 import time as clock
+import urllib.request
+from datetime import datetime
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from pr_releases import is_build_tag, release_tag
 
 SESSION_LINK = re.compile(r"https://claude\.ai/code/session_[A-Za-z0-9_-]+")
 # Each generated section of the description sits between two markers, which AppHub and the scripts find it by
@@ -179,12 +187,6 @@ def modify(repo, pr, change, attempts=5):
     return 1
 
 
-def set_previews(repo, pr, text):
-    """Puts the preview comparison [text] (previews.py comment_body) in its block of the description. Only that block changes."""
-    block = text.strip() + "\n" + PREVIEWS_END
-    return modify(repo, pr, lambda body: replace_block(body, PREVIEWS_START, PREVIEWS_END, block))
-
-
 def write_body(repo, pr, body):
     result = gh("api", "-X", "PATCH", f"repos/{repo}/pulls/{pr}", "-f", f"body={body}")
     if result.returncode != 0:
@@ -198,30 +200,146 @@ def read_screenshots(repo, sha):
     return result.stdout.split() if result.returncode == 0 else []
 
 
-def update(args):
-    """Writes the description. A file with a problem does not fail this (the build goes on): `check` does.
-    With `--state none` the build, the website and the previews are kept as they are: only the parts made from the
-    file and the commit are written, which is what the job that runs on every push does, build or not."""
-    data, problem = parse_file(read_file(args.repo, args.branch, args.sha), args.branch)
-    apk_url = (f"https://github.com/{args.repo}/releases/download/{args.tag}/{args.apk_name}"
-               if args.tag and args.apk_name else None)
-    build = None if args.state == "none" else build_section(
-        args.state, args.sha, args.repo, args.run_url, args.run_number, args.time, apk_url, args.old_apk)
-    website = website_section(open(args.web_file).read()) if args.web_file else None
-    shots = screenshots_section(args.repo, args.sha, read_screenshots(args.repo, args.sha))
+def api(path):
+    """GitHub's answer for [path] as JSON. The data read here (checks, runs, releases) is public: when the token of the job is
+    not allowed to read it, it is asked for without the token."""
+    result = gh("api", path)
+    if result.returncode == 0:
+        return json.loads(result.stdout)
+    request = urllib.request.Request(f"https://api.github.com{path}", headers={"Accept": "application/vnd.github+json"})
+    with urllib.request.urlopen(request, timeout=30) as response:
+        return json.loads(response.read())
 
-    def change(body):
-        # Kept from the description as it is: they are written by other jobs, at other times
-        return render(args.repo, args.pr, args.app_id, data, problem,
-                      build or extract_block(body, BUILD_START, BUILD_END),
-                      previews=extract_block(body, PREVIEWS_START, PREVIEWS_END),
-                      website=website or extract_block(body, WEB_START, WEB_END), screenshots=shots)
+
+def utc(text):
+    """An ISO time of GitHub ("2026-12-18T09:14:45Z") as the time shown in the description."""
+    return datetime.strptime(text, "%Y-%m-%dT%H:%M:%SZ").strftime("%d/%m/%Y %H:%M:%S UTC") if text else None
+
+
+STATES = {"success": "succeeded", "failure": "failed", "timed_out": "failed", "startup_failure": "failed", "cancelled": "cancelled"}
+
+
+def newest_build_check(check_runs):
+    """The newest check run of the build job (`<caller job> / build / build`) among [check_runs], or None."""
+    runs = [r for r in check_runs if r["name"].endswith("build / build")]
+    return max(runs, key=lambda r: r.get("started_at") or "") if runs else None
+
+
+def build_of(repo, pr, branch, head, override=None, get=None):
+    """The build of the PR, from GitHub's own records of the checks of its commits and the releases (never from the description):
+    the newest commit that was built, with its state, run and APK. [override] is the state of the build of [head] as its own
+    run knows it, for the steps of that run (its check is not finished while they run). None when no commit of the PR was built."""
+    get = get or api
+    try:
+        commits = [c["sha"] for c in get(f"/repos/{repo}/pulls/{pr}/commits?per_page=100")]
+    except Exception:  # noqa: BLE001 - the answer of GitHub is not the PR's to fix
+        commits = []
+    for sha in [head] + [c for c in reversed(commits) if c != head][:9]:
+        try:
+            check = newest_build_check(get(f"/repos/{repo}/commits/{sha}/check-runs?per_page=100")["check_runs"])
+        except Exception:  # noqa: BLE001
+            check = None
+        if sha == head and override:
+            state = override
+        elif check is None or check["conclusion"] in ("skipped", "neutral"):
+            continue
+        else:
+            state = STATES.get(check["conclusion"], "building") if check["status"] == "completed" else "building"
+        return finish_build(repo, branch, sha, state, check, get)
+    return None
+
+
+def finish_build(repo, branch, sha, state, check, get):
+    run_url = check["html_url"] if check else None
+    match = re.search(r"/actions/runs/([0-9]+)", run_url or "")
+    run_number = tag = apk_url = None
+    if match:
+        try:
+            run = get(f"/repos/{repo}/actions/runs/{match.group(1)}")
+            run_number, tag = run["run_number"], release_tag(branch, run["run_number"], run["run_attempt"])
+        except Exception:  # noqa: BLE001
+            pass
+        run_url = f"https://github.com/{repo}/actions/runs/{match.group(1)}"
+    old_apk = None
+    try:
+        releases = get(f"/repos/{repo}/releases?per_page=100")
+    except Exception:  # noqa: BLE001
+        releases = []
+
+    def apk_of(release):
+        return next((a["browser_download_url"] for a in release["assets"] if a["name"].endswith(".apk")), None)
+
+    if state == "succeeded":
+        apk_url = next((apk_of(r) for r in releases if r["tag_name"] == tag), None)
+    else:
+        older = [r for r in releases if is_build_tag(r["tag_name"], branch) and r["tag_name"] != tag and apk_of(r)]
+        old_apk = apk_of(max(older, key=lambda r: r["created_at"])) if older else None
+    time = utc((check or {}).get("completed_at") if state == "succeeded" else (check or {}).get("started_at"))
+    return {"state": state, "sha": sha, "run_url": run_url, "run_number": run_number, "time": time, "tag": tag,
+            "apk_url": apk_url, "old_apk": old_apk}
+
+
+def previews_block(repo, tag, base_branch="main"):
+    """The comparison of the previews of the build release [tag] with main's, or None when that build rendered none."""
+    import previews
+    head = previews.read_manifest(repo, tag) if tag else None
+    if head is None:
+        return None
+    text = previews.comment_body(repo, tag, head, previews.read_manifest(repo, previews.MAIN_TAG),
+                                 main_sha_now=previews.current_sha(repo, base_branch))
+    return text.strip() + "\n" + PREVIEWS_END
+
+
+def website_block(repo, sha):
+    """The preview of a website, from the deployments Vercel reported for [sha] (what there is now: it does not wait)."""
+    import web_preview
+    try:
+        url, state = web_preview.find(repo, sha, 0)
+        text = (web_preview.comment_body(url, sha, web_preview.is_public(url)) if url
+                else web_preview.waiting_body(sha, state))
+    except Exception as e:  # noqa: BLE001
+        text = web_preview.waiting_body(sha, f"unknown ({e})")
+    return website_section(text)
+
+
+def description_of(args, get=None):
+    """The whole description, made from the file, the checks, the releases, the deployments and the commit: nothing of the
+    description that is there now is used, so it is the same whoever writes it and whenever."""
+    data, problem = parse_file(read_file(args.repo, args.branch, args.sha), args.branch)
+    build = previews = website = None
+    if args.web:
+        website = website_block(args.repo, args.sha)
+    else:
+        info = build_of(args.repo, args.pr, args.branch, args.sha, None if args.state in (None, "none") else args.state, get)
+        if info:
+            build = build_section(info["state"], info["sha"], args.repo, info["run_url"], info["run_number"], info["time"],
+                                  info["apk_url"], info["old_apk"])
+            previews = previews_block(args.repo, info["tag"])
+    return render(args.repo, args.pr, args.app_id, data, problem, build, previews=previews, website=website,
+                  screenshots=screenshots_section(args.repo, args.sha, read_screenshots(args.repo, args.sha))), problem
+
+
+def update(args):
+    """Writes the description. A file with a problem does not fail this (the build goes on): `check` does."""
+    problems = []
+
+    def change(_body):
+        body, problem = description_of(args)
+        problems[:] = [problem]
+        return body
 
     if modify(args.repo, args.pr, change):
         return 1
-    if problem:
-        print(f"::warning title=PR description::{problem}")
+    if problems and problems[0]:
+        print(f"::warning title=PR description::{problems[0]}")
     return 0
+
+
+def regenerate(repo, pr, branch, sha):
+    """Writes the description of the PR again, for a change of what it is made from (the previews of main moved)."""
+    from app_id import app_id
+    args = argparse.Namespace(repo=repo, pr=str(pr), branch=branch, sha=sha, app_id=app_id(repo), state=None, web=False)
+    return update(args)
 
 
 def check(args):
@@ -237,8 +355,9 @@ def check(args):
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("command", choices=["update", "check"])
-    for name in ("repo", "pr", "branch", "sha", "app-id", "state", "run-url", "run-number", "time", "tag", "apk-name", "old-apk", "web-file"):
+    for name in ("repo", "pr", "branch", "sha", "app-id", "state"):
         parser.add_argument(f"--{name}")
+    parser.add_argument("--web", action="store_true", help="a website: its preview in place of the build")
     args = parser.parse_args()
     return check(args) if args.command == "check" else update(args)
 
