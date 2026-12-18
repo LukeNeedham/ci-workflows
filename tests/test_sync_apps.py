@@ -86,7 +86,7 @@ class SyncApp(unittest.TestCase):
     def test_the_callers_hold_no_settings(self):
         for path in sorted((TOOLS / "callers").glob("*.yml")):
             for line in path.read_text().splitlines():
-                self.assertNotRegex(line, r"^\s*#?\s*(apk-path|gradle-task|java-version|java-distribution|timezone|comment-header|asset-name):", path.name)
+                self.assertNotRegex(line, r"^\s*#?\s*(apk-path|gradle-task|java-version|java-distribution|timezone|asset-name):", path.name)
             self.assertNotRegex(path.read_text(), r"(?m)^\s*branches:", path.name)
 
     def test_a_caller_has_one_comment_saying_where_it_is_copied_from(self):

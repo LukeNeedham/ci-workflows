@@ -111,11 +111,10 @@ details. In short, for a new app:
    ([sync.md](sync.md)): the callers are copied by hand only this once, so that the app's first PR has CI.
 3. `ci-workflows` is a public repo, so don't worry about access.
 
-Open a PR: CI first comments with an **AppHub** link (`https://www.lukeneedham.com/apphub/pr/<id>/<number>`,
+Open a PR (with any short body: **never write or edit the description by hand**, CI generates it from `PRs/<branch>/pr.json`, which you commit with the `session` link and the `description`, see [pr-description.md](pr-description.md)): CI puts an **AppHub** link at the top of the description (`https://www.lukeneedham.com/apphub/pr/<id>/<number>`,
 the PR's page in the AppHub app, where the build can be downloaded and installed), then builds the debug APK and
-comments with the APK link. The AppHub link depends only on the app's AppHub id (`apps.json`; written in the app's `CLAUDE.md` block) and the PR number, so **paste it into the
-chat as soon as the PR is open** on a line of its own as `📦 [Open in AppHub](<link>)`, and at the top of the PR
-description, without waiting for the build, and not the APK link. If the build fails, read the log, fix it, push.
+adds the APK link to it. The AppHub link depends only on the app's AppHub id (`apps.json`; written in the app's `CLAUDE.md` block) and the PR number, so **paste it into the
+chat as soon as the PR is open** on a line of its own as `📦 [Open in AppHub](<link>)`, without waiting for the build, and not the APK link. If the build fails, read the log, fix it, push.
 
 ## 4. App icon
 

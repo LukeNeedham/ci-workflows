@@ -29,7 +29,6 @@ jobs:
       java-version: ${{ steps.config.outputs.java-version }}
       java-distribution: ${{ steps.config.outputs.java-distribution }}
       timezone: ${{ steps.config.outputs.timezone }}
-      comment-header: ${{ steps.config.outputs.comment-header }}
     steps:
       - id: config
         uses: LukeNeedham/ci-workflows/.github/actions/app-config@main

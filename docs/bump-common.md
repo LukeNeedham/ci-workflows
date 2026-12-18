@@ -39,7 +39,7 @@ the artifacts, so that the PRs are not built before the library can be resolved.
 The PR is merged by the `automerge` job of the app's PR workflow, once every job has passed, exactly as the
 [sync PRs](sync.md#merging-the-prs) are. A failed build leaves it open, and the PR then needs a person.
 
-**The gate is a green build.** The previews comparison is a PR comment, not a job, and a preview that shows
+**The gate is a green build.** The previews comparison is a block of the generated PR description, not a job, and a preview that shows
 today's date changes on its own at midnight, so it is no gate. Previews in an app must not depend on the date,
 the time or random data.
 

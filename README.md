@@ -6,7 +6,7 @@ the real logic lives here, so a fix made once reaches every project.
 | Workflow | What it does | Runs when |
 |---|---|---|
 | [`android_pr.yml`](.github/workflows/android_pr.yml) | **The whole PR flow in one call**: runs the build while the PR is open and the cleanup when it closes | PR opened, pushed to, or closed |
-| [`android_pr_build.yml`](.github/workflows/android_pr_build.yml) | *Building block.* Builds the debug APK, publishes it as a pre-release, keeps one sticky PR comment up to date | PR opened or pushed to |
+| [`android_pr_build.yml`](.github/workflows/android_pr_build.yml) | *Building block.* Builds the debug APK, publishes it as a pre-release, keeps the generated PR description up to date | PR opened or pushed to |
 | [`android_pr_cleanup.yml`](.github/workflows/android_pr_cleanup.yml) | *Building block.* Deletes the PR's build pre-releases and tags | PR closed |
 | [`android_main_build.yml`](.github/workflows/android_main_build.yml) | On every push to **main**, builds the debug APK (kept as the rolling pre-release `main-build`) and renders the previews | Push to main, or by hand, from the caller |
 | [`android_release.yml`](.github/workflows/android_release.yml) | Publishes a **permanent, signed release** (tag + APK) | Run by hand, from the caller |
@@ -57,7 +57,7 @@ has the same, with a smaller layout of its own ([skeleton](docs/readme-template-
 Every page of every app is an `XPage` (gets the ViewModel and the navigation, no UI) plus an `internal`, stateless
 `XPageContent` (all the UI, with the previews): **[docs/pages.md](docs/pages.md)**, including how to migrate an existing
 app. The activity, `Root` and the navigation around them are in **[docs/app-shell.md](docs/app-shell.md)**, for new apps
-and for migrating existing ones. The README screenshots are rendered from them by CI: [docs/screenshots.md](docs/screenshots.md). A PR comment shows the previews it changed: [docs/previews.md](docs/previews.md).
+and for migrating existing ones. The README screenshots are rendered from them by CI: [docs/screenshots.md](docs/screenshots.md). The generated PR description shows the previews it changed: [docs/previews.md](docs/previews.md).
 
 The architecture and naming rules (Koin modules only wire, no `AndroidViewModel`, no androidx `viewModel()`, acronyms are ordinary words in camel case) are checked by the `conventions` job of every PR: [docs/conventions-check.md](docs/conventions-check.md).
 

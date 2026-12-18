@@ -56,7 +56,7 @@ The long guide is `docs/next-js-app.md` in that repo. If you can reach GitHub, r
 - Production is deployed by Vercel itself when `main` changes: do not merge to `main` for any other reason.
 
 ## Finishing work
-- **Always give the user the preview URL when work on the site completes.** Once CI's comment has it, paste it into the chat as
+- **Always give the user the preview URL when work on the site completes.** Once CI's generated description has it, paste it into the chat as
   a link on a line of its own.
 - **Always give the user the AppHub link too**: `📦 [Open in AppHub](https://www.lukeneedham.com/apphub/pr/<id>/<PR number>)`
-  on a line of its own, and the same line at the very top of the PR description.
+  on a line of its own. CI puts the same line at the very top of the PR description: **never write or edit the PR description by hand**, it is generated from `PRs/<branch>/pr.json` and overwritten on every push.

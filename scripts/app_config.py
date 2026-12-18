@@ -51,8 +51,7 @@ def settings(repo):
     name = repo.split("/")[1]
     return {
         **SETTINGS,
-        # The sticky PR comment's id, and the file name of the APK on a release
-        "comment-header": name.lower() + "-app-link",
+        # The file name of the APK on a release
         "asset-name": name + ".apk",
     }
 

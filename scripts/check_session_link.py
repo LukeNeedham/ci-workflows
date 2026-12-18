@@ -14,8 +14,8 @@ import sys
 SESSION_LINK = re.compile(r"https://claude\.ai/code/session_[A-Za-z0-9_-]+")
 
 MESSAGE = (
-    "Add the https://claude.ai/code/session_... link to the PR description, or AppHub cannot list the "
-    "Claude Code session for this PR."
+    "The PR description has no https://claude.ai/code/session_... link, so AppHub cannot list the Claude Code session. "
+    "Do not edit the description by hand, CI generates it: put the link in the `session` field of PRs/<branch>/pr.json."
 )
 
 

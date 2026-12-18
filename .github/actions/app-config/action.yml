@@ -21,8 +21,6 @@ outputs:
     value: ${{ steps.config.outputs.java-distribution }}
   timezone:
     value: ${{ steps.config.outputs.timezone }}
-  comment-header:
-    value: ${{ steps.config.outputs.comment-header }}
   release-gradle-task:
     value: ${{ steps.config.outputs.release-gradle-task }}
   release-apk-path:
