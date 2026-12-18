@@ -18,6 +18,8 @@ It checks the **code**, not the Gradle files, and skips `build/`, `.gradle/` and
 | `koin-start` | A `modules(...)` call outside `di/` that does not use `KoinModules` | [new-app.md](new-app.md#6-app-architecture) |
 | `no-android-view-model` | `AndroidViewModel` in code, in the tests too | [new-app.md](new-app.md#6-app-architecture) |
 | `koin-view-model` | The androidx `viewModel()` (its import `androidx.lifecycle.viewmodel.compose.viewModel`), `ViewModelProvider`, `by viewModels()`, `by activityViewModels()` or `hiltViewModel()`, in code and tests: a ViewModel is fetched with `koinViewModel()` only | [new-app.md](new-app.md#6-app-architecture) |
+| `clock-in-composable` | A `@Composable` function, its lambdas included, that reads the clock: `LocalDate.now()` (and `LocalDateTime`, `LocalTime`, `Instant`, `ZonedDateTime`, `OffsetDateTime`, `Year`, `YearMonth`, `MonthDay`), `Clock.System`, `System.currentTimeMillis()` / `nanoTime()`, `SystemClock`, `Calendar.getInstance()`, `Date()`, `TimeSource.Monotonic`, `currentTimeMillis()` | [app-conventions.md](app-conventions.md#clocks-and-randomness-in-composables) |
+| `unseeded-random-in-preview` | A `@Preview` function (`@PreviewLightDark` and the like too) with randomness that is not seeded: `Random.nextInt()`, `Random.Default`, `Random()`, `list.shuffled()` / `random()` with no argument, `UUID.randomUUID()`, `Math.random()`, `SecureRandom`, `ThreadLocalRandom`. `Random(3)` and `list.shuffled(Random(3))` are fine | [app-conventions.md](app-conventions.md#clocks-and-randomness-in-composables) |
 | `acronym-naming` | A name that a file declares (class, object, interface, typealias, function, property, parameter) or a file name with an acronym in capitals: `iOSSDKManager` for `IosSdkManager`, `userID` for `userId` | [app-conventions.md](app-conventions.md#naming) |
 
 ## The acronym rule, in detail
@@ -27,6 +29,17 @@ a lower case letter is an acronym followed by a word (`HTTPClient`: `HTTP` and `
 one-letter word and a word (`parsesAUri`, `selectedXOffset`), and passes. All-caps constants pass this rule (we do not write them, see [app-conventions.md](app-conventions.md#naming), but CI does not check that). The names the code only uses
 (`JSONArray`, `IOException`, `Dispatchers.IO`) are not looked at, and neither is an `override`, whose name the supertype fixed. For the
 rare name that has to stay, put `@Suppress("AcronymNaming")` on its line or the one above.
+
+## The clock and random rules, in detail
+
+Both look inside the body of one kind of function: the rule for the clock inside a function annotated `@Composable`, the
+rule for randomness inside one annotated `@Preview...`. Code that is not in such a function is not looked at, so a ViewModel, a
+repository and a `MockData` object may read the clock and be random; this is where the date is meant to be read. A
+`@Composable` in the *type* of a parameter (`content: @Composable () -> Unit`) does not make anything a composable body, and a
+mention in a comment or a string is not a use. Tests are not checked.
+
+A clock that the UI needs (a ticking relative time) or randomness that a preview needs unseeded takes
+`@Suppress("ClockInComposable")` or `@Suppress("UnseededRandomInPreview")` on its line, the one above it, or the function (then it covers every use in it); give the reason in a comment.
 
 ## Changing a rule
 

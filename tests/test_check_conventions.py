@@ -226,3 +226,105 @@ class CheckTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def composable(body, header="@Composable\nfun Page()"):
+    return {"app/src/main/kotlin/com/example/app/ui/Page.kt": f"package com.example.app.ui\n\n{header} {{\n{body}\n}}\n"}
+
+
+class ClockInComposableTest(unittest.TestCase):
+    def test_a_clock_read_in_a_composable_is_found(self):
+        for read in ["LocalDate.now()", "LocalDateTime.now()", "Clock.System.now()", "System.currentTimeMillis()",
+                     "Instant.now()", "Calendar.getInstance()", "Date()", "SystemClock.elapsedRealtime()"]:
+            self.assertIn("clock-in-composable", rules(composable(f"    val x = {read}")), read)
+
+    def test_a_clock_read_in_a_lambda_of_a_composable_is_found(self):
+        self.assertIn("clock-in-composable", rules(composable("    Button(onClick = { go(LocalDate.now()) })")))
+        self.assertIn("clock-in-composable", rules(composable("    LaunchedEffect(Unit) { now = System.currentTimeMillis() }")))
+
+    def test_an_expression_body_is_a_composable_body_too(self):
+        files = {"app/src/main/kotlin/com/example/app/ui/Page.kt": "package a\n\n@Composable\nfun Page() = Text(LocalDate.now().toString())\n"}
+        self.assertIn("clock-in-composable", rules(files))
+
+    def test_the_line_and_the_rule_are_named(self):
+        text = messages(composable("    val a = 1\n    val x = LocalDate.now()"))
+        self.assertTrue(any("Page.kt:6 clock-in-composable" in m for m in text), text)
+
+    def test_the_same_read_is_reported_once_even_in_nested_composables(self):
+        files = composable("    @Composable fun Inner() { val x = LocalDate.now() }")
+        with app(files) as folder:
+            found = [v for v in c.check(folder) if v.rule == "clock-in-composable"]
+        self.assertEqual(1, len(found))
+
+    def test_a_clock_outside_a_composable_is_fine(self):
+        files = {
+            "app/src/main/kotlin/com/example/app/ui/PageViewModel.kt":
+                "package a\n\nclass PageViewModel { val today = LocalDate.now() }\n",
+            "app/src/main/kotlin/com/example/app/ui/Page.kt":
+                "package a\n\nfun stamp() = System.currentTimeMillis()\n\n@Composable\nfun Page() { Text(\"x\") }\n",
+        }
+        self.assertNotIn("clock-in-composable", rules(files))
+
+    def test_a_composable_type_of_a_parameter_does_not_make_the_next_function_one(self):
+        files = {"app/src/main/kotlin/com/example/app/ui/Page.kt":
+                 "package a\n\nfun Host(content: @Composable () -> Unit) {\n}\n\nfun plain() { val x = LocalDate.now() }\n"}
+        self.assertNotIn("clock-in-composable", rules(files))
+
+    def test_a_function_without_a_body_does_not_take_the_next_ones(self):
+        files = {"app/src/main/kotlin/com/example/app/ui/Page.kt":
+                 "package a\n\ninterface Screen {\n    @Composable\n    fun Content()\n}\n\nfun plain() { val x = LocalDate.now() }\n"}
+        self.assertNotIn("clock-in-composable", rules(files))
+
+    def test_a_mention_in_a_comment_or_a_string_is_not_a_read(self):
+        self.assertNotIn("clock-in-composable", rules(composable('    // LocalDate.now() is read in the ViewModel\n    Text("LocalDate.now()")')))
+
+    def test_the_suppression_on_the_line_or_the_one_before_allows_it(self):
+        self.assertNotIn("clock-in-composable", rules(composable(
+            '    // A ticking relative time\n    @Suppress("ClockInComposable")\n    val now = System.currentTimeMillis()')))
+        self.assertNotIn("clock-in-composable", rules(composable(
+            '    val now = System.currentTimeMillis() // @Suppress("ClockInComposable")')))
+
+    def test_the_suppression_on_the_function_covers_every_read_in_it(self):
+        header = '@Suppress("ClockInComposable")\n@Composable\nfun Ticker()'
+        self.assertNotIn("clock-in-composable", rules(composable(
+            "    var now = System.currentTimeMillis()\n    now = System.currentTimeMillis()", header)))
+        header = '// The clock is the point of this one\n@Composable\n@Suppress("ClockInComposable")\nfun Ticker()'
+        self.assertNotIn("clock-in-composable", rules(composable("    val now = System.currentTimeMillis()", header)))
+
+    def test_a_suppression_two_lines_before_does_not_cover_it(self):
+        self.assertIn("clock-in-composable", rules(composable(
+            '    @Suppress("ClockInComposable")\n    val a = 1\n    val now = System.currentTimeMillis()')))
+
+    def test_tests_are_not_checked(self):
+        files = {"app/src/test/kotlin/com/example/app/ui/PageTest.kt":
+                 "package a\n\n@Composable\nfun Page() { val x = LocalDate.now() }\n"}
+        self.assertNotIn("clock-in-composable", rules(files))
+
+
+class UnseededRandomInPreviewTest(unittest.TestCase):
+    PREVIEW = "@Preview\n@Composable\nprivate fun PagePreview()"
+
+    def found(self, body):
+        return "unseeded-random-in-preview" in rules(composable(body, self.PREVIEW))
+
+    def test_unseeded_randomness_in_a_preview_is_found(self):
+        for use in ["Random.nextInt(10)", "Random.Default.nextBoolean()", "Random().nextInt()", "Math.random()",
+                    "UUID.randomUUID()", "listOf(1, 2).shuffled()", "list.random()", "(1..6).random()", "SecureRandom()"]:
+            self.assertTrue(self.found(f"    val x = {use}"), use)
+
+    def test_a_seeded_random_is_fine(self):
+        for use in ["Random(3).nextInt(10)", "listOf(1, 2).shuffled(Random(1))", "list.random(Random(7))", "java.util.Random(5).nextInt()"]:
+            self.assertFalse(self.found(f"    val x = {use}"), use)
+
+    def test_the_annotations_in_any_order_and_with_arguments_make_a_preview(self):
+        for header in ['@Composable\n@Preview(name = "x", widthDp = 100)\nfun P()', "@Preview\n@Composable\ninternal fun P()",
+                       "@PreviewLightDark\n@Composable\nfun P()"]:
+            self.assertIn("unseeded-random-in-preview", rules(composable("    val x = Random.nextInt()", header)), header)
+
+    def test_randomness_in_a_function_that_is_not_a_preview_is_fine(self):
+        self.assertNotIn("unseeded-random-in-preview", rules(composable("    val x = Random.nextInt()")))
+        self.assertNotIn("unseeded-random-in-preview", rules({"app/src/main/kotlin/a/Game.kt":
+                                                               "package a\n\nclass Game { val x = Random.nextInt() }\n"}))
+
+    def test_the_suppression_allows_it(self):
+        self.assertFalse(self.found('    @Suppress("UnseededRandomInPreview")\n    val x = Random.nextInt()'))

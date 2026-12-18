@@ -18,8 +18,15 @@ there is any. The rules, each in docs/conventions-check.md with the docs it come
                      `by viewModels()` or `hiltViewModel()`: those build it with a no-arg constructor and crash on launch
 - acronym-naming     an acronym is an ordinary word in a camel case name: `IosSdkManager`, not `iOSSDKManager`
                      (docs/app-conventions.md#naming)
+- clock-in-composable   a composable (its lambdas included) reads the clock: `LocalDate.now()`, `Clock.System`,
+                     `System.currentTimeMillis()` and the like. The date comes from a ViewModel as a parameter, so that a
+                     preview or a screenshot never depends on the day it is rendered on (docs/app-conventions.md#clocks-and-randomness-in-composables)
+- unseeded-random-in-preview  a `@Preview` function uses randomness that is not seeded (`Random.nextInt()`,
+                     `list.shuffled()`, `UUID.randomUUID()`): a seeded `Random(3)` is fine, as the preview then renders the same every time
 
-A declaration can be exempted from `acronym-naming` with `@Suppress("AcronymNaming")` on its line or the one before.
+A declaration can be exempted from `acronym-naming` with `@Suppress("AcronymNaming")` on its line or the one before, a clock
+read from `clock-in-composable` with `@Suppress("ClockInComposable")` and a random from `unseeded-random-in-preview` with
+`@Suppress("UnseededRandomInPreview")`, in the same place or on the function (say why in a comment).
 Tests are checked for `no-android-view-model`, `koin-view-model` and `acronym-naming` only.
 """
 
@@ -346,6 +353,91 @@ def acronym_rule(path, raw, clean):
     return found
 
 
+# A function declaration starts with its annotations. `@Composable` in the type of a parameter (`content: @Composable () -> Unit`)
+# is followed by `(`, not by `fun`, so it does not match.
+MODIFIERS = r"(?:(?:public|private|internal|protected|inline|actual|expect|override|open|suspend)\s+)*"
+OTHER_ANNOTATIONS = r"(?:\s*@[\w.:]+(?:\([^)]*\))?)*"
+COMPOSABLE_FUN = re.compile(r"@Composable\b" + OTHER_ANNOTATIONS + r"\s*" + MODIFIERS + r"fun\b")
+PREVIEW_FUN = re.compile(r"@Preview\w*\b(?:\s*\([^)]*\))?" + OTHER_ANNOTATIONS + r"\s*" + MODIFIERS + r"fun\b")
+
+CLOCK_READ = re.compile(
+    r"\b(?:LocalDate|LocalDateTime|LocalTime|Instant|ZonedDateTime|OffsetDateTime|Year|YearMonth|MonthDay)\.now\s*\("
+    r"|\bClock\.System\b|\bSystem\.(?:currentTimeMillis|nanoTime)\s*\("
+    r"|\bSystemClock\.\w+|\bCalendar\.getInstance\s*\("
+    r"|(?<![\w.])(?:java\.util\.)?Date\s*\(\s*\)|\bDate\.now\s*\("
+    r"|\bTimeSource\.Monotonic\b|(?<![\w.])currentTimeMillis\s*\("
+)
+# Randomness that is different on every render. `Random(3)` (a seed) is the way to have some, `Random.nextInt()` is not
+UNSEEDED_RANDOM = re.compile(
+    r"\bRandom\.\w+|(?<![\w.])Random\s*\(\s*\)|\bjava\.util\.Random\s*\(\s*\)"
+    r"|\bMath\.random\s*\(|\bUUID\.randomUUID\s*\(|\bSecureRandom\b|\bThreadLocalRandom\b"
+    r"|\.(?:shuffled|shuffle|random|randomOrNull)\s*\(\s*\)"
+)
+
+
+def function_bodies(clean, pattern):
+    """The (start, end, declaration) of the body of every function that [pattern] (annotations up to `fun`) finds in the
+    sanitized file [clean], `declaration` being where its annotations start: a block body, or an expression body up to the end
+    of its line. A function with no body is skipped."""
+    bodies = []
+    for match in pattern.finditer(clean):
+        paren = clean.find("(", match.end())
+        close = matching(clean, paren) if paren != -1 else -1
+        if close == -1:
+            continue
+        j = close + 1
+        while j < len(clean) and clean[j] not in "{=;}@":
+            j += 1
+        if j >= len(clean) or clean[j] not in "{=" or re.search(r"\b(?:fun|val|var|class|object|interface)\b", clean[close:j]):
+            continue
+        if clean[j] == "{":
+            end = matching(clean, j)
+            if end != -1:
+                bodies.append((j, end, match.start()))
+            continue
+        depth, k = 0, j + 1
+        while k < len(clean) and not (clean[k] == "\n" and depth <= 0):
+            depth += (clean[k] in "({[") - (clean[k] in ")}]")
+            k += 1
+        bodies.append((j, k, match.start()))
+    return bodies
+
+
+def suppressed(raw_lines, line, name, declaration_line=None, body_line=None):
+    """Whether the line, the one before it, or the annotations of the function it is in (the line before them included)
+    say `@Suppress("<name>")`."""
+    if any(name in text for text in raw_lines[max(line - 2, 0):line]):
+        return True
+    return declaration_line is not None and any(name in text for text in raw_lines[max(declaration_line - 2, 0):body_line])
+
+
+def clock_and_random_rules(path, raw, clean):
+    """clock-in-composable and unseeded-random-in-preview."""
+    found, seen, raw_lines = [], set(), raw.splitlines()
+    for start, end, declaration in function_bodies(clean, COMPOSABLE_FUN):
+        for match in CLOCK_READ.finditer(clean, start, end):
+            line = line_of(clean, match.start())
+            if (match.start(), "clock") in seen or suppressed(raw_lines, line, "ClockInComposable", line_of(clean, declaration), line_of(clean, start)):
+                continue
+            seen.add((match.start(), "clock"))
+            found.append(Violation(path, line, "clock-in-composable",
+                                   f"`{match.group().strip()}` reads the clock inside a composable, so a preview or a screenshot changes with the "
+                                   "day it is rendered on: read it in the ViewModel and pass it in as a parameter (a clock that the UI needs by "
+                                   "its nature, such as a ticking relative time, takes `@Suppress(\"ClockInComposable\")` and a comment saying why) "
+                                   "(docs/app-conventions.md#clocks-and-randomness-in-composables)"))
+    for start, end, declaration in function_bodies(clean, PREVIEW_FUN):
+        for match in UNSEEDED_RANDOM.finditer(clean, start, end):
+            line = line_of(clean, match.start())
+            if (match.start(), "random") in seen or suppressed(raw_lines, line, "UnseededRandomInPreview", line_of(clean, declaration), line_of(clean, start)):
+                continue
+            seen.add((match.start(), "random"))
+            found.append(Violation(path, line, "unseeded-random-in-preview",
+                                   f"`{match.group().strip()}` is random in a preview, so it renders differently every time and the previews "
+                                   "comparison shows changes that are not changes: use a seeded `Random(3)` "
+                                   "(docs/app-conventions.md#clocks-and-randomness-in-composables)"))
+    return found
+
+
 # What fetches a ViewModel without Koin. androidx's `viewModel()` and the others build it with a no-arg constructor (or
 # a factory by hand), so a ViewModel that takes constructor parameters crashes the app when its page opens.
 PLAIN_VIEW_MODEL = re.compile(
@@ -384,6 +476,7 @@ def check(root):
         part += view_model_rule(relative, clean)
         part += acronym_rule(relative, raw, clean)
         if not is_test(relative):
+            part += clock_and_random_rules(relative, raw, clean)
             part += file_rules(relative, clean)
             part += koin_rules(relative, clean)
         found += part
