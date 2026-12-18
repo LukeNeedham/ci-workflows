@@ -17,7 +17,7 @@
 - **AppHub link**: this repo is not an app and is not listed in AppHub, so do not paste an AppHub link for PRs here.
   The rule belongs to the consuming apps: when work on an app completes (a PR is open), Claude pastes the PR's AppHub
   link (`https://www.lukeneedham.com/apphub/pr/<id>/<number>`, `<id>` being the app's AppHub id, written in its managed block) into the chat straight away, as a markdown link
-  on a line of its own starting with 📦 (`📦 [Open in AppHub](<link>)`), and at the top of the PR description. It
+  on a line of its own starting with 📦 (`📦 [Open in AppHub](<link>)`). CI puts it at the top of the PR description; Claude never writes or edits the description by hand. It
   reaches the apps through the managed `CLAUDE.md` block of `sync_apps.py`.
 - **The Stop hook's git warnings** ("unpushed commit(s)", or commits "Unverified" with a `github-actions[bot]` email): run
   `git fetch origin` and check again, and do nothing else. CI pushes commits of its own to a PR branch after you push (the README,

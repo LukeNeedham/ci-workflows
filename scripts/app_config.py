@@ -27,12 +27,12 @@ BRANCH = "main"
 
 # A PR that changes only files under these prefixes, or Markdown files outside a src/ folder, does not build an APK.
 # Markdown under src/ can be packaged into the app (assets, raw resources), so it counts as a source.
-SKIPPED_PATHS = [".claude/", "docs/"]
+SKIPPED_PATHS = [".claude/", "docs/", "PRs/"]
 
 # The files that CI generates and commits to the PR branch (scripts/commit_generated.py). A push that changes only
 # these is CI's own commit: no APK can differ, so the run has nothing to do. The README of the screenshot package is in
 # the app's own folder, so it is matched by name.
-GENERATED_PATHS = ["docs/screenshots/", "README.md", "app-icon.png"]
+GENERATED_PATHS = ["docs/screenshots/", "README.md", "app-icon.png", "PRs/"]
 GENERATED_SUFFIXES = ["/screenshot/README.md"]
 
 SETTINGS = {
@@ -51,8 +51,7 @@ def settings(repo):
     name = repo.split("/")[1]
     return {
         **SETTINGS,
-        # The sticky PR comment's id, and the file name of the APK on a release
-        "comment-header": name.lower() + "-app-link",
+        # The file name of the APK on a release
         "asset-name": name + ".apk",
     }
 

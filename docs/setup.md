@@ -4,7 +4,7 @@ How to start using these workflows in a new project, or move an existing project
 caller files of a `kmp` app are in [`callers/`](../callers) (those of a `next-js` website are in [`callers/next-js/`](../callers/next-js)) and have no settings: copy them as they are (all of them). For an app
 in `apps.json` the [sync](sync.md) copies the callers by itself.
 
-For what each workflow does, its inputs and the PR comment it posts, see the
+For what each workflow does, its inputs and what it writes into the PR description, see the
 [README](../README.md).
 
 ## What lives where
@@ -110,7 +110,7 @@ Both releases are replaced in place by every run and are kept by the "delete pre
 
 [`session_link_check.yml`](../.github/workflows/session_link_check.yml) fails a PR fast (one step, no build) when its description has
 no Claude Code session link (`https://claude.ai/code/session_...`): AppHub lists the session of a PR from that link. It re-runs when the
-description is edited. A PR opened by a bot (the sync, dependabot) is skipped. The logic is
+description is regenerated (the description is generated, so fix the file `PRs/<branch>/pr.json`, never the description). A PR opened by a bot (the sync, dependabot) is skipped. The logic is
 [`scripts/check_session_link.py`](../scripts/check_session_link.py).
 
 **File:** [`callers/check_session_link.yml`](../callers/check_session_link.yml): copy it, unchanged, to
@@ -153,10 +153,10 @@ To roll back, restore the old workflow files from git. Nothing else is changed i
 
 On the PR you opened:
 
-1. A comment appears within seconds: **⏳ Build in progress**.
+1. The generated description shows **⏳ Build in progress** within seconds (nobody writes it: `PRs/<branch>/pr.json` and CI do).
 2. When the build finishes it becomes **✅ Build succeeded** with a *Download* link. Install that
-   APK to confirm it is the one from the right commit (the comment links the commit).
-3. Push another commit. The first build is cancelled if still running, the comment goes back to
+   APK to confirm it is the one from the right commit (the description links the commit).
+3. Push another commit. The first build is cancelled if still running, the description goes back to
    **⏳ Build in progress** and keeps the previous link as *stale*, then ends on the new build.
 4. Close or merge the PR. The *Releases* page should lose the PR's `<branch>-<run>-<attempt>`
    pre-releases. (If a build was still running when you closed it, that build is cancelled and its

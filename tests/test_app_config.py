@@ -33,7 +33,6 @@ class Settings(unittest.TestCase):
 
     def test_the_comment_id_and_the_release_asset_come_from_the_repo_name(self):
         out = run(repo="LukeNeedham/LT-Companion")
-        self.assertEqual("lt-companion-app-link", out["comment-header"])
         self.assertEqual("LT-Companion.apk", out["asset-name"])
 
     def test_the_outputs_are_what_the_action_declares(self):
@@ -69,6 +68,9 @@ class Skipping(unittest.TestCase):
 
     def test_a_pr_that_changes_only_docs_and_markdown_is_skipped(self):
         self.assertEqual("true", self.skip(files=["docs/setup.md", "README.md", "CLAUDE.md", "app/NOTES.md", "docs/a.png"]))
+
+    def test_a_pr_that_changes_only_its_description_file_is_skipped(self):
+        self.assertEqual("true", self.skip(files=["PRs/claude/fix/pr.json"]))
 
     def test_markdown_in_a_src_folder_builds(self):
         self.assertEqual("false", self.skip(files=["README.md", "app/src/main/assets/help.md"]))
@@ -149,7 +151,7 @@ class Workflows(unittest.TestCase):
         # Every app is built the same way; an input of that name would be a per-app setting again
         for name in ("android_pr", "android_main_build", "android_release"):
             text = (TOOLS / ".github" / "workflows" / f"{name}.yml").read_text().split("\njobs:\n")[0]
-            for key in list(c.SETTINGS) + ["comment-header", "asset-name", "branches"]:
+            for key in list(c.SETTINGS) + ["asset-name", "branches"]:
                 self.assertNotRegex(text, rf"(?m)^      {re.escape(key)}:", f"{name} {key}")
 
     def test_the_release_workflow_checks_its_setup_before_it_tags_anything(self):

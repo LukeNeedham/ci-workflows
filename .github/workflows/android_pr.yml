@@ -29,7 +29,6 @@ jobs:
       java-version: ${{ steps.config.outputs.java-version }}
       java-distribution: ${{ steps.config.outputs.java-distribution }}
       timezone: ${{ steps.config.outputs.timezone }}
-      comment-header: ${{ steps.config.outputs.comment-header }}
     steps:
       - id: config
         uses: LukeNeedham/ci-workflows/.github/actions/app-config@main
@@ -126,10 +125,33 @@ jobs:
     needs: config
     if: ${{ github.event_name == 'pull_request' && github.event.action != 'closed' && github.event.pull_request.user.type != 'Bot' }}
     runs-on: ubuntu-latest
+    concurrency:
+      group: pr-description-${{ github.repository }}-${{ github.event.pull_request.number }}
+      cancel-in-progress: false
     permissions:
       contents: read
+      pull-requests: write
     steps:
       - uses: LukeNeedham/ci-workflows/.github/actions/ci-scripts@main
+      - name: Find the AppHub id
+        id: appid
+        env:
+          REPO: ${{ github.repository }}
+        run: echo "id=$(python3 "$CI_SCRIPTS/app_id.py" --repo "$REPO")" >> "$GITHUB_OUTPUT"
+      # Every push, whether it is built or not (a push of only PRs/<branch>/pr.json is not): the text, the session link and the
+      # screenshots are made here, and the build and the changed previews are read from the checks and releases
+      - name: Write the PR description
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          BRANCH: ${{ github.head_ref }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+          APP_ID: ${{ steps.appid.outputs.id }}
+        run: >
+          python3 "$CI_SCRIPTS/pr_description.py" update --repo "$REPO" --pr "$PR" --branch "$BRANCH" --sha "$SHA"
+          --app-id "$APP_ID"
       - name: Check PRs/<branch>/pr.json
         shell: bash
         env:
