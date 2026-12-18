@@ -116,6 +116,12 @@ def comment_body(repo, pr_tag, head, base, main_sha_now=None):
                 images = ([image(repo, MAIN_TAG, name)] if before else []) + ([image(repo, pr_tag, name)] if after else [])
                 caption = name.rpartition(".")[2] + (" (main → this PR)" if before and after else "")
                 lines += ["", f"**{caption}**", "", " ".join(images)]
+    # What AppHub reads: every change, with the image of main and of the PR (the text above shows at most MAX_SHOWN)
+    lines.append(pr_description.data_comment("previews-data", (
+        [{"name": short_name(n), "kind": "new", "before": None, "after": asset_url(repo, pr_tag, n)} for n in added]
+        + [{"name": short_name(n), "kind": "removed", "before": asset_url(repo, MAIN_TAG, n), "after": None} for n in removed]
+        + [{"name": short_name(n), "kind": "modified", "before": asset_url(repo, MAIN_TAG, n), "after": asset_url(repo, pr_tag, n)}
+           for n in changed])))
     if hidden:
         lines += ["", "Not shown: " + ", ".join(f"`{short_name(n)}`" for n in hidden)]
     lines += ["", f"All of this PR's previews are assets of its [build release]"

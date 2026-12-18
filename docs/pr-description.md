@@ -36,12 +36,23 @@ placeholder has no session link, so the session link check fails the PR until th
 
 ## The sections, and who reads them
 
-Each generated section sits between two markers, which the scripts and AppHub find it by: `<!-- build -->`,
-`<!-- previews-diff -->`, `<!-- screenshots -->` and, for a website, `<!-- web-preview-link -->` (each closed by the same marker
-with a `/`). There are **no sticky comments any more**: the AppHub link, the build and the preview comparison are all in the
-description. `previews.py` edits only its own block (also when `main` moves and the comparison of every open PR is redone),
-`pr_releases.py stale` reads the last APK link and `was_built.py` the last built commit from the build block, and AppHub reads
-every section from the description.
+**AppHub reads nothing from the text a person reads.** Every part of the description sits between two markers, and what AppHub needs
+of a block is in a hidden `<!-- name: JSON -->` line inside it, so the wording of the text can change freely:
+
+| Block (markers `<!-- name -->` ... `<!-- /name -->`) | Holds | Hidden data |
+|---|---|---|
+| `apphub-link` | the AppHub link | |
+| `description` | the `description` of the file | |
+| `session` | the `session` link of the file | |
+| `problem` | what is wrong with the file (instead of the two above) | |
+| `build` | the build: in progress, succeeded, failed, cancelled | `build-data`: `state`, `commit`, `apk`, `run`, `time`, `previousApk` |
+| `previews-diff` | the preview comparison | `previews-data`: a list of `name`, `kind` (new, modified, removed), `before`, `after` |
+| `screenshots` | the README screenshots | |
+| `web-preview-link` | a website's preview | `web-data`: `state` (ready, needs-login, not-ready), `url`, `vercel` |
+
+There are **no sticky comments any more**: the AppHub link, the build and the preview comparison are all in the description.
+`previews.py` edits only its own block (also when `main` moves and the comparison of every open PR is redone),
+`pr_releases.py stale` reads the last APK link and `was_built.py` the last built commit from the build block.
 
 ## The check that fails
 

@@ -43,14 +43,17 @@ class RenderTest(unittest.TestCase):
 
     def test_a_good_description_has_the_link_text_session_and_build(self):
         body = p.render("o/r", "5", "app", {"session": LINK, "description": "Does a thing."}, None, self.build)
-        lines = body.splitlines()
-        self.assertEqual("📦 [Open in AppHub](https://www.lukeneedham.com/apphub/pr/app/5)", lines[0])
-        self.assertIn("Does a thing.", body)
-        self.assertIn(LINK, body)
+        self.assertEqual("<!-- apphub-link -->\n📦 [Open in AppHub](https://www.lukeneedham.com/apphub/pr/app/5)\n<!-- /apphub-link -->",
+                         p.extract_block(body, p.APPHUB_START, p.APPHUB_END))
+        self.assertTrue(body.startswith(p.APPHUB_START))
+        self.assertEqual("<!-- description -->\nDoes a thing.\n<!-- /description -->", p.extract_block(body, p.TEXT_START, p.TEXT_END))
+        self.assertEqual(f"<!-- session -->\n{LINK}\n<!-- /session -->", p.extract_block(body, p.SESSION_START, p.SESSION_END))
         self.assertIn("**APK:** 📦 [Download](https://github.com/o/r/releases/download/t/app.apk)", body)
 
     def test_a_problem_replaces_the_text_and_keeps_the_rest(self):
         body = p.render("o/r", "5", "app", None, "`PRs/b/pr.json` is missing.", self.build)
+        self.assertIn(p.PROBLEM_START, body)
+        self.assertIsNone(p.extract_block(body, p.TEXT_START, p.TEXT_END))
         self.assertIn("This description cannot be made", body)
         self.assertIn("`PRs/b/pr.json` is missing.", body)
         self.assertNotIn(LINK, body)
@@ -69,6 +72,27 @@ class RenderTest(unittest.TestCase):
         self.assertIn("https://github.com/o/r/raw/abc/docs/screenshots/01-A.png", text)
         self.assertNotIn("notes.md", text)
         self.assertIsNone(p.screenshots_section("o/r", "abc", []))
+
+
+class DataTest(unittest.TestCase):
+    def data_of(self, text, name):
+        start = text.index(f"<!-- {name}: ") + len(f"<!-- {name}: ")
+        return json.loads(text[start:text.index(" -->", start)])
+
+    def test_the_build_has_its_data_for_apphub(self):
+        text = p.build_section("succeeded", "a" * 40, "o/r", "https://x/run", "7", "18/12/2026 10:00:00", "https://x/a.apk", "https://x/old.apk")
+        self.assertEqual({"state": "succeeded", "commit": "a" * 40, "apk": "https://x/a.apk", "run": "https://x/run",
+                          "time": "18/12/2026 10:00:00", "previousApk": None}, self.data_of(text, "build-data"))
+
+    def test_a_build_in_progress_has_only_the_previous_apk(self):
+        text = p.build_section("building", "b" * 40, "o/r", old_apk="https://x/old.apk")
+        data = self.data_of(text, "build-data")
+        self.assertEqual("building", data["state"])
+        self.assertIsNone(data["apk"])
+        self.assertEqual("https://x/old.apk", data["previousApk"])
+
+    def test_a_greater_than_sign_cannot_end_the_comment(self):
+        self.assertNotIn(">", p.data_comment("d", {"a": "-->"})[:-4])
 
 
 class BlocksTest(unittest.TestCase):

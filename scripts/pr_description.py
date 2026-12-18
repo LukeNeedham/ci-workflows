@@ -32,6 +32,11 @@ PREVIEWS_START, PREVIEWS_END = "<!-- previews-diff -->", "<!-- /previews-diff --
 SHOTS_START, SHOTS_END = "<!-- screenshots -->", "<!-- /screenshots -->"
 WEB_START, WEB_END = "<!-- web-preview-link -->", "<!-- /web-preview-link -->"
 FIELDS = ("session", "description")
+# What AppHub reads is between markers or in a hidden `<!-- name: JSON -->` of its own, never scraped from the text a person reads
+APPHUB_START, APPHUB_END = "<!-- apphub-link -->", "<!-- /apphub-link -->"
+TEXT_START, TEXT_END = "<!-- description -->", "<!-- /description -->"
+SESSION_START, SESSION_END = "<!-- session -->", "<!-- /session -->"
+PROBLEM_START, PROBLEM_END = "<!-- problem -->", "<!-- /problem -->"
 
 
 def path_of(branch):
@@ -56,6 +61,11 @@ def parse_file(text, branch):
     if not SESSION_LINK.fullmatch(data["session"].strip()):
         return None, f"The `session` of `{path}` is not a https://claude.ai/code/session_... link."
     return {"session": data["session"].strip(), "description": data["description"].strip()}, None
+
+
+def data_comment(name, value):
+    """A hidden `<!-- name: JSON -->` line. A `>` is escaped so that the JSON cannot end the comment."""
+    return f"<!-- {name}: {json.dumps(value, separators=(',', ':')).replace('>', '\\u003e')} -->"
 
 
 def extract_block(body, start, end):
@@ -89,6 +99,10 @@ def build_section(state, sha, repo, run_url=None, run_number=None, time=None, ap
         lines.append(f"- **Run:** [#{run_number}]({run_url})" if run_number else f"- **Run:** {run_url}")
     if state != "succeeded" and old_apk:
         lines.append(f"- **Previous APK:** [download]({old_apk}) ⚠️ stale, does not include this commit")
+    lines.append(data_comment("build-data", {
+        "state": state, "commit": sha, "apk": apk_url if state == "succeeded" else None, "run": run_url or None,
+        "time": time or None, "previousApk": old_apk if state != "succeeded" and old_apk else None,
+    }))
     lines.append(BUILD_END)
     return "\n".join(lines)
 
@@ -96,11 +110,15 @@ def build_section(state, sha, repo, run_url=None, run_number=None, time=None, ap
 def render(repo, pr, app_id, data, problem, build, previews=None, screenshots=None, website=None):
     """The whole description. Either [data] or [problem] is set; [build], [previews], [screenshots] and [website] are
     markdown blocks (with their markers) or None."""
-    parts = [f"📦 [Open in AppHub](https://www.lukeneedham.com/apphub/pr/{app_id}/{pr})"]
+    link = f"📦 [Open in AppHub](https://www.lukeneedham.com/apphub/pr/{app_id}/{pr})"
+    parts = [f"{APPHUB_START}\n{link}\n{APPHUB_END}"]
     if problem:
-        parts.append(f"## ⚠️ This description cannot be made\n\n{problem}\n\nThe file is read again on every push.")
+        parts.append(f"{PROBLEM_START}\n## ⚠️ This description cannot be made\n\n{problem}\n\n"
+                     f"The file is read again on every push.\n{PROBLEM_END}")
     else:
-        parts += [data["description"], f"🤖 Generated with [Claude Code](https://claude.com/claude-code)\n\n{data['session']}"]
+        parts += [f"{TEXT_START}\n{data['description']}\n{TEXT_END}",
+                  f"🤖 Generated with [Claude Code](https://claude.com/claude-code)\n\n"
+                  f"{SESSION_START}\n{data['session']}\n{SESSION_END}"]
     for section in (build, website, previews, screenshots):
         if section:
             parts.append(section.strip())
