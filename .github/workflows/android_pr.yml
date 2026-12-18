@@ -1,8 +1,8 @@
 name: Android PR
 
 # Reusable workflow: the whole PR flow in one call. Builds and comments on the PR while it is open,
-# and cleans up its build releases when it is closed. It simply picks android_pr_build.yml or
-# android_pr_cleanup.yml from the event, so a project needs one caller job instead of two. Nothing runs for a
+# and cleans up its build releases when it is closed. It picks the build or the cleanup
+# from the event, so a project needs one caller job instead of two. Nothing runs for a
 # PR that targets a branch other than main, or that changes no Android source file (only docs, Markdown or the Claude skill; see config).
 #
 # Caller: callers/trigger_on_pull_request.yml. It has no settings: every app is built the same way.
@@ -132,34 +132,11 @@ jobs:
       contents: read
       pull-requests: write
     steps:
-      - uses: LukeNeedham/ci-workflows/.github/actions/ci-scripts@main
-      - name: Find the AppHub id
-        id: appid
-        env:
-          REPO: ${{ github.repository }}
-        run: echo "id=$(python3 "$CI_SCRIPTS/app_id.py" --repo "$REPO")" >> "$GITHUB_OUTPUT"
       # Every push, whether it is built or not (a push of only PRs/<branch>/pr.json is not): the text, the session link and the
       # screenshots are made here, and the build and the changed previews are read from the checks and releases
-      - name: Write the PR description
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-          PR: ${{ github.event.pull_request.number }}
-          BRANCH: ${{ github.head_ref }}
-          SHA: ${{ github.event.pull_request.head.sha }}
-          APP_ID: ${{ steps.appid.outputs.id }}
-        run: >
-          python3 "$CI_SCRIPTS/pr_description.py" update --repo "$REPO" --pr "$PR" --branch "$BRANCH" --sha "$SHA"
-          --app-id "$APP_ID"
-      - name: Check PRs/<branch>/pr.json
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-          BRANCH: ${{ github.head_ref }}
-          SHA: ${{ github.event.pull_request.head.sha }}
-        run: python3 "$CI_SCRIPTS/pr_description.py" check --repo "$REPO" --branch "$BRANCH" --sha "$SHA"
+      - uses: LukeNeedham/ci-workflows/.github/actions/pr-description@main
+        with:
+          check: 'true'
 
   # The description again, once the build is done: it is made from the checks, so the build is in it as it ended (succeeded, failed or
   # cancelled), with its APK and previews. Nothing in the description depends on who writes it, so this job and the others agree.
@@ -175,33 +152,9 @@ jobs:
       contents: read
       pull-requests: write
     steps:
-      - uses: LukeNeedham/ci-workflows/.github/actions/ci-scripts@main
-      - name: Find the AppHub id
-        id: appid
-        env:
-          REPO: ${{ github.repository }}
-        run: echo "id=$(python3 "$CI_SCRIPTS/app_id.py" --repo "$REPO")" >> "$GITHUB_OUTPUT"
-      - name: Check whether a newer push superseded this run
-        id: superseded
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-          RUN_SHA: ${{ github.event.pull_request.head.sha }}
-        run: python3 "$CI_SCRIPTS/pr_releases.py" superseded --repo "$REPO" --pr "$PR_NUMBER" --sha "$RUN_SHA"
-      - name: Write the PR description
-        if: steps.superseded.outputs.superseded != 'true'
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-          PR: ${{ github.event.pull_request.number }}
-          BRANCH: ${{ github.head_ref }}
-          SHA: ${{ github.event.pull_request.head.sha }}
-          APP_ID: ${{ steps.appid.outputs.id }}
-        run: >
-          python3 "$CI_SCRIPTS/pr_description.py" update --repo "$REPO" --pr "$PR" --branch "$BRANCH" --sha "$SHA"
-          --app-id "$APP_ID"
+      - uses: LukeNeedham/ci-workflows/.github/actions/pr-description@main
+        with:
+          skip-if-superseded: 'true'
 
   build:
     needs: config
@@ -217,7 +170,22 @@ jobs:
   cleanup:
     needs: config
     if: needs.config.outputs.cleanup == 'true'
-    uses: LukeNeedham/ci-workflows/.github/workflows/android_pr_cleanup.yml@main
+    runs-on: ubuntu-latest
+    # Same group as the build job: closing the PR cancels a build still running for it, so that
+    # build cannot publish a release after this cleanup has already run.
+    concurrency:
+      group: android-pr-build-${{ github.repository }}-${{ github.event.pull_request.number || github.ref }}
+      cancel-in-progress: true
+    steps:
+      - uses: LukeNeedham/ci-workflows/.github/actions/ci-scripts@main
+
+      - name: Delete PR build releases
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RAW_BRANCH: ${{ github.head_ref }}
+        run: python3 "$CI_SCRIPTS/pr_releases.py" cleanup --branch "$RAW_BRANCH"
 
   # Merges the PR that sync_apps.yml opens (its PRs/<branch>/pr.json says "automerge": true, see scripts/automerge.py) once every job
   # above has passed or been skipped: a failed or cancelled job leaves it open. It runs in the run that did the work, after
@@ -235,18 +203,6 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: LukeNeedham/ci-workflows/.github/actions/ci-scripts@main
-
-      - name: Merge the PR
-        shell: bash
-        env:
-          GH_TOKEN: ${{ secrets.GENERATED_COMMIT_TOKEN }}
-          REPO: ${{ github.repository }}
-          PR: ${{ github.event.pull_request.number }}
-          RUN_SHA: ${{ github.event.pull_request.head.sha }}
-        run: |
-          if [ -z "$GH_TOKEN" ]; then
-            echo "::notice::Not merged: this repo has no GENERATED_COMMIT_TOKEN secret (docs/sync.md)."
-            exit 0
-          fi
-          python3 "$CI_SCRIPTS/automerge.py" --repo "$REPO" --pr "$PR" --run-sha "$RUN_SHA"
+      - uses: LukeNeedham/ci-workflows/.github/actions/automerge@main
+        with:
+          token: ${{ secrets.GENERATED_COMMIT_TOKEN }}

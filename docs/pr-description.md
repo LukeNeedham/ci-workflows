@@ -108,3 +108,11 @@ decides which fields the file needs and what is made of it, so nothing is exclud
 so those PRs are generated like any other and a missing file fails them like any other. The type is also in the description, in the block
 `pr-type`. A `ci` PR may also say `"automerge": true`, and then the `automerge` job of the PR workflows merges it once every job has passed
 (`scripts/automerge.py`: no title or branch name is looked at; any other type with `automerge` is a problem). To add a type, add it to `TYPES` in `scripts/pr_description.py` with its fields.
+
+## Where it is in the workflows
+
+One composite action, [`.github/actions/pr-description`](../.github/actions/pr-description/action.yml), writes the description (and, with `check`,
+fails when `pr.json` is wrong; the session link is part of that check, and only for the type `llm`). It is called by the job `description`
+(every push and edit) and `description-final` (once the build is done) of `android_pr.yml`, by two steps of `android_pr_build.yml`
+(the build started, the APK out), and by the jobs `preview` and `description` of `web_pr.yml`. There is no separate workflow for the
+session link: `session_link_check.yml` only stays, doing nothing, for the apps that have not yet synced the removal of their caller.

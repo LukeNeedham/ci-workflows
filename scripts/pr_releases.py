@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The logic of the PR build and cleanup workflows (android_pr_build.yml, android_pr_cleanup.yml): the pre-release
+"""The logic of the PR build and cleanup workflows (android_pr_build.yml and the cleanup job of android_pr.yml): the pre-release
 that holds a pull request's APK and its tag (the description of the PR links to it: pr_description.py).
 
     python3 pr_releases.py meta       --timezone TZ --apk-path P --branch B --run-number N --run-attempt A

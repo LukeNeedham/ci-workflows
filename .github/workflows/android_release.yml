@@ -2,7 +2,7 @@ name: Android Release
 
 # Reusable workflow: publishes a permanent, signed release build with the APK attached. It tags the
 # commit with the version, builds the release APK, checks it is signed, and publishes a normal
-# (not pre-release) release, so android_pr_cleanup.yml and delete_prereleases.yml leave it alone and
+# (not pre-release) release, so the cleanup of android_pr.yml and delete_prereleases.yml leave it alone and
 # /releases/latest/download/<asset> always points at the newest.
 #
 # The app's version name and code are read from that tag by gradle/android-release.gradle, which

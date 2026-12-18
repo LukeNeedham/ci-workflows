@@ -95,12 +95,6 @@ jobs:
     steps:
       - uses: LukeNeedham/ci-workflows/.github/actions/ci-scripts@main
 
-      - name: Find the AppHub id
-        id: appid
-        env:
-          REPO: ${{ github.repository }}
-        run: echo "id=$(python3 "$CI_SCRIPTS/app_id.py" --repo "$REPO")" >> "$GITHUB_OUTPUT"
-
       - name: Wait for the Vercel preview
         id: preview
         env:
@@ -113,17 +107,9 @@ jobs:
       # The description of the PR, generated from PRs/<branch>/pr.json (docs/pr-description.md), with the preview in it
       - name: Show the preview in the PR description
         if: ${{ !cancelled() && steps.preview.outputs.comment == 'true' }}
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-          PR: ${{ github.event.pull_request.number }}
-          BRANCH: ${{ github.head_ref }}
-          SHA: ${{ github.event.pull_request.head.sha }}
-          APP_ID: ${{ steps.appid.outputs.id }}
-        run: >
-          python3 "$CI_SCRIPTS/pr_description.py" update --repo "$REPO" --pr "$PR" --branch "$BRANCH" --sha "$SHA"
-          --app-id "$APP_ID" --web
+        uses: LukeNeedham/ci-workflows/.github/actions/pr-description@main
+        with:
+          web: 'true'
 
   # Fails, with the reason, when PRs/<branch>/pr.json is missing or wrong (the description then says what is wrong)
   description:
@@ -136,34 +122,10 @@ jobs:
       contents: read
       pull-requests: write
     steps:
-      - uses: LukeNeedham/ci-workflows/.github/actions/ci-scripts@main
-      - name: Find the AppHub id
-        id: appid
-        env:
-          REPO: ${{ github.repository }}
-        run: echo "id=$(python3 "$CI_SCRIPTS/app_id.py" --repo "$REPO")" >> "$GITHUB_OUTPUT"
-      # Every push, whether it is built or not (a push of only PRs/<branch>/pr.json is not): the text, the session link and the
-      # screenshots are made here, and the build, the preview and the changed previews are kept as the other jobs wrote them
-      - name: Write the PR description
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-          PR: ${{ github.event.pull_request.number }}
-          BRANCH: ${{ github.head_ref }}
-          SHA: ${{ github.event.pull_request.head.sha }}
-          APP_ID: ${{ steps.appid.outputs.id }}
-        run: >
-          python3 "$CI_SCRIPTS/pr_description.py" update --repo "$REPO" --pr "$PR" --branch "$BRANCH" --sha "$SHA"
-          --app-id "$APP_ID" --web
-      - name: Check PRs/<branch>/pr.json
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-          BRANCH: ${{ github.head_ref }}
-          SHA: ${{ github.event.pull_request.head.sha }}
-        run: python3 "$CI_SCRIPTS/pr_description.py" check --repo "$REPO" --branch "$BRANCH" --sha "$SHA"
+      - uses: LukeNeedham/ci-workflows/.github/actions/pr-description@main
+        with:
+          web: 'true'
+          check: 'true'
 
   # Merges the PR that sync_apps.yml opens (its PRs/<branch>/pr.json says "automerge": true, see scripts/automerge.py) once every job
   # above has passed, like android_pr.yml does. It uses the owner's token: a merge made with the workflow token starts no
@@ -179,18 +141,6 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: LukeNeedham/ci-workflows/.github/actions/ci-scripts@main
-
-      - name: Merge the PR
-        shell: bash
-        env:
-          GH_TOKEN: ${{ secrets.GENERATED_COMMIT_TOKEN }}
-          REPO: ${{ github.repository }}
-          PR: ${{ github.event.pull_request.number }}
-          RUN_SHA: ${{ github.event.pull_request.head.sha }}
-        run: |
-          if [ -z "$GH_TOKEN" ]; then
-            echo "::notice::Not merged: this repo has no GENERATED_COMMIT_TOKEN secret (docs/sync.md)."
-            exit 0
-          fi
-          python3 "$CI_SCRIPTS/automerge.py" --repo "$REPO" --pr "$PR" --run-sha "$RUN_SHA"
+      - uses: LukeNeedham/ci-workflows/.github/actions/automerge@main
+        with:
+          token: ${{ secrets.GENERATED_COMMIT_TOKEN }}

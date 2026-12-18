@@ -139,7 +139,7 @@ setting that belongs to an app goes into `DEFAULTS` in `scripts/app_config.py`.
 ## Workflows only call scripts
 
 The logic of every workflow is in `scripts/`, tested in `tests/`; a `run:` is a call or a few lines. The
-workflows that run in an app (`android_pr_build.yml`, `android_pr_cleanup.yml`, `android_release.yml`) start with the
+workflows that run in an app (`android_pr.yml`, `android_pr_build.yml`, `android_release.yml`) start with the
 action [`ci-scripts`](../.github/actions/ci-scripts/action.yml), which sets `CI_SCRIPTS` to the `scripts/` of the same
 version of this repo. Values from the event (a branch name, the notes) go in through `env:`, never straight into the
 command line.

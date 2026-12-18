@@ -52,26 +52,11 @@ jobs:
     steps:
       - uses: LukeNeedham/ci-workflows/.github/actions/ci-scripts@main
 
-      - name: Find the AppHub id
-        id: appid
-        env:
-          REPO: ${{ github.repository }}
-        run: echo "id=$(python3 "$CI_SCRIPTS/app_id.py" --repo "$REPO")" >> "$GITHUB_OUTPUT"
-
       # The description of the PR (scripts/pr_description.py) is made from its sources, the check of this job among them: this shows the
       # build in progress. The finished build is shown by the job `description-final` of android_pr.yml, once this job is done.
       - name: Show the build in progress in the PR description
         if: github.event_name == 'pull_request'
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-          # A branch name is chosen by whoever pushes it: never put it in the script itself
-          BRANCH: ${{ github.head_ref }}
-        run: >
-          python3 "$CI_SCRIPTS/pr_description.py" update
-          --repo "${{ github.repository }}" --pr "${{ github.event.pull_request.number }}"
-          --branch "$BRANCH" --sha "${{ github.event.pull_request.head.sha }}"
-          --app-id "${{ steps.appid.outputs.id }}"
+        uses: LukeNeedham/ci-workflows/.github/actions/pr-description@main
 
       - uses: actions/checkout@v4
 
@@ -118,16 +103,7 @@ jobs:
       # its sources, and the release of this run is one of them (the check of this job has not ended yet, the APK has).
       - name: Show the APK in the PR description
         if: github.event_name == 'pull_request'
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-          # A branch name is chosen by whoever pushes it: never put it in the script itself
-          BRANCH: ${{ github.head_ref }}
-        run: >
-          python3 "$CI_SCRIPTS/pr_description.py" update
-          --repo "${{ github.repository }}" --pr "${{ github.event.pull_request.number }}"
-          --branch "$BRANCH" --sha "${{ github.event.pull_request.head.sha }}"
-          --app-id "${{ steps.appid.outputs.id }}"
+        uses: LukeNeedham/ci-workflows/.github/actions/pr-description@main
 
       # The Android jar of Robolectric stays between runs: Maven Central rate limits the runners (docs/previews.md)
       - uses: LukeNeedham/ci-workflows/.github/actions/robolectric-cache@main
