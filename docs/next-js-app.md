@@ -97,7 +97,7 @@ carets in the template and `yarn.lock` pins what was installed on the day the pr
 2. **`readme`**: renders `README.md` from `readme.yml` ([readme.md](readme.md#websites)) and commits it to the PR branch when it differs.
    A site with no `readme.yml` yet only gets a warning.
 3. **`preview`**: waits for the preview that Vercel deploys for the commit, checks that it **opens without a login**, and
-   posts one comment per PR (header `web-preview-link`) with the URL. The AppHub link is posted once, as for the apps.
+   puts the preview in the generated description of the PR ([pr-description.md](pr-description.md)), with the URL, as for the apps.
 4. **`automerge`**: merges the sync PR once the jobs have passed ([sync.md](sync.md#merging-the-prs)).
 
 There is no cleanup job: Vercel removes the previews of a closed PR itself.
@@ -156,14 +156,14 @@ It runs in two places:
 
 ## For AppHub
 
-The preview URL is in the comment of the PR as a line of its own:
+The preview URL is in the description of the PR as a line of its own:
 
 ```
 <!-- preview-url: https://personal-website-git-branch-owner.vercel.app -->
 ```
 
-The comment is the one with the header `web-preview-link` (`<!-- Sticky Pull Request Commentweb-preview-link -->`), and
-it is updated by every push, so it always has the URL of the newest commit. The AppHub side comes later.
+The line is in the block `<!-- web-preview-link -->` ... `<!-- /web-preview-link -->` of the description, which every push rewrites, so it
+always has the URL of the newest commit.
 
 ## The production URL
 

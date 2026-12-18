@@ -14,6 +14,18 @@ def deployment(id, environment="Preview"):
     return {"id": id, "environment": environment}
 
 
+class PreviewData(unittest.TestCase):
+    def data(self, text):
+        start = text.index("<!-- web-data: ") + len("<!-- web-data: ")
+        return json.loads(text[start:text.index(" -->", start)])
+
+    def test_the_state_is_data_for_apphub(self):
+        self.assertEqual({"state": "ready", "url": "https://x.vercel.app", "vercel": None},
+                         self.data(w.comment_body("https://x.vercel.app", "a" * 40, True)))
+        self.assertEqual("needs-login", self.data(w.comment_body("https://x.vercel.app", "a" * 40, False))["state"])
+        self.assertEqual({"state": "not-ready", "url": None, "vercel": "pending"}, self.data(w.waiting_body("a" * 40, "pending")))
+
+
 class PreviewUrl(unittest.TestCase):
     def test_the_url_of_the_newest_preview_that_succeeded(self):
         statuses = {1: [{"state": "success", "environment_url": "https://a.vercel.app"}]}

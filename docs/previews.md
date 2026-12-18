@@ -1,7 +1,7 @@
 # Preview changes on a PR
 
 **When a PR changes how a `@Preview` looks, the PR shows the before and after.** Every composable has a preview
-([app-conventions.md](app-conventions.md)), so the previews are the app's UI catalogue; a PR comment lists the ones that
+([app-conventions.md](app-conventions.md)), so the previews are the app's UI catalogue; the description of the PR lists the ones that
 changed, with the image from `main` next to the image from the PR.
 
 ## How it works
@@ -14,14 +14,14 @@ changed, with the image from `main` next to the image from the PR.
   [setup.md](setup.md#4-the-main-build-every-push-to-main)) renders the previews and keeps them as the
   assets of the pre-release `previews-main` (and `previews-manifest.json`). It also builds the APK, which does not stop the previews.
 - **A PR.** The build job of [`android_pr_build.yml`](../.github/workflows/android_pr_build.yml) renders them again after the
-  APK (nothing is built twice), uploads **all** of them to the PR build's own pre-release, and posts the comment: the previews
+  APK (nothing is built twice), uploads **all** of them to the PR build's own pre-release, and puts the comparison in the description: the previews
   that are new, modified or removed against `previews-main`, under the headings New, Removed and Changed, a subheading per composable, and its previews side by side at the same size
   (before (main) and after (PR) for the changed ones). More than 20
   previews are listed by name. Unchanged previews are not shown.
-- **Main moves while a PR is open.** After publishing, the main workflow redoes the comment of every open PR against the new
-  images of main (from the manifest of the PR's latest build release), so the comment never compares with an old main. Until
-  that has run, the comment says `main` has moved on.
-- Until main has been rendered once there is nothing to compare with, and the comment says so.
+- **Main moves while a PR is open.** After publishing, the main workflow redoes the comparison in the description of every open PR against the new
+  images of main (from the manifest of the PR's latest build release), so it never compares with an old main. Until
+  that has run, it says `main` has moved on.
+- Until main has been rendered once there is nothing to compare with, and the description says so.
 - **A preview must render the same every time**, or the comment lists changes that are not changes (a preview that showed
   today's date changed at every midnight). The conventions check therefore fails a composable that reads the clock and a
   preview with unseeded randomness ([app-conventions.md](app-conventions.md#clocks-and-randomness-in-composables)).

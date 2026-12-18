@@ -1,6 +1,5 @@
 """Tests for was_built.py. Run: python3 -m unittest discover -s tests"""
 
-import json
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
@@ -13,18 +12,20 @@ ROOT = Path(__file__).resolve().parent.parent
 SHA = "243904d2ebcb766666145731082d54a273eb61f7"
 
 
-def comment(heading, sha=SHA, marker=True):
-    body = f"### {heading}\n\n- **Commit:** [`{sha[:7]}`](https://github.com/o/app/commit/{sha})\n- **Run:** [#68](https://x)\n"
-    return body + ("<!-- Sticky Pull Request Commentapp-app-link -->" if marker else "")
+def comment(heading, sha=SHA):
+    """The build block of a description."""
+    return (f"<!-- build -->\n### {heading}\n\n- **Commit:** [`{sha[:7]}`](https://github.com/o/app/commit/{sha})\n"
+            f"- **Run:** [#68](https://x)\n<!-- /build -->")
 
 
 def gh_answering(bodies, code=0):
-    """A `gh` that answers the list of comments of the PR with [bodies], as the jq of was_built.py prints them (one JSON string a line)."""
+    """A `gh` that answers the description of the PR with the first of [bodies] (an empty one when there is none)."""
     calls = []
 
     def runner(args):
         calls.append(args)
-        return SimpleNamespace(returncode=code, stdout="".join(json.dumps(b) + "\n" for b in bodies), stderr="denied" if code else "")
+        text = f"📦 Open in AppHub\n\nDoes a thing.\n\n{bodies[0]}\n" if bodies else "📦 Open in AppHub\n"
+        return SimpleNamespace(returncode=code, stdout=text, stderr="denied" if code else "")
 
     runner.calls = calls
     return runner
@@ -54,16 +55,10 @@ class WasBuilt(unittest.TestCase):
     def test_a_comment_that_cannot_be_read_is_unknown_so_that_the_push_is_built(self):
         self.assertEqual("unknown", w.was_built("o/app", "12", SHA, gh_answering([], code=1)))
 
-    def test_it_asks_for_the_sticky_comment_of_the_app_on_the_pr(self):
+    def test_it_asks_for_the_description_of_the_pr(self):
         runner = gh_answering([comment("✅ Build succeeded")])
         w.was_built("LukeNeedham/Demo", "12", SHA, runner)
-        args = " ".join(runner.calls[0])
-        self.assertIn("repos/LukeNeedham/Demo/issues/12/comments", args)
-        self.assertIn("Sticky Pull Request Commentdemo-app-link ", args)
-
-    def test_the_marker_is_the_one_that_the_build_comment_is_written_with(self):
-        # pr_releases.py reads the same comment by the same marker: they must not drift apart
-        self.assertEqual("demo-app-link", app_config.settings("LukeNeedham/Demo")["comment-header"])
+        self.assertIn("repos/LukeNeedham/Demo/pulls/12", " ".join(runner.calls[0]))
 
 
 class Wiring(unittest.TestCase):

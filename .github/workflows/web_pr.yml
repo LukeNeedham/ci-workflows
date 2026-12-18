@@ -1,8 +1,8 @@
 name: Web PR
 
 # Reusable workflow: the whole PR flow of a Next.js website in one call (docs/next-js-app.md). It lints and builds the
-# project, finds the preview that Vercel deploys for the PR, checks that it opens without a login and links it in a
-# PR comment, which AppHub can read the URL from. Nothing runs for a PR that targets a branch other than main.
+# project, finds the preview that Vercel deploys for the PR, checks that it opens without a login and puts it in the
+# description of the PR, which AppHub can read the URL from. Nothing runs for a PR that targets a branch other than main.
 #
 # Caller: callers/next-js/web_pr.yml. It has no settings: every Next.js website is checked the same way.
 
@@ -81,7 +81,7 @@ jobs:
 
   # Vercel deploys the preview itself (its GitHub integration), so there is no token here: this waits for the deployment
   # that Vercel reports to GitHub for the commit, then fails the job when the preview asks for a login, so that a protected
-  # preview is not mistaken for a working one. The comment is one per PR, updated by each push.
+  # preview is not mistaken for a working one. The description is rewritten by each push.
   preview:
     if: github.event_name == 'pull_request' && github.base_ref == 'main'
     runs-on: ubuntu-latest
@@ -101,17 +101,6 @@ jobs:
           REPO: ${{ github.repository }}
         run: echo "id=$(python3 "$CI_SCRIPTS/app_id.py" --repo "$REPO")" >> "$GITHUB_OUTPUT"
 
-      # The AppHub link depends only on the app's AppHub id (apps.json) and the PR number, so it is posted once and never changes
-      - name: Post AppHub link on PR
-        uses: marocchino/sticky-pull-request-comment@v3
-        with:
-          header: apphub-pr-link
-          only_create: true
-          message: |
-            ### 📲 AppHub
-
-            [Open this pull request in AppHub](https://www.lukeneedham.com/apphub/pr/${{ steps.appid.outputs.id }}/${{ github.event.pull_request.number }})
-
       - name: Wait for the Vercel preview
         id: preview
         env:
@@ -121,18 +110,44 @@ jobs:
           SHA: ${{ github.event.pull_request.head.sha }}
         run: python3 "$CI_SCRIPTS/web_preview.py" --repo "$REPO" --pr "$PR" --sha "$SHA" --body-file "$RUNNER_TEMP/preview.md"
 
-      - name: Link the preview on PR
-        if: ${{ !cancelled() && steps.preview.outputs.comment == 'true' }}
-        uses: marocchino/sticky-pull-request-comment@v3
-        with:
-          header: web-preview-link
-          path: ${{ runner.temp }}/preview.md
+      # The description of the PR, generated from PRs/<branch>/pr.json (docs/pr-description.md), with the preview in it
+      - name: Show the preview in the PR description
+        if: ${{ !cancelled() && steps.preview.outputs.comment == 'true' && github.event.pull_request.user.type != 'Bot' }}
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          BRANCH: ${{ github.head_ref }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+          APP_ID: ${{ steps.appid.outputs.id }}
+          WEB_FILE: ${{ runner.temp }}/preview.md
+        run: >
+          python3 "$CI_SCRIPTS/pr_description.py" update --repo "$REPO" --pr "$PR" --branch "$BRANCH" --sha "$SHA"
+          --app-id "$APP_ID" --state none --web-file "$WEB_FILE"
+
+  # Fails, with the reason, when PRs/<branch>/pr.json is missing or wrong (the description then says what is wrong)
+  description:
+    if: github.event_name == 'pull_request' && github.base_ref == 'main' && github.event.pull_request.user.type != 'Bot'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: LukeNeedham/ci-workflows/.github/actions/ci-scripts@main
+      - name: Check PRs/<branch>/pr.json
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          BRANCH: ${{ github.head_ref }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+        run: python3 "$CI_SCRIPTS/pr_description.py" check --repo "$REPO" --branch "$BRANCH" --sha "$SHA"
 
   # Merges the PR that sync_apps.yml opens (its title starts with [auto-merge], see scripts/automerge.py) once every job
   # above has passed, like android_pr.yml does. It uses the owner's token: a merge made with the workflow token starts no
   # workflow. Without the secret it only says so. automerge.py checks the PR again before it merges.
   automerge:
-    needs: [check, readme, preview]
+    needs: [check, readme, preview, description]
     if: >-
       ${{ !cancelled()
       && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled')

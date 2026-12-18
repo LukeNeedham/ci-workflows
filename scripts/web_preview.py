@@ -97,6 +97,11 @@ def is_public(url):
     return not asks_for_login(status, location)
 
 
+def data_comment(state, url=None, vercel=None):
+    """What AppHub reads of the preview: `ready`, `needs-login` or `not-ready` (with Vercel's own state), as a hidden JSON comment."""
+    return "<!-- web-data: " + json.dumps({"state": state, "url": url, "vercel": vercel}, separators=(",", ":")).replace(">", "\\u003e") + " -->"
+
+
 def comment_body(url, sha, public):
     commit = sha[:7]
     if not public:
@@ -104,9 +109,9 @@ def comment_body(url, sha, public):
             f"### 🔒 Preview needs a login\n\n"
             f"- **Commit:** `{commit}`\n- **Preview:** {url}\n\n"
             f"Vercel asks for a login to open this preview. Turn off *Deployment Protection* for previews in the project's "
-            f"settings on Vercel (`docs/next-js-app.md`).\n\n<!-- {URL_MARKER}: {url} -->\n"
+            f"settings on Vercel (`docs/next-js-app.md`).\n\n<!-- {URL_MARKER}: {url} -->\n{data_comment('needs-login', url)}\n"
         )
-    return f"### 🌐 Preview\n\n- **Commit:** `{commit}`\n- **Preview:** {url}\n\n<!-- {URL_MARKER}: {url} -->\n"
+    return f"### 🌐 Preview\n\n- **Commit:** `{commit}`\n- **Preview:** {url}\n\n<!-- {URL_MARKER}: {url} -->\n{data_comment('ready', url)}\n"
 
 
 def write_comment(path, body):
@@ -116,7 +121,7 @@ def write_comment(path, body):
 
 
 def waiting_body(sha, state):
-    return f"### ⏳ Preview not ready\n\n- **Commit:** `{sha[:7]}`\n- **Vercel:** {state}\n"
+    return f"### ⏳ Preview not ready\n\n- **Commit:** `{sha[:7]}`\n- **Vercel:** {state}\n{data_comment('not-ready', None, state)}\n"
 
 
 def find(repo, sha, timeout, interval=10, clock=time.monotonic, sleep=time.sleep, get=api):
