@@ -112,10 +112,12 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
+          # A branch name is chosen by whoever pushes it: never put it in the script itself
+          BRANCH: ${{ github.head_ref }}
         run: >
           python3 "$CI_SCRIPTS/pr_description.py" update
           --repo "${{ github.repository }}" --pr "${{ github.event.pull_request.number }}"
-          --branch "${{ github.head_ref }}" --sha "${{ github.event.pull_request.head.sha }}"
+          --branch "$BRANCH" --sha "${{ github.event.pull_request.head.sha }}"
           --app-id "${{ steps.appid.outputs.id }}" --state "building"
           --run-url "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
           --run-number "${{ github.run_number }}" --time "${{ steps.prev.outputs.time }}"
@@ -231,10 +233,12 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
+          # A branch name is chosen by whoever pushes it: never put it in the script itself
+          BRANCH: ${{ github.head_ref }}
         run: >
           python3 "$CI_SCRIPTS/pr_description.py" update
           --repo "${{ github.repository }}" --pr "${{ github.event.pull_request.number }}"
-          --branch "${{ github.head_ref }}" --sha "${{ github.event.pull_request.head.sha }}"
+          --branch "$BRANCH" --sha "${{ github.event.pull_request.head.sha }}"
           --app-id "${{ steps.appid.outputs.id }}" --state "succeeded"
           --run-url "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
           --run-number "${{ github.run_number }}" --time "${{ steps.meta.outputs.time }}"
@@ -272,10 +276,12 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
+          # A branch name is chosen by whoever pushes it: never put it in the script itself
+          BRANCH: ${{ github.head_ref }}
         run: >
           python3 "$CI_SCRIPTS/pr_description.py" update
           --repo "${{ github.repository }}" --pr "${{ github.event.pull_request.number }}"
-          --branch "${{ github.head_ref }}" --sha "${{ github.event.pull_request.head.sha }}"
+          --branch "$BRANCH" --sha "${{ github.event.pull_request.head.sha }}"
           --app-id "${{ steps.appid.outputs.id }}" --state "${{ job.status == 'cancelled' && 'cancelled' || 'failed' }}"
           --run-url "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
           --run-number "${{ github.run_number }}" --time "${{ steps.prev.outputs.time }}"
