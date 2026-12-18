@@ -22,6 +22,9 @@ changed, with the image from `main` next to the image from the PR.
   images of main (from the manifest of the PR's latest build release), so the comment never compares with an old main. Until
   that has run, the comment says `main` has moved on.
 - Until main has been rendered once there is nothing to compare with, and the comment says so.
+- **A preview must render the same every time**, or the comment lists changes that are not changes (a preview that showed
+  today's date changed at every midnight). The conventions check therefore fails a composable that reads the clock and a
+  preview with unseeded randomness ([app-conventions.md](app-conventions.md#clocks-and-randomness-in-composables)).
 
 Neither the images nor the comment need the app to do anything: the previews are the ones the app already has.
 
