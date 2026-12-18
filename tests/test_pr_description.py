@@ -7,14 +7,14 @@ import _paths  # noqa: F401
 import pr_description as p
 
 LINK = "https://claude.ai/code/session_011Hqj24o7cAXB4hME6KfJac"
-GOOD = json.dumps({"type": "claude", "session": LINK, "description": "Does a thing."})
+GOOD = json.dumps({"type": "llm", "session": LINK, "description": "Does a thing."})
 
 
 class ParseFileTest(unittest.TestCase):
     def test_a_good_file_is_read(self):
         data, problem = p.parse_file(GOOD, "claude/fix")
         self.assertIsNone(problem)
-        self.assertEqual({"type": "claude", "automerge": False, "session": LINK, "description": "Does a thing."}, data)
+        self.assertEqual({"type": "llm", "automerge": False, "session": LINK, "description": "Does a thing."}, data)
 
     def test_a_missing_file_says_where_it_should_be(self):
         data, problem = p.parse_file(None, "claude/fix")
@@ -28,12 +28,12 @@ class ParseFileTest(unittest.TestCase):
         self.assertIn("must hold a JSON object", p.parse_file("[1]", "b")[1])
 
     def test_each_missing_field_is_named(self):
-        self.assertIn("no `description`", p.parse_file(json.dumps({"type": "claude", "session": LINK}), "b")[1])
-        self.assertIn("no `session`", p.parse_file(json.dumps({"type": "claude", "description": "x"}), "b")[1])
-        self.assertIn("no `description`", p.parse_file(json.dumps({"type": "claude", "session": LINK, "description": "  "}), "b")[1])
+        self.assertIn("no `description`", p.parse_file(json.dumps({"type": "llm", "session": LINK}), "b")[1])
+        self.assertIn("no `session`", p.parse_file(json.dumps({"type": "llm", "description": "x"}), "b")[1])
+        self.assertIn("no `description`", p.parse_file(json.dumps({"type": "llm", "session": LINK, "description": "  "}), "b")[1])
 
     def test_a_session_that_is_no_link_is_refused(self):
-        bad = json.dumps({"type": "claude", "session": "nope", "description": "x"})
+        bad = json.dumps({"type": "llm", "session": "nope", "description": "x"})
         self.assertIn("not a https://claude.ai/code/session_", p.parse_file(bad, "b")[1])
 
 
@@ -42,7 +42,7 @@ class RenderTest(unittest.TestCase):
                             "https://github.com/o/r/releases/download/t/app.apk")
 
     def test_a_good_description_has_the_link_text_session_and_build(self):
-        body = p.render("o/r", "5", "app", {"type": "claude", "session": LINK, "description": "Does a thing."}, None, self.build)
+        body = p.render("o/r", "5", "app", {"type": "llm", "session": LINK, "description": "Does a thing."}, None, self.build)
         self.assertEqual("<!-- apphub-link -->\n📦 [Open in AppHub](https://www.lukeneedham.com/apphub/pr/app/5)\n<!-- /apphub-link -->",
                          p.extract_block(body, p.APPHUB_START, p.APPHUB_END))
         self.assertTrue(body.startswith(p.APPHUB_START))
@@ -120,7 +120,7 @@ class BlocksTest(unittest.TestCase):
         self.assertEqual("<!-- web-preview-link -->\n### 🌐 Preview\n<!-- /web-preview-link -->", p.website_section("### 🌐 Preview\n"))
 
     def test_the_website_preview_comes_after_the_build_and_before_the_previews(self):
-        body = p.render("o/r", "5", "site", {"type": "claude", "session": LINK, "description": "x"}, None, "BUILD", previews="PREVIEWS", website="WEB")
+        body = p.render("o/r", "5", "site", {"type": "llm", "session": LINK, "description": "x"}, None, "BUILD", previews="PREVIEWS", website="WEB")
         self.assertLess(body.index("BUILD"), body.index("WEB"))
         self.assertLess(body.index("WEB"), body.index("PREVIEWS"))
 
@@ -266,23 +266,23 @@ class TypeTest(unittest.TestCase):
         self.assertIn("<!-- pr-type -->\nci\n<!-- /pr-type -->", body)
         self.assertIn("Keeps this repo in line.", body)
 
-    def test_the_type_of_a_claude_pr_is_in_its_description_too(self):
+    def test_the_type_of_an_llm_pr_is_in_its_description_too(self):
         data, _ = p.parse_file(GOOD, "b")
-        self.assertIn("<!-- pr-type -->\nclaude\n<!-- /pr-type -->", p.render("o/r", "5", "x", data, None, None))
+        self.assertIn("<!-- pr-type -->\nllm\n<!-- /pr-type -->", p.render("o/r", "5", "x", data, None, None))
 
     def test_an_unknown_type_names_the_types(self):
         _, problem = p.parse_file(json.dumps({"type": "robot", "description": "x"}), "b")
         self.assertIn("`robot`", problem)
         self.assertIn("`ci`", problem)
 
-    def test_a_claude_pr_still_needs_its_session(self):
-        _, problem = p.parse_file(json.dumps({"type": "claude", "description": "x"}), "b")
+    def test_an_llm_pr_still_needs_its_session(self):
+        _, problem = p.parse_file(json.dumps({"type": "llm", "description": "x"}), "b")
         self.assertIn("`session`", problem)
 
     def test_only_a_ci_pr_may_ask_to_be_merged(self):
         ok = json.dumps({"type": "ci", "automerge": True, "description": "x"})
         self.assertTrue(p.parse_file(ok, "b")[0]["automerge"])
-        _, problem = p.parse_file(json.dumps({"type": "claude", "automerge": True, "session": LINK, "description": "x"}), "b")
+        _, problem = p.parse_file(json.dumps({"type": "llm", "automerge": True, "session": LINK, "description": "x"}), "b")
         self.assertIn("only a PR of type `ci`", problem)
         _, problem = p.parse_file(json.dumps({"type": "ci", "automerge": "yes", "description": "x"}), "b")
         self.assertIn("true or false", problem)
@@ -313,7 +313,7 @@ class CheckTest(unittest.TestCase):
     def test_a_missing_or_wrong_file_fails_the_step(self):
         self.assertEqual(1, self.check(None))
         self.assertEqual(1, self.check("{oops"))
-        self.assertEqual(1, self.check(json.dumps({"type": "claude", "session": LINK})))
+        self.assertEqual(1, self.check(json.dumps({"type": "llm", "session": LINK})))
 
 
 if __name__ == "__main__":

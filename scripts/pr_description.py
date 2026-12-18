@@ -50,7 +50,8 @@ PROBLEM_START, PROBLEM_END = "<!-- problem -->", "<!-- /problem -->"
 
 # What kind of PR it is, by the `type` of its file, which every file must have: the fields it needs, and what is made of it
 TYPES = {
-    "claude": ("session", "description"),  # a person or Claude changing the app: its session is linked from the description
+    # A change written by an LLM (Claude Code): it writes its own pr.json, with the link of its session. A change by a human has no type yet
+    "llm": ("session", "description"),
     "ci": ("description",),                # a PR of CI itself (the sync of the apps, the bump of `common`): no session
 }
 # Only a PR of CI itself may say `"automerge": true`: the `automerge` job of the PR workflows then merges it (scripts/automerge.py)

@@ -12,12 +12,13 @@ In the app repo, on the PR branch. The branch name is the directory (`claude/fix
 
 ```json
 {
+  "type": "llm",
   "session": "https://claude.ai/code/session_...",
   "description": "What this PR does, in Markdown."
 }
 ```
 
-Both fields are required. The file is read from the pushed commit, so the description is always that of the pushed code.
+All three fields are required (the `type` is [below](#the-type-of-a-pr)). The file is written by the LLM that makes the change, in the same PR; a change written by a human has no type yet, and is not handled for now. The file is read from the pushed commit, so the description is always that of the pushed code.
 
 ## What CI makes of it
 
@@ -44,7 +45,7 @@ of a block is in a hidden `<!-- name: JSON -->` line inside it, so the wording o
 | `apphub-link` | the AppHub link | |
 | `description` | the `description` of the file | |
 | `session` | the `session` link of the file (not for a `ci` PR) | |
-| `pr-type` | the `type` of the file: `claude` or `ci` | |
+| `pr-type` | the `type` of the file: `llm` or `ci` | |
 | `problem` | what is wrong with the file (instead of the two above) | |
 | `build` | the build: in progress, succeeded, failed, cancelled | `build-data`: `state`, `commit`, `apk`, `run`, `time`, `previousApk` |
 | `previews-diff` | the preview comparison | `previews-data`: a list of `name`, `kind` (new, modified, removed), `before`, `after` |
@@ -99,7 +100,7 @@ decides which fields the file needs and what is made of it, so nothing is exclud
 
 | `type` | For | Fields | The description |
 |---|---|---|---|
-| `claude` | a person or Claude changing an app | `session`, `description` | the text, the Claude Code footer and the session link |
+| `llm` | a change written by an LLM (Claude Code), which writes its own `pr.json` | `session`, `description` | the text, the Claude Code footer and the session link |
 | `ci` | a PR of CI itself: the sync of the apps (`sync/ci-workflows`) and the bump of `common` (`bump/common`) | `description` | the text only, no session |
 
 `sync_apps.py` and `bump_common.py` commit the file of their PR themselves (`write_ci_file`, with the text of their PR as the `description`),
