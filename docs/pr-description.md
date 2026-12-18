@@ -1,6 +1,6 @@
 # The PR description is generated
 
-**Nobody writes the description of a PR by hand.** CI builds it, on every push and whenever the build starts or ends
+**Nobody writes the description of a PR by hand, and it is forbidden to try** (the `CLAUDE.md` of every app says so, in the block `sync_apps.py` keeps): every push and every build overwrites the whole text, so a hand edit is lost. To change what it says, edit `PRs/<branch>/pr.json`. CI builds it, on every push and whenever the build starts or ends
 ([`scripts/pr_description.py`](../scripts/pr_description.py), run by the `description` job of `android_pr.yml` and by `android_pr_build.yml`). A description that is
 generated cannot lose its build link or its session link to an edit, and a change of state is an edit of the description,
 which bumps the PR's `updated_at`: that is what lets AppHub see a build finish from the one search request that lists the
