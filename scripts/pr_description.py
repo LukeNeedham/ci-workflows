@@ -41,7 +41,6 @@ BUILD_START, BUILD_END = "<!-- build -->", "<!-- /build -->"
 PREVIEWS_START, PREVIEWS_END = "<!-- previews-diff -->", "<!-- /previews-diff -->"
 SHOTS_START, SHOTS_END = "<!-- screenshots -->", "<!-- /screenshots -->"
 WEB_START, WEB_END = "<!-- web-preview-link -->", "<!-- /web-preview-link -->"
-FIELDS = ("session", "description")
 # What AppHub reads is between markers or in a hidden `<!-- name: JSON -->` of its own, never scraped from the text a person reads
 APPHUB_START, APPHUB_END = "<!-- apphub-link -->", "<!-- /apphub-link -->"
 TEXT_START, TEXT_END = "<!-- description -->", "<!-- /description -->"
@@ -49,12 +48,13 @@ SESSION_START, SESSION_END = "<!-- session -->", "<!-- /session -->"
 PROBLEM_START, PROBLEM_END = "<!-- problem -->", "<!-- /problem -->"
 
 
-# The PRs that CI itself opens (the sync of the apps, the bump of `common`) write their own description and have no session: they have no file
-EXEMPT_PREFIXES = ("sync/", "bump/")
-
-
-def is_exempt(branch):
-    return branch.startswith(EXEMPT_PREFIXES)
+# What kind of PR it is, by the `type` of its file (`claude` when there is none): the fields it needs, and what is made of it
+TYPES = {
+    "claude": ("session", "description"),  # a person or Claude changing the app: its session is linked from the description
+    "ci": ("description",),                # a PR of CI itself (the sync of the apps, the bump of `common`): no session
+}
+DEFAULT_TYPE = "claude"
+TYPE_START, TYPE_END = "<!-- pr-type -->", "<!-- /pr-type -->"
 
 
 def path_of(branch):
@@ -62,7 +62,8 @@ def path_of(branch):
 
 
 def parse_file(text, branch):
-    """The content of the file as a dict, or the problem as a string, when [text] (None if the file is missing) is no good."""
+    """The content of the file as a dict (`type`, `description`, and `session` for the types that have one), or the problem as a
+    string, when [text] (None if the file is missing) is no good."""
     path = path_of(branch)
     if text is None:
         return None, f"`{path}` is missing. Add it to this branch with the `session` link and the `description` of the PR."
@@ -71,14 +72,28 @@ def parse_file(text, branch):
     except ValueError as e:
         return None, f"`{path}` is not valid JSON: {e}."
     if not isinstance(data, dict):
-        return None, f"`{path}` must hold a JSON object with the fields {', '.join(f'`{f}`' for f in FIELDS)}."
-    for field in FIELDS:
+        return None, f"`{path}` must hold a JSON object with the fields `session` and `description`."
+    kind = data.get("type", DEFAULT_TYPE)
+    if kind not in TYPES:
+        return None, f"The `type` of `{path}` is `{kind}`: it must be one of {', '.join(f'`{t}`' for t in TYPES)}."
+    for field in TYPES[kind]:
         value = data.get(field)
         if not isinstance(value, str) or not value.strip():
-            return None, f"`{path}` has no `{field}` (a non-empty string is required)."
-    if not SESSION_LINK.fullmatch(data["session"].strip()):
-        return None, f"The `session` of `{path}` is not a https://claude.ai/code/session_... link."
-    return {"session": data["session"].strip(), "description": data["description"].strip()}, None
+            return None, f"`{path}` has no `{field}` (a non-empty string is required{' for a PR of type `' + kind + '`' if kind != DEFAULT_TYPE else ''})."
+    result = {"type": kind, "description": data["description"].strip()}
+    if "session" in TYPES[kind]:
+        if not SESSION_LINK.fullmatch(data["session"].strip()):
+            return None, f"The `session` of `{path}` is not a https://claude.ai/code/session_... link."
+        result["session"] = data["session"].strip()
+    return result, None
+
+
+def write_ci_file(checkout, branch, description):
+    """Writes the file of a PR of CI itself (`type` ci) into the checkout [checkout] of an app, and returns its path there."""
+    path = Path(checkout) / path_of(branch)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps({"type": "ci", "description": description.strip()}, indent=2) + "\n")
+    return path_of(branch)
 
 
 def data_comment(name, value):
@@ -134,9 +149,11 @@ def render(repo, pr, app_id, data, problem, build, previews=None, screenshots=No
         parts.append(f"{PROBLEM_START}\n## ⚠️ This description cannot be made\n\n{problem}\n\n"
                      f"The file is read again on every push.\n{PROBLEM_END}")
     else:
-        parts += [f"{TEXT_START}\n{data['description']}\n{TEXT_END}",
-                  f"🤖 Generated with [Claude Code](https://claude.com/claude-code)\n\n"
-                  f"{SESSION_START}\n{data['session']}\n{SESSION_END}"]
+        parts.append(f"{TEXT_START}\n{data['description']}\n{TEXT_END}")
+        if data.get("session"):
+            parts.append(f"🤖 Generated with [Claude Code](https://claude.com/claude-code)\n\n"
+                         f"{SESSION_START}\n{data['session']}\n{SESSION_END}")
+        parts.append(f"{TYPE_START}\n{data.get('type', DEFAULT_TYPE)}\n{TYPE_END}")
     for section in (build, website, previews, screenshots):
         if section:
             parts.append(section.strip())
@@ -329,9 +346,6 @@ def description_of(args, get=None):
 
 def update(args):
     """Writes the description. A file with a problem does not fail this (the build goes on): `check` does."""
-    if is_exempt(args.branch):
-        print(f"{args.branch} is a PR of CI's own: its description is not generated.")
-        return 0
     problems = []
 
     def change(_body):
@@ -348,8 +362,6 @@ def update(args):
 
 def regenerate(repo, pr, branch, sha):
     """Writes the description of the PR again, for a change of what it is made from (the previews of main moved)."""
-    if is_exempt(branch):
-        return 0
     from app_id import app_id
     args = argparse.Namespace(repo=repo, pr=str(pr), branch=branch, sha=sha, app_id=app_id(repo), state=None, web=False)
     return update(args)
@@ -357,8 +369,6 @@ def regenerate(repo, pr, branch, sha):
 
 def check(args):
     """Fails, with an error annotation, when the file of the PR is missing or wrong, so that whoever watches CI sees it."""
-    if is_exempt(args.branch):
-        return 0
     _, problem = parse_file(read_file(args.repo, args.branch, args.sha), args.branch)
     if problem:
         print(f"::error title=PR description cannot be made::{problem}")

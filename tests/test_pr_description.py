@@ -14,7 +14,7 @@ class ParseFileTest(unittest.TestCase):
     def test_a_good_file_is_read(self):
         data, problem = p.parse_file(GOOD, "claude/fix")
         self.assertIsNone(problem)
-        self.assertEqual({"session": LINK, "description": "Does a thing."}, data)
+        self.assertEqual({"type": "claude", "session": LINK, "description": "Does a thing."}, data)
 
     def test_a_missing_file_says_where_it_should_be(self):
         data, problem = p.parse_file(None, "claude/fix")
@@ -245,16 +245,48 @@ class UpdateTest(unittest.TestCase):
         self.assertNotIn("an old description", written[0])
 
 
-class ExemptTest(unittest.TestCase):
-    def test_the_sync_and_bump_prs_of_ci_are_left_alone(self):
-        import argparse
-        from unittest import mock
-        for branch in ("sync/ci-workflows", "bump/common"):
-            args = argparse.Namespace(repo="o/r", pr="5", branch=branch, sha="s", app_id="x", state=None, web=False)
-            with mock.patch.object(p, "write_body") as write, mock.patch.object(p, "read_file", return_value=None):
-                self.assertEqual((0, 0), (p.update(args), p.check(args)))
-                write.assert_not_called()
-        self.assertFalse(p.is_exempt("claude/sync/x"))
+class TypeTest(unittest.TestCase):
+    CI = json.dumps({"type": "ci", "description": "Keeps this repo in line."})
+
+    def test_a_file_without_a_type_is_a_claude_pr(self):
+        data, problem = p.parse_file(GOOD, "b")
+        self.assertEqual(("claude", LINK), (data["type"], data["session"]))
+
+    def test_a_ci_pr_needs_a_description_and_no_session(self):
+        data, problem = p.parse_file(self.CI, "sync/ci-workflows")
+        self.assertEqual(({"type": "ci", "description": "Keeps this repo in line."}, None), (data, problem))
+
+    def test_a_ci_pr_has_no_session_footer_and_says_its_type(self):
+        data, _ = p.parse_file(self.CI, "b")
+        body = p.render("o/r", "5", "x", data, None, None)
+        self.assertNotIn("session", body.replace("<!-- pr-type -->", ""))
+        self.assertNotIn("Claude Code", body)
+        self.assertIn("<!-- pr-type -->\nci\n<!-- /pr-type -->", body)
+        self.assertIn("Keeps this repo in line.", body)
+
+    def test_the_type_of_a_claude_pr_is_in_its_description_too(self):
+        data, _ = p.parse_file(GOOD, "b")
+        self.assertIn("<!-- pr-type -->\nclaude\n<!-- /pr-type -->", p.render("o/r", "5", "x", data, None, None))
+
+    def test_an_unknown_type_names_the_types(self):
+        _, problem = p.parse_file(json.dumps({"type": "robot", "description": "x"}), "b")
+        self.assertIn("`robot`", problem)
+        self.assertIn("`ci`", problem)
+
+    def test_a_claude_pr_still_needs_its_session(self):
+        _, problem = p.parse_file(json.dumps({"type": "claude", "description": "x"}), "b")
+        self.assertIn("`session`", problem)
+
+    def test_a_file_that_is_missing_fails_for_every_pr_even_those_of_ci(self):
+        self.assertIsNotNone(p.parse_file(None, "sync/ci-workflows")[1])
+
+    def test_the_file_of_a_ci_pr_is_written_for_it(self):
+        import tempfile
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as d:
+            path = p.write_ci_file(d, "sync/ci-workflows", "Text.\n")
+            self.assertEqual("PRs/sync/ci-workflows/pr.json", path)
+            self.assertEqual(({"type": "ci", "description": "Text."}, None), p.parse_file((Path(d) / path).read_text(), "sync/ci-workflows"))
 
 
 class CheckTest(unittest.TestCase):

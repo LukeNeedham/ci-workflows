@@ -43,7 +43,8 @@ of a block is in a hidden `<!-- name: JSON -->` line inside it, so the wording o
 |---|---|---|
 | `apphub-link` | the AppHub link | |
 | `description` | the `description` of the file | |
-| `session` | the `session` link of the file | |
+| `session` | the `session` link of the file (not for a `ci` PR) | |
+| `pr-type` | the `type` of the file: `claude` or `ci` | |
 | `problem` | what is wrong with the file (instead of the two above) | |
 | `build` | the build: in progress, succeeded, failed, cancelled | `build-data`: `state`, `commit`, `apk`, `run`, `time`, `previousApk` |
 | `previews-diff` | the preview comparison | `previews-data`: a list of `name`, `kind` (new, modified, removed), `before`, `after` |
@@ -84,5 +85,17 @@ sources give the same description, whenever and by whichever job:
   from the sources as they are then (five attempts).
 - `PRs/<branch>/` is **kept after the PR is merged**, as a small record (a few hundred bytes) of what each PR was for.
 
-**The PRs of CI itself** (branches `sync/` and `bump/`, opened by `sync_apps.py` and `bump_common.py` with the owner's token, so they are not a bot's)
-are exempt: no `pr.json`, no generated description, no failing check, and no session link check. They write their own description.
+## The type of a PR
+
+**Every PR has a `PRs/<branch>/pr.json`, and its `type` says what kind of PR it is** (the default, with no `type`, is `claude`). The type
+decides which fields the file needs and what is made of it, so nothing is excluded by the name of a branch or by who opened the PR:
+
+| `type` | For | Fields | The description |
+|---|---|---|---|
+| `claude` | a person or Claude changing an app | `session`, `description` | the text, the Claude Code footer and the session link |
+| `ci` | a PR of CI itself: the sync of the apps (`sync/ci-workflows`) and the bump of `common` (`bump/common`) | `description` | the text only, no session |
+
+`sync_apps.py` and `bump_common.py` commit the file of their PR themselves (`write_ci_file`, with the text of their PR as the `description`),
+so those PRs are generated like any other and a missing file fails them like any other. The type is also in the description, in the block
+`pr-type`, which the session link check reads: a `ci` PR needs no session link. A `ci` type grants nothing else: `automerge` still checks the
+branch, the title and the tag of a PR itself. To add a type, add it to `TYPES` in `scripts/pr_description.py` with its fields.

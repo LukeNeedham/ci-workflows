@@ -42,6 +42,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent / "screenshots"))
 import generate_readme
 import yaml
 from automerge import TITLE_TAG
+from pr_description import write_ci_file
 from check_screenshot_package import setup_problems
 
 TOOLS = Path(__file__).resolve().parent.parent
@@ -381,6 +382,9 @@ def sync_remote(app, token, dry_run, work, commit_token=None):
     if dry_run:
         git(checkout, "add", "-A")
         return f"{repo}: would change {len(changed)} files{note}\n" + git(checkout, "diff", "--cached", "--stat")
+    # The PR is one of CI's (`type` ci in its PRs/<branch>/pr.json): the description is generated from this file like any other
+    body = pr_body([*changed, f"PRs/{BRANCH}/pr.json"], stack)
+    write_ci_file(checkout, BRANCH, body)
     git(checkout, "add", "-A")
     git(checkout, "commit", "--quiet", "-m", "Sync from ci-workflows")
     git(checkout, "push", "--quiet", "--force", "origin", BRANCH, token=token)
@@ -388,13 +392,13 @@ def sync_remote(app, token, dry_run, work, commit_token=None):
     owner = repo.split("/")[0]
     open_prs = api(token, "GET", f"/repos/{repo}/pulls?state=open&head={owner}:{BRANCH}")
     if open_prs:
-        api(token, "PATCH", f"/repos/{repo}/pulls/{open_prs[0]['number']}", {"title": PR_TITLE, "body": pr_body(changed, stack)})
+        api(token, "PATCH", f"/repos/{repo}/pulls/{open_prs[0]['number']}", {"title": PR_TITLE, "body": body})
         return f"{repo}: updated {open_prs[0]['html_url']}{secret}{note}"
     created = api(token, "POST", f"/repos/{repo}/pulls", {
         "title": PR_TITLE,
         "head": BRANCH,
         "base": default,
-        "body": pr_body(changed, stack),
+        "body": body,
     })
     return f"{repo}: opened {created['html_url']}{secret}{note}"
 

@@ -1,8 +1,7 @@
 name: Session link check
 
 # Reusable workflow: fails fast when the description of a pull request has no Claude Code session link. AppHub finds the
-# session of a PR from that link, so a PR without one is not linked to its session. A PR opened by a bot (the sync, dependabot)
-# has no session and is skipped. The logic is scripts/check_session_link.py.
+# session of a PR from that link, so a PR without one is not linked to its session. A PR opened by a bot (dependabot) has no session and is skipped; a PR of CI's own (`type` ci in its PRs/<branch>/pr.json) has none either, and says so in its generated description. The logic is scripts/check_session_link.py.
 #
 # Caller: callers/check_session_link.yml. It has no settings: every project is checked the same way.
 
@@ -11,8 +10,7 @@ on:
 
 jobs:
   session-link:
-    # The sync and bump PRs of CI (branches sync/ and bump/) are opened with the owner's token, so they are no bot's, but have no session
-    if: github.event.pull_request.user.type != 'Bot' && !startsWith(github.head_ref, 'sync/') && !startsWith(github.head_ref, 'bump/')
+    if: github.event.pull_request.user.type != 'Bot'
     runs-on: ubuntu-latest
     timeout-minutes: 1
     permissions:

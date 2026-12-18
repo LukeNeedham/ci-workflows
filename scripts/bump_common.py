@@ -33,6 +33,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from automerge import BUMP_BRANCH, TITLE_TAG
 from library_release import TAG_PREFIX, git as local_git, latest_version
+from pr_description import write_ci_file
 from sync_apps import api, git, load_apps
 
 # A fixed title, like the branch: a newer release updates the PR that is open instead of opening another
@@ -155,6 +156,8 @@ def bump_remote(app, version, token, dry_run, work, force=False):
         return f"{repo}: NEEDS A PERSON, could not change the version in {found[0][0]}"
     if dry_run:
         return f"{repo}: would bump {current} to {version} in {', '.join(changed)}"
+    # The PR is one of CI's (`type` ci in its PRs/<branch>/pr.json): the description is generated from this file like any other
+    write_ci_file(checkout, BUMP_BRANCH, pr_body(current, version))
     git(checkout, "add", "-A")
     git(checkout, "commit", "--quiet", "-m", f"Bump common to {version}")
     git(checkout, "push", "--quiet", "--force", "origin", BUMP_BRANCH, token=token)
