@@ -2,7 +2,7 @@
 
 The rule "every dependency and plugin is in `gradle/libs.versions.toml`, used as `libs.…`, never an inline version or
 `buildSrc`" ([app-conventions.md](../docs/app-conventions.md#every-dependency-is-in-the-version-catalog)) is only
-written down. Enforce it with a new rule in `scripts/check_conventions.py`, run by the `conventions` job in every app's
+written down. Enforce it with a new rule in `checks/conventions.py`, run by the `conventions` job in every app's
 PR ([conventions-check.md](../docs/conventions-check.md)).
 
 What it should flag, in `build.gradle.kts` files (app, root, and any module):

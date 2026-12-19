@@ -62,9 +62,11 @@ OBSOLETE_CALLERS = ["check_session_link.yml"]
 STACKS = {
     # Kotlin Multiplatform: an Android app that also builds for iOS and the web. The skill it reads first is
     # lukeneedham-conventions; the others are optional (networking-setup)
-    "kmp": {"skills": ["lukeneedham-conventions", "networking-setup"], "callers": "", "caller_files": CALLERS},
+    "kmp": {"skills": ["lukeneedham-conventions", "networking-setup"], "callers": "", "caller_files": CALLERS,
+            "conventions": "lukeneedham-conventions", "source_ext": ".kt,.kts"},
     # A Next.js website: no Android app, no APK, no Gradle (docs/next-js-app.md)
-    "next-js": {"skills": ["next-js-conventions"], "callers": "next-js", "caller_files": NEXT_JS_CALLERS},
+    "next-js": {"skills": ["next-js-conventions"], "callers": "next-js", "caller_files": NEXT_JS_CALLERS,
+                "conventions": "next-js-conventions", "source_ext": ".ts,.tsx,.css"},
 }
 
 BLOCK_BEGIN = "<!-- ci-workflows:begin (managed by LukeNeedham/ci-workflows, do not edit) -->"
@@ -143,6 +145,86 @@ def sync_callers(app_dir, stack, tools=TOOLS):
     return changed
 
 
+# The hooks every app gets (docs/sync.md): (script in hooks/ or scripts/, event, matcher, arguments of the command). The script is
+# copied to .claude/hooks/ and each hook is an entry of .claude/settings.json that the sync owns: it replaces the entries that run these scripts
+EDIT_MATCHER = "Edit|Write|MultiEdit|NotebookEdit"
+
+
+def stack_hooks(stack):
+    """The hooks of [stack], as (source relative to the repo, event, matcher or None, arguments)."""
+    config = STACKS[stack]
+    hooks = [
+        ("hooks/require_conventions.py", "PreToolUse", EDIT_MATCHER, f'--skill {config["conventions"]} --ext {config["source_ext"]}'),
+        ("hooks/block_generated.py", "PreToolUse", EDIT_MATCHER + "|Bash", ""),
+        ("hooks/check_pr_json.py", "PreToolUse", "Bash", ""),
+        ("hooks/check_pr_json.py", "Stop", None, ""),
+    ]
+    if stack == "kmp":
+        hooks.append(("hooks/check_conventions.py", "PostToolUse", "Edit|Write|MultiEdit", ""))
+    return hooks
+
+
+def sync_checks(app_dir, tools=TOOLS):
+    """Mirrors checks/, the code the hooks and the CI jobs share, into `.claude/checks/` of the app: the hooks run in the app's checkout, so
+    they import it from there. Files that no longer exist here are deleted. Returns the paths that changed."""
+    source, dest, changed = tools / "checks", app_dir / ".claude" / "checks", []
+    wanted = {p.relative_to(source) for p in source.rglob("*.py")}
+    for existing in sorted(p for p in dest.rglob("*") if p.is_file()) if dest.exists() else []:
+        if existing.relative_to(dest) not in wanted:
+            existing.unlink()
+            changed.append(str(existing.relative_to(app_dir)))
+    for relative in sorted(wanted):
+        target, content = dest / relative, (source / relative).read_bytes()
+        if not target.exists() or target.read_bytes() != content:
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(content)
+            changed.append(str(target.relative_to(app_dir)))
+    return changed
+
+
+def hook_command(source, arguments):
+    command = f'python3 "$CLAUDE_PROJECT_DIR/.claude/hooks/{Path(source).name}"'
+    return f"{command} {arguments}" if arguments else command
+
+
+def sync_hooks(app_dir, stack, tools=TOOLS):
+    """Copies the scripts of the hooks of [stack] into the app and makes sure .claude/settings.json runs them. The rest of the
+    app's settings.json is left alone. Returns the paths that changed."""
+    changed, hooks = [], stack_hooks(stack)
+    for source in sorted({source for source, *_ in hooks}):
+        script = app_dir / ".claude" / "hooks" / Path(source).name
+        content = (tools / source).read_bytes()
+        if not script.exists() or script.read_bytes() != content:
+            script.parent.mkdir(parents=True, exist_ok=True)
+            script.write_bytes(content)
+            changed.append(str(script.relative_to(app_dir)))
+    changed += sync_checks(app_dir, tools)
+    settings_path = app_dir / ".claude" / "settings.json"
+    settings = json.loads(settings_path.read_text()) if settings_path.is_file() else {}
+    before = json.dumps(settings, sort_keys=True)
+    names = [".claude/hooks/" + Path(source).name for source in {source for source, *_ in KNOWN_HOOK_SOURCES}]
+    for event in {event for _, event, *_ in hooks} | {"PreToolUse", "PostToolUse", "Stop"}:
+        entries = settings.setdefault("hooks", {}).setdefault(event, [])
+        entries[:] = [e for e in entries if not any(name in h.get("command", "") for h in e.get("hooks", []) for name in names)]
+        for source, hook_event, matcher, arguments in hooks:
+            if hook_event == event:
+                entry = {"hooks": [{"type": "command", "command": hook_command(source, arguments)}]}
+                entries.append({"matcher": matcher, **entry} if matcher else entry)
+        if not entries:
+            del settings["hooks"][event]
+    if not settings.get("hooks"):
+        settings.pop("hooks", None)
+    if json.dumps(settings, sort_keys=True) != before or not settings_path.is_file():
+        settings_path.parent.mkdir(parents=True, exist_ok=True)
+        settings_path.write_text(json.dumps(settings, indent=2) + "\n")
+        changed.append(str(settings_path.relative_to(app_dir)))
+    return changed
+
+
+# Every script the sync has ever put in .claude/hooks/: an entry that runs one is the sync's, and is replaced
+KNOWN_HOOK_SOURCES = [(f"hooks/{name}",) for name in ("require_conventions.py", "block_generated.py", "check_pr_json.py", "check_conventions.py")]
+
+
 def claude_block(stack, app_id=None):
     """The managed block for [stack]. With the app's AppHub [app_id] (`id` in apps.json) the PR link in it is written out, so
     Claude never has to guess it; without one it names the placeholder `<id>`."""
@@ -161,6 +243,8 @@ def next_js_claude_block():
         f"- This is a website: it has no Android app and no APK. Every PR gets a preview deployment on Vercel, which CI\n"
         f"  checks and links in the PR description. **Always give the user the preview URL when work on this site completes**:\n"
         f"  once CI's description has it, paste it into the chat, as a link on a line of its own.\n"
+        f"- **Before writing or changing any code, read the `next-js-conventions` skill** (invoke it with the Skill tool) and check the task against it, including a wishlist item: if the\n"
+        f"  task conflicts with it, stop and tell the user before building. A hook blocks edits of source files until the skill has been read in the session.\n"
         f"- **Always give the user the AppHub link when work on this site completes.** As soon as a PR is open,\n"
         f"  paste `📦 [Open in AppHub](https://www.lukeneedham.com/apphub/pr/<id>/<PR number>)` into the chat\n"
         f"  on a line of its own, never inside a sentence (CI puts the same link at the top of the PR description).\n"
@@ -192,6 +276,8 @@ def kmp_claude_block():
         f"  `LukeNeedham/ci-workflows` by CI, which keeps one PR titled \"Sync from ci-workflows\" open when they\n"
         f"  differ. Do not edit them here and do not copy them by hand: change them in ci-workflows. The callers\n"
         f"  hold no settings: every app is built the same way (see `docs/app-config.md` there).\n"
+        f"- **Before writing or changing any code, read the `lukeneedham-conventions` skill** (invoke it with the Skill tool) and check the task against it, including a wishlist item: if the\n"
+        f"  task conflicts with it, stop and tell the user before building. A hook blocks edits of source files until the skill has been read in the session.\n"
         f"- **Always give the user the AppHub link when work on this app completes.** As soon as a PR is open,\n"
         f"  paste `📦 [Open in AppHub](https://www.lukeneedham.com/apphub/pr/<id>/<PR number>)` into the chat\n"
         f"  on a line of its own, never inside a sentence (CI puts the same link at the top of the PR description), and\n"
@@ -277,7 +363,7 @@ def sync_wishlist(app_dir):
 def sync_app(app_dir, stack, tools=TOOLS, app_id=None):
     """Applies everything of [stack] to the checkout [app_dir]. Returns the paths that changed. An Android app also
     gets its [app_id] as an asset."""
-    changed = sync_skills(app_dir, stack, tools) + sync_callers(app_dir, stack, tools) + sync_claude_md(app_dir, stack, app_id) + sync_wishlist(app_dir)
+    changed = sync_skills(app_dir, stack, tools) + sync_callers(app_dir, stack, tools) + sync_claude_md(app_dir, stack, app_id) + sync_wishlist(app_dir) + sync_hooks(app_dir, stack, tools)
     if app_id and stack == "kmp":
         changed += sync_app_id(app_dir, app_id)
     return changed

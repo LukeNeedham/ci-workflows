@@ -20,6 +20,13 @@ In the app repo, on the PR branch. The branch name is the directory (`claude/fix
 
 All three fields are required (the `type` is [below](#the-type-of-a-pr)). The file is written by the LLM that makes the change, in the same PR; a change written by a human has no type yet, and is not handled for now. The file is read from the pushed commit, so the description is always that of the pushed code.
 
+## One file per PR
+
+A PR changes exactly one file under `PRs/`: the one named after its own branch. The `description` job fails a PR that adds, changes, renames or deletes
+any other (`pr_description.py check`, from the files of the PR), and the `check_pr_json.py` hook of a Claude Code session refuses the `git push` first
+([hooks-and-checks.md](hooks-and-checks.md)). It happens when branches are merged into one: the file of each branch comes along, and is another
+PR's description. Take it out with `git rm`.
+
 ## What CI makes of it
 
 1. The AppHub link, from the app's AppHub id (`apps.json`) and the PR number, at the very top.
