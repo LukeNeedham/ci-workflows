@@ -94,6 +94,11 @@ sources give the same description, whenever and by whichever job:
   the job **`description-final`** writes it when the build is done (its check has then ended, so the description shows the build as it
   ended). No writer passes a state: every writer makes the same text from the same sources, so none of them can undo another.
   `previews.py refresh` writes it again for every open PR when `main`'s previews move; `web_pr.yml` writes it again when the preview is ready.
+- **A rule of `pr.json` that changes while a PR is open must turn it red.** Writing the description again never fails (the build goes on), so when `ci-workflows` changed
+  and the file of an open PR was wrong by the new rules, the description said so and every check stayed green: nobody was told. `refresh` therefore reads each open PR's file
+  again (`pr_description.problem_of`) and, if it is wrong, **runs the PR's `description` job again** (`rerun_check`: the job only, through `actions/jobs/<id>/rerun`, and the jobs that need it,
+  such as `automerge`). The job reads the rules at `@main`, fails with the reason as an error annotation, and the PR is red like one that was pushed wrong. A job that has failed already,
+  or a run still going, is left alone. It runs when an app's `main` is built (so the caller `build_main.yml` has `actions: write`); an app whose `main` does not move is checked at its next push.
 - The data of the checks, runs and releases is public: it is read with the token of the job, or without it when that is not allowed.
 - Two jobs can write at once, so `modify` reads the description after its write and, if another job replaced it, makes it again
   from the sources as they are then (five attempts).
