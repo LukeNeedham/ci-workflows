@@ -1,0 +1,5 @@
+{
+  "type": "llm",
+  "session": "https://claude.ai/code/session_011Hqj25EPdbHzpzVbCFi7Nc",
+  "description": "Removes the rule that windows an accessibility service adds to the `WindowManager` are plain `View`s, never a `ComposeView`: each app decides how to build its overlay.\n\n- Removes the bullet from `skills/lukeneedham-conventions/SKILL.md`.\n- Deletes `docs/overlay-ui.md`, which only recorded that decision.\n\nBar already moves its nav bar to Compose in LukeNeedham/Bar#40."
+}
