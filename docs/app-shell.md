@@ -20,7 +20,7 @@ reads like any other:
 | `AppNavigation` | Owns the `backStack` and the `NavDisplay`, with `routeEntryProvider` and the page transitions of the `common` library (`navForwardTransition()`, `navBackTransition()`, `navPredictiveBackTransition()`: a slide, never a fade and never a copy of its own). It is the only composable that calls `NavDisplay`, and `Root` the only one that calls it. |
 | `Router` | The exhaustive `when (route)` and the common navigation actions (`navigateTo`, `onBack`); the only place that calls `XPage`s. Not a page: it is never called `RoutePage`, and has no `XPageContent` or ViewModel. |
 | `Route` | The one `sealed interface Route : NavKey`, in `Route.kt`; every page has a member of it ([pages.md](pages.md#names-and-files)). |
-| `AppTheme` | The app's own theme ([app-conventions.md](app-conventions.md#theme)): the composable is always `AppTheme { }`, and an `object AppTheme` reads its values (`AppTheme.current`, or `AppTheme.colors`). Never `<AppName>Theme`, `ProvideAppTheme` or `MaterialTheme`. |
+| `AppTheme` | The app's own theme ([app-conventions.md](app-conventions.md#theme)): the composable is always `AppTheme { }`, and an `object AppTheme` reads its values (`AppTheme.current`, then `.colors` for the colours). Never `<AppName>Theme`, `ProvideAppTheme` or `MaterialTheme`. |
 
 No other composable sets up the theme, the providers or the navigation, and none of these has a variant name (`MainRoot`,
 `AppRouter`, `NavHost`).

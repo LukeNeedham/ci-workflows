@@ -27,10 +27,11 @@ internal fun SettingsPageContent(
     onOpenDebug: () -> Unit,
 ) {
     val theme = AppTheme.current
+    val colors = theme.colors
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(theme.background)
+            .background(colors.background)
             .safeDrawingPadding()
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -38,7 +39,7 @@ internal fun SettingsPageContent(
         BasicText(
             text = stringResource(Res.string.settings_title),
             style = TextStyle(
-                color = theme.textPrimary,
+                color = colors.textPrimary,
                 fontFamily = theme.fontFamily,
                 fontSize = 24.sp,
                 lineHeight = 32.sp,

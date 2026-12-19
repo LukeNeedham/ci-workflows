@@ -274,15 +274,15 @@ named for their use, so this function is where they are translated):
 
 ```kotlin
 fun AppThemeValues.toDebugTheme() = DebugTheme(
-    background = background,
-    onBackground = textPrimary,
-    surface = card,
-    onSurface = textPrimary,
-    primary = accent,
-    onPrimary = onAccent,
-    outline = border,
-    error = failed,
-    warning = warning,
+    background = colors.background,
+    onBackground = colors.textPrimary,
+    surface = colors.card,
+    onSurface = colors.textPrimary,
+    primary = colors.accent,
+    onPrimary = colors.onAccent,
+    outline = colors.border,
+    error = colors.failed,
+    warning = colors.warning,
     fontFamily = fontFamily,
 )
 ```

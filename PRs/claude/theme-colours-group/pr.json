@@ -1,0 +1,10 @@
+{
+  "type": "llm",
+  "session": "https://claude.ai/code/session_011Hqj24of7Nv1ZrmzeAA3bW",
+  "description": "The theme groups its values: the colours go in a `colors` group, so a colour is read `AppTheme.current.colors.background`, not `AppTheme.current.background`, and the typeface stays `AppTheme.current.fontFamily`.\n\n- `docs/app-conventions.md` (Theme) and the conventions skill: `AppThemeValues` holds groups (`colors: AppColors`, `fontFamily`), never loose colours, so a new kind of value gets its own place.\n- The new-app template has a new `AppColors.kt` (the colours, with the same names and values as before); `AppThemeValues` holds `colors` and `fontFamily`; `toDebugTheme()`, the settings page and `docs/using-the-library.md` read `colors.X`.\n- The new-app test checks the colours sit in `AppColors` and that none is loose in `AppThemeValues`.\n\nApps get the skill change through the sync. Apps already migrated (FlagTutor, AppHub, VideoDiary) are changed in their own PRs.",
+  "testing": [
+    "This PR changes docs, the skill and the new-app template, not an app, so there is nothing to install: run `python3 -m unittest discover -s tests` on this branch and check that all tests pass.",
+    "Read the Theme section of `docs/app-conventions.md` and check that it says the colours are grouped in `AppThemeValues.colors` and read `AppTheme.current.colors.border`.",
+    "Create a project from the template with `scripts/new_app.py` and check that `ui/theme/AppColors.kt` holds the colours and `AppThemeValues.kt` holds only `colors` and `fontFamily`."
+  ]
+}

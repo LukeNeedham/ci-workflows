@@ -104,7 +104,7 @@ descriptions.
 
 Every app has its own `AppTheme`, set up by hand with a composition local. **The app never uses
 `MaterialTheme`**: nothing in the app reads `MaterialTheme.colorScheme`, `.typography` or `.shapes`.
-Everything reads `AppTheme.current` (or whatever the app names its local).
+Everything reads `AppTheme.current` (or whatever the app names its local): a colour is `AppTheme.current.colors.background`, the typeface `AppTheme.current.fontFamily`.
 
 ```kotlin
 val LocalAppTheme = staticCompositionLocalOf<AppThemeValues> { error("No AppTheme provided") }
@@ -120,10 +120,12 @@ object AppTheme {
 ```
 
 - The theme holds **colours** and **typefaces** (font families), in **one** class (`AppThemeValues`) behind **one** composition
-  local. Light and dark are decided here.
+  local. Light and dark are decided here. **Things are grouped**: every colour sits in `AppThemeValues.colors` (a data class, `AppColors`,
+  in `AppColors.kt`), never directly in `AppThemeValues`, which holds the groups (`colors`, `fontFamily`) so that a new kind of
+  value (a typeface group, say) gets its own place. A colour is read `AppTheme.current.colors.border`.
 - **A colour is named for what it is used for, never for a Material slot.** `background` (behind every page), `card`, `border`,
   `textPrimary`, `textSecondary`, `accent`, `onAccent` (text on the accent), `failed`, `installed`, `stale`: the name says
-  where the colour goes, so reading `AppTheme.current.border` says what is drawn. Never `primary`, `onPrimary`, `secondary`, `surface`,
+  where the colour goes, so reading `AppTheme.current.colors.border` says what is drawn. Never `primary`, `onPrimary`, `secondary`, `surface`,
   `surfaceVariant`, `onSurface`, `outline`, `error`, `tertiaryContainer` and the like: those say nothing about the use, and tie
   the app to a design system it does not use. Add a name when a colour has a **new meaning**, and give a new meaning its own
   name even when its value is the same as another's today (light and dark can then differ later). The library's `DebugTheme` does use slot names (it is a

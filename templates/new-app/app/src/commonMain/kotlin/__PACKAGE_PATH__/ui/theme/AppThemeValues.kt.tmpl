@@ -1,55 +1,18 @@
 package __PACKAGE__.ui.theme
 
 import androidx.compose.runtime.Immutable
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 
 /**
- * Every colour and typeface the app uses. Read them with `AppTheme.current`. No text styles: each composable sets its own size.
- * A colour is named for what it is used for (`card`, `border`, `textPrimary`, `accent`, `failed`), never for a Material slot
- * (`surface`, `outline`, `onSurface`, `primary`, `error`): add a name when a colour has a new meaning.
+ * What the theme holds, in groups: the [colors] and the typeface. Read with `AppTheme.current`, so a colour is
+ * `AppTheme.current.colors.background`. No text styles: each composable sets its own size.
  */
 @Immutable
 data class AppThemeValues(
-    /** Behind every page. */
-    val background: Color,
-    /** Cards and sheets sitting on the [background]. */
-    val card: Color,
-    /** Outlines of cards and buttons, and dividers. */
-    val border: Color,
-    /** The text on the [background] and on a [card]. */
-    val textPrimary: Color,
-    /** The brand colour: selected things and the main button. */
-    val accent: Color,
-    /** Text and icons on the [accent]. */
-    val onAccent: Color,
-    /** Broken, and error text. */
-    val failed: Color,
-    /** Needs attention, but nothing is broken. */
-    val warning: Color,
+    val colors: AppColors,
     val fontFamily: FontFamily,
 )
 
-internal val LightAppThemeValues = AppThemeValues(
-    background = Color(0xFFFFFFFF),
-    card = Color(0xFFEEEEF3),
-    border = Color(0xFF8A8A94),
-    textPrimary = Color(0xFF1B1B1F),
-    accent = Color(0xFF3F51B5),
-    onAccent = Color(0xFFFFFFFF),
-    failed = Color(0xFFB3261E),
-    warning = Color(0xFF8D6E00),
-    fontFamily = FontFamily.Default,
-)
+internal val LightAppThemeValues = AppThemeValues(colors = LightAppColors, fontFamily = FontFamily.Default)
 
-internal val DarkAppThemeValues = AppThemeValues(
-    background = Color(0xFF121214),
-    card = Color(0xFF1F1F24),
-    border = Color(0xFF8E8E98),
-    textPrimary = Color(0xFFE4E1E6),
-    accent = Color(0xFFBAC3FF),
-    onAccent = Color(0xFF1B2278),
-    failed = Color(0xFFF2B8B5),
-    warning = Color(0xFFE6C34A),
-    fontFamily = FontFamily.Default,
-)
+internal val DarkAppThemeValues = AppThemeValues(colors = DarkAppColors, fontFamily = FontFamily.Default)
