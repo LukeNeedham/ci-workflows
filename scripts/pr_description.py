@@ -4,7 +4,7 @@
 The description is generated and nobody edits it by hand: the PR's own text and its Claude Code session link are in the file
 `PRs/<branch>/pr.json` of the PR branch (the branch name is the directory, so `claude/fix` is `PRs/claude/fix/pr.json`):
 
-    {"type": "llm", "session": "https://claude.ai/code/session_...", "description": "What this PR does.", "testing": "1. Open ..."}
+    {"type": "llm", "session": "https://claude.ai/code/session_...", "description": "What this PR does.", "testing": ["Open ...", "Tap ..."]}
 
 Everything else is made here: the AppHub link (from the app's AppHub id and the PR number), the build (from the checks and releases of
 GitHub: state, commit, run and the APK link, which follows from the release tag of the run), the changed previews and the README
@@ -120,7 +120,8 @@ def render(repo, pr, app_id, data, problem, build, previews=None, screenshots=No
     else:
         parts.append(f"{TEXT_START}\n{data['description']}\n{TEXT_END}")
         if data.get("testing"):
-            parts.append(f"{TESTING_START}\n### 🧪 How to test\n\n{data['testing']}\n{TESTING_END}")
+            steps = "\n".join(f"{number}. {step}" for number, step in enumerate(data["testing"], 1))
+            parts.append(f"{TESTING_START}\n### 🧪 How to test\n\n{steps}\n\n{data_comment('testing-data', data['testing'])}\n{TESTING_END}")
         if data.get("session"):
             parts.append(f"{SESSION_START}\n{data['session']}\n{SESSION_END}")
         parts.append(f"{TYPE_START}\n{data['type']}\n{TYPE_END}")

@@ -55,6 +55,21 @@ def foreign_problem(changed, branch):
             "is that PR's description")
 
 
+def parse_testing(value, path):
+    """The steps of `testing` as a list of strings, or the problem. Each step is one item that AppHub shows with a checkbox and remembers
+    as done by its exact text, so the list must hold plain, distinct, non-empty strings (CI numbers them: no "1." in the text)."""
+    if not isinstance(value, list) or not value:
+        return None, f"`{path}` has no `testing` (a non-empty list of strings is required for a PR of type `llm`: one string per step)."
+    steps = []
+    for step in value:
+        if not isinstance(step, str) or not step.strip():
+            return None, f"Every step of the `testing` of `{path}` must be a non-empty string."
+        steps.append(step.strip())
+    if len(set(steps)) != len(steps):
+        return None, f"The `testing` of `{path}` has a step twice: each step must be different, because AppHub remembers a step as done by its text."
+    return steps, None
+
+
 def parse_file(text, branch):
     """The content of the file as a dict (`type`, `description`, and `session` for the types that have one), or the problem as a
     string, when [text] (None if the file is missing) is no good."""
@@ -74,6 +89,8 @@ def parse_file(text, branch):
     if kind not in TYPES:
         return None, f"The `type` of `{path}` is `{kind}`: it must be one of {names}."
     for field in TYPES[kind]:
+        if field == "testing":
+            continue  # a list of steps, checked by parse_testing
         value = data.get(field)
         if not isinstance(value, str) or not value.strip():
             return None, f"`{path}` has no `{field}` (a non-empty string is required{' for a PR of type `' + kind + '`'})."
@@ -87,7 +104,10 @@ def parse_file(text, branch):
         return None, f"`{path}` has a `description` with nothing in it but the \"Generated with Claude Code\" line, which is never shown."
     result = {"type": kind, "description": description, "automerge": automerge}
     if "testing" in TYPES[kind]:
-        result["testing"] = data["testing"].strip()
+        steps, wrong = parse_testing(data.get("testing"), path)
+        if wrong:
+            return None, wrong
+        result["testing"] = steps
     if "session" in TYPES[kind]:
         if not SESSION_LINK.fullmatch(data["session"].strip()):
             return None, f"The `session` of `{path}` is not a https://claude.ai/code/session_... link."
