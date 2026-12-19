@@ -126,3 +126,9 @@ fails when `pr.json` is wrong; the session link is part of that check, and only 
 (every push and edit) and `description-final` (once the build is done) of `android_pr.yml`, by two steps of `android_pr_build.yml`
 (the build started, the APK out), and by the jobs `preview` and `description` of `web_pr.yml`. There is no separate workflow for the
 session link: `session_link_check.yml` only stays, doing nothing, for the apps that have not yet synced the removal of their caller.
+
+## ci-workflows itself
+
+The PRs of this repo get a generated description too, by the `description` job of `test.yml` (it runs on every PR, whatever files it changes). ci-workflows is no app, so
+the description is only the text, the session link and the type: no AppHub link, build, previews or screenshots (`pr_description.py update` without `--app-id`; the action's
+`plain` input). The same rules hold: the file is `PRs/<branch>/pr.json`, the job fails when it is missing or wrong, and nobody writes the description by hand.

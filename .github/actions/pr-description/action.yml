@@ -13,6 +13,9 @@ inputs:
   check:
     description: "'true' to fail when pr.json is missing or wrong, or the PR changes another file under PRs/"
     default: "false"
+  plain:
+    description: "'true' for a repo that is no app (ci-workflows itself): the text and the session link only, with no AppHub link, build, previews or screenshots"
+    default: "false"
   skip-if-superseded:
     description: "'true' to write nothing when a newer push has replaced the commit of this run: the newer run owns the description"
     default: "false"
@@ -44,10 +47,15 @@ runs:
         BRANCH: ${{ github.head_ref }}
         SHA: ${{ github.event.pull_request.head.sha }}
         WEB: ${{ inputs.web }}
+        PLAIN: ${{ inputs.plain }}
       run: |
-        APP_ID="$(python3 "$CI_SCRIPTS/app_id.py" --repo "$REPO")"
-        python3 "$CI_SCRIPTS/pr_description.py" update --repo "$REPO" --pr "$PR" --branch "$BRANCH" --sha "$SHA" --app-id "$APP_ID" \
-          $([ "$WEB" = "true" ] && echo --web)
+        if [ "$PLAIN" = "true" ]; then
+          python3 "$CI_SCRIPTS/pr_description.py" update --repo "$REPO" --pr "$PR" --branch "$BRANCH" --sha "$SHA"
+        else
+          APP_ID="$(python3 "$CI_SCRIPTS/app_id.py" --repo "$REPO")"
+          python3 "$CI_SCRIPTS/pr_description.py" update --repo "$REPO" --pr "$PR" --branch "$BRANCH" --sha "$SHA" --app-id "$APP_ID" \
+            $([ "$WEB" = "true" ] && echo --web)
+        fi
 
     - name: Check PRs/<branch>/pr.json
       if: inputs.check == 'true'

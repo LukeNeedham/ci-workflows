@@ -14,6 +14,7 @@ JSON or lacks a field does not stop the build: the description then says what is
 its own) fails so that it is seen.
 
     python3 pr_description.py update --repo R --pr N --branch B --sha SHA --app-id ID [--web]
+    python3 pr_description.py update --repo R --pr N --branch B --sha SHA        (no --app-id: ci-workflows itself, which is no app)
     python3 pr_description.py check  --repo R --branch B --sha SHA        fails when the file is missing or wrong
 
 Uses GH_TOKEN. `update` reads the file from the commit SHA, so the description is always that of the pushed code.
@@ -108,8 +109,10 @@ def build_section(state, sha, repo, run_url=None, run_number=None, time=None, ap
 def render(repo, pr, app_id, data, problem, build, previews=None, screenshots=None, website=None):
     """The whole description. Either [data] or [problem] is set; [build], [previews], [screenshots] and [website] are
     markdown blocks (with their markers) or None."""
-    link = f"📦 [Open in AppHub](https://www.lukeneedham.com/apphub/pr/{app_id}/{pr})"
-    parts = [f"{APPHUB_START}\n{link}\n{APPHUB_END}"]
+    parts = []
+    if app_id:
+        link = f"📦 [Open in AppHub](https://www.lukeneedham.com/apphub/pr/{app_id}/{pr})"
+        parts.append(f"{APPHUB_START}\n{link}\n{APPHUB_END}")
     if problem:
         parts.append(f"{PROBLEM_START}\n## ⚠️ This description cannot be made\n\n{problem}\n\n"
                      f"The file is read again on every push.\n{PROBLEM_END}")
@@ -304,14 +307,15 @@ def description_of(args, get=None):
     build = previews = website = None
     if args.web:
         website = website_block(args.repo, args.sha)
-    else:
+    elif args.app_id:
         info = build_of(args.repo, args.pr, args.branch, args.sha, get)
         if info:
             build = build_section(info["state"], info["sha"], args.repo, info["run_url"], info["run_number"], info["time"],
                                   info["apk_url"], info["old_apk"])
             previews = previews_block(args.repo, info["tag"])
     return render(args.repo, args.pr, args.app_id, data, problem, build, previews=previews, website=website,
-                  screenshots=screenshots_section(args.repo, args.sha, read_screenshots(args.repo, args.sha))), problem
+                  screenshots=(screenshots_section(args.repo, args.sha, read_screenshots(args.repo, args.sha))
+                               if args.app_id else None)), problem
 
 
 def update(args):
