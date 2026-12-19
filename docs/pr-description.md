@@ -14,11 +14,12 @@ In the app repo, on the PR branch. The branch name is the directory (`claude/fix
 {
   "type": "llm",
   "session": "https://claude.ai/code/session_...",
-  "description": "What this PR does, in Markdown."
+  "description": "What this PR does, in Markdown.",
+  "testing": ["Open the app.", "Tap ...", "Check that ..."]
 }
 ```
 
-All three fields are required (the `type` is [below](#the-type-of-a-pr)). The file is written by the LLM that makes the change, in the same PR; a change written by a human has no type yet, and is not handled for now. The file is read from the pushed commit, so the description is always that of the pushed code.
+All four fields are required for an `llm` PR (the `type` is [below](#the-type-of-a-pr)). **`testing`** is the instructions for a manual tester to check the changes of the PR, **assuming the updated app is already installed**: a list of strings, one per step (where to go, what to do, what they should see), **without numbers**: CI numbers them. AppHub shows each step with a checkbox and remembers it as done **by the exact text of the step**, so a step that is reworded is a new step, unchecked. The LLM writes the steps with the change and, when the change (and so the way to test it) changes, **edits only the steps that are no longer true and keeps every other step word for word**, so that a tester's ticks are not lost for nothing. Steps must be distinct. A PR that nobody needs to test by hand (docs only) has one step saying so. `pr.json` is the single source of these instructions: Claude does not also post them in the chat. The file is written by the LLM that makes the change, in the same PR; a change written by a human has no type yet, and is not handled for now. The file is read from the pushed commit, so the description is always that of the pushed code.
 
 ## One file per PR
 
@@ -30,7 +31,7 @@ PR's description. Take it out with `git rm`.
 ## What CI makes of it
 
 1. The AppHub link, from the app's AppHub id (`apps.json`) and the PR number, at the very top.
-2. The `description`, then the `session` link.
+2. The `description`, then the testing instructions (`testing`), then the `session` link.
 3. The build: in progress, succeeded (with the APK link, which follows from the release tag of the run), failed or cancelled,
    with the commit and the run.
 4. The changed previews (the text of the preview comparison, [previews.md](previews.md)).
@@ -54,6 +55,7 @@ of a block is in a hidden `<!-- name: JSON -->` line inside it, so the wording o
 |---|---|---|
 | `apphub-link` | the AppHub link | |
 | `description` | the `description` of the file | |
+| `testing` | the `testing` steps of the file as a numbered list, under "🧪 How to test" (not for a `ci` PR) | `testing-data`: the list of steps, which AppHub shows with checkboxes |
 | `session` | the `session` link of the file (not for a `ci` PR) | |
 | `pr-type` | the `type` of the file: `llm` or `ci` | |
 | `problem` | what is wrong with the file (instead of the two above) | |
@@ -111,7 +113,7 @@ decides which fields the file needs and what is made of it, so nothing is exclud
 
 | `type` | For | Fields | The description |
 |---|---|---|---|
-| `llm` | a change written by an LLM (Claude Code), which writes its own `pr.json` | `session`, `description` | the text and the session link |
+| `llm` | a change written by an LLM (Claude Code), which writes its own `pr.json` | `session`, `description`, `testing` | the text, the testing instructions and the session link |
 | `ci` | a PR of CI itself: the sync of the apps (`sync/ci-workflows`) and the bump of `common` (`bump/common`) | `description` | the text only, no session |
 
 `sync_apps.py` and `bump_common.py` commit the file of their PR themselves (`write_ci_file`, with the text of their PR as the `description`),

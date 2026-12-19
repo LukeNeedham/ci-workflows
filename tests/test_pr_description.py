@@ -7,14 +7,14 @@ import _paths  # noqa: F401
 import pr_description as p
 
 LINK = "https://claude.ai/code/session_011Hqj24o7cAXB4hME6KfJac"
-GOOD = json.dumps({"type": "llm", "session": LINK, "description": "Does a thing."})
+GOOD = json.dumps({"type": "llm", "session": LINK, "description": "Does a thing.", "testing": ["Do it."]})
 
 
 class ParseFileTest(unittest.TestCase):
     def test_a_good_file_is_read(self):
         data, problem = p.parse_file(GOOD, "claude/fix")
         self.assertIsNone(problem)
-        self.assertEqual({"type": "llm", "automerge": False, "session": LINK, "description": "Does a thing."}, data)
+        self.assertEqual({"type": "llm", "automerge": False, "session": LINK, "description": "Does a thing.", "testing": ["Do it."]}, data)
 
     def test_a_missing_file_says_where_it_should_be(self):
         data, problem = p.parse_file(None, "claude/fix")
@@ -29,11 +29,11 @@ class ParseFileTest(unittest.TestCase):
 
     def test_each_missing_field_is_named(self):
         self.assertIn("no `description`", p.parse_file(json.dumps({"type": "llm", "session": LINK}), "b")[1])
-        self.assertIn("no `session`", p.parse_file(json.dumps({"type": "llm", "description": "x"}), "b")[1])
-        self.assertIn("no `description`", p.parse_file(json.dumps({"type": "llm", "session": LINK, "description": "  "}), "b")[1])
+        self.assertIn("no `session`", p.parse_file(json.dumps({"type": "llm", "description": "x", "testing": ["Do it."]}), "b")[1])
+        self.assertIn("no `description`", p.parse_file(json.dumps({"type": "llm", "session": LINK, "description": "  ", "testing": ["Do it."]}), "b")[1])
 
     def test_a_session_that_is_no_link_is_refused(self):
-        bad = json.dumps({"type": "llm", "session": "nope", "description": "x"})
+        bad = json.dumps({"type": "llm", "session": "nope", "description": "x", "testing": ["Do it."]})
         self.assertIn("not a https://claude.ai/code/session_", p.parse_file(bad, "b")[1])
 
 
@@ -42,7 +42,7 @@ class RenderTest(unittest.TestCase):
                             "https://github.com/o/r/releases/download/t/app.apk")
 
     def test_a_good_description_has_the_link_text_session_and_build(self):
-        body = p.render("o/r", "5", "app", {"type": "llm", "session": LINK, "description": "Does a thing."}, None, self.build)
+        body = p.render("o/r", "5", "app", {"type": "llm", "session": LINK, "description": "Does a thing.", "testing": ["Do it."]}, None, self.build)
         self.assertEqual("<!-- apphub-link -->\n📦 [Open in AppHub](https://www.lukeneedham.com/apphub/pr/app/5)\n<!-- /apphub-link -->",
                          p.extract_block(body, p.APPHUB_START, p.APPHUB_END))
         self.assertTrue(body.startswith(p.APPHUB_START))
@@ -120,7 +120,7 @@ class BlocksTest(unittest.TestCase):
         self.assertEqual("<!-- web-preview-link -->\n### 🌐 Preview\n<!-- /web-preview-link -->", p.website_section("### 🌐 Preview\n"))
 
     def test_the_website_preview_comes_after_the_build_and_before_the_previews(self):
-        body = p.render("o/r", "5", "site", {"type": "llm", "session": LINK, "description": "x"}, None, "BUILD", previews="PREVIEWS", website="WEB")
+        body = p.render("o/r", "5", "site", {"type": "llm", "session": LINK, "description": "x", "testing": ["Do it."]}, None, "BUILD", previews="PREVIEWS", website="WEB")
         self.assertLess(body.index("BUILD"), body.index("WEB"))
         self.assertLess(body.index("WEB"), body.index("PREVIEWS"))
 
@@ -138,19 +138,19 @@ class GeneratedLineTest(unittest.TestCase):
         self.assertEqual("Adds x.\n\nSecond.", p.strip_generated_line("  Adds x.\n\nSecond.\n"))
 
     def test_the_file_is_read_without_it(self):
-        text = json.dumps({"type": "llm", "session": LINK, "description": f"Adds x.\n\n{self.LINE}"})
+        text = json.dumps({"type": "llm", "session": LINK, "description": f"Adds x.\n\n{self.LINE}", "testing": ["Do it."]})
         data, problem = p.parse_file(text, "b")
         self.assertIsNone(problem)
         self.assertEqual("Adds x.", data["description"])
 
     def test_a_description_of_nothing_else_is_a_problem(self):
-        text = json.dumps({"type": "llm", "session": LINK, "description": self.LINE})
+        text = json.dumps({"type": "llm", "session": LINK, "description": self.LINE, "testing": ["Do it."]})
         data, problem = p.parse_file(text, "b")
         self.assertIsNone(data)
         self.assertIn("nothing in it", problem)
 
     def test_the_description_made_never_has_the_line(self):
-        body = p.render("o/r", "1", "app", {"type": "llm", "session": LINK, "description": "x"}, None, None)
+        body = p.render("o/r", "1", "app", {"type": "llm", "session": LINK, "description": "x", "testing": ["Do it."]}, None, None)
         self.assertNotIn("Generated", body)
 
 
@@ -162,7 +162,7 @@ class ReadBodyTest(unittest.TestCase):
             return p.read_body("o/r", "1")
 
     def test_the_line_break_gh_adds_is_not_part_of_the_body(self):
-        body = p.render("o/r", "1", "app", {"type": "llm", "session": LINK, "description": "x"}, None, None)
+        body = p.render("o/r", "1", "app", {"type": "llm", "session": LINK, "description": "x", "testing": ["Do it."]}, None, None)
         self.assertTrue(body.endswith("\n"))
         self.assertEqual(body, self.read(body + "\n"))
 
@@ -343,14 +343,37 @@ class TypeTest(unittest.TestCase):
         self.assertIn("`robot`", problem)
         self.assertIn("`ci`", problem)
 
+    def test_an_llm_pr_needs_testing_steps_and_they_are_rendered(self):
+        _, problem = p.parse_file(json.dumps({"type": "llm", "session": LINK, "description": "x"}), "b")
+        self.assertIn("no `testing`", problem)
+        data, _ = p.parse_file(GOOD, "b")
+        body = p.render("o/r", "5", "app", data, None, None)
+        self.assertIn("<!-- testing -->\n### 🧪 How to test\n\n1. Do it.\n\n<!-- testing-data: [\"Do it.\"] -->\n<!-- /testing -->", body)
+
+    def test_the_testing_steps_are_a_list_of_distinct_strings(self):
+        def problem(testing):
+            return p.parse_file(json.dumps({"type": "llm", "session": LINK, "description": "x", "testing": testing}), "b")[1]
+        for bad in ("1. Do it.", [], [""], ["a", 3], ["a", " a "]):
+            self.assertIsNotNone(problem(bad), bad)
+        data, none = p.parse_file(json.dumps({"type": "llm", "session": LINK, "description": "x", "testing": [" Open it ", "Tap it"]}), "b")
+        self.assertIsNone(none)
+        self.assertEqual(["Open it", "Tap it"], data["testing"])
+        body = p.render("o/r", "5", "app", data, None, None)
+        self.assertIn("1. Open it\n2. Tap it", body)
+        self.assertIn('<!-- testing-data: ["Open it","Tap it"] -->', body)
+
+    def test_a_ci_pr_has_no_testing_block(self):
+        data, _ = p.parse_file(json.dumps({"type": "ci", "description": "x"}), "b")
+        self.assertNotIn("<!-- testing -->", p.render("o/r", "5", "app", data, None, None))
+
     def test_an_llm_pr_still_needs_its_session(self):
-        _, problem = p.parse_file(json.dumps({"type": "llm", "description": "x"}), "b")
+        _, problem = p.parse_file(json.dumps({"type": "llm", "description": "x", "testing": ["Do it."]}), "b")
         self.assertIn("`session`", problem)
 
     def test_only_a_ci_pr_may_ask_to_be_merged(self):
         ok = json.dumps({"type": "ci", "automerge": True, "description": "x"})
         self.assertTrue(p.parse_file(ok, "b")[0]["automerge"])
-        _, problem = p.parse_file(json.dumps({"type": "llm", "automerge": True, "session": LINK, "description": "x"}), "b")
+        _, problem = p.parse_file(json.dumps({"type": "llm", "automerge": True, "session": LINK, "description": "x", "testing": ["Do it."]}), "b")
         self.assertIn("only a PR of type `ci`", problem)
         _, problem = p.parse_file(json.dumps({"type": "ci", "automerge": "yes", "description": "x"}), "b")
         self.assertIn("true or false", problem)
