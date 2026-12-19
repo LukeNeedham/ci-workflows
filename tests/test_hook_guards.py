@@ -78,6 +78,20 @@ class CheckPrJson(unittest.TestCase):
         (self.dir / "PRs/claude/fix/pr.json").write_text(json.dumps({"type": "llm", "session": SESSION + "x", "description": " "}))
         self.assertIn("no `description`", self.push())
 
+    def test_a_push_that_changes_the_file_of_another_pr_is_blocked(self):
+        self.write({"type": "llm", "session": SESSION + "x", "description": "d"})
+        other = self.dir / "PRs/claude/other/pr.json"
+        other.parent.mkdir(parents=True)
+        other.write_text("{}")
+        self.git("add", "-A")
+        self.git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "files")
+        message = self.push()
+        self.assertIn("PRs/claude/other/pr.json", message)
+        self.assertIn("only file under `PRs/` it may change is `PRs/claude/fix/pr.json`", message)
+        self.git("rm", "-q", "PRs/claude/other/pr.json")
+        self.git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "drop it")
+        self.assertIsNone(self.push())
+
     def test_other_commands_and_the_default_branch_are_left_alone(self):
         self.assertIsNone(self.push("git status"))
         self.assertIsNone(self.push("echo git pushed"))
@@ -93,6 +107,16 @@ class CheckPrJson(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ForeignFiles(unittest.TestCase):
+    def test_only_the_file_named_after_the_branch_is_allowed_under_prs(self):
+        changed = ["app/Foo.kt", "PRs/claude/fix/pr.json", "PRs/claude/old/pr.json", "PRs/sync/ci-workflows/pr.json", "docs/PRs.md"]
+        self.assertEqual(["PRs/claude/old/pr.json", "PRs/sync/ci-workflows/pr.json"], p.foreign_files(changed, "claude/fix"))
+        self.assertEqual([], p.foreign_files(["app/Foo.kt", "PRs/claude/fix/pr.json"], "claude/fix"))
+        self.assertEqual([], p.foreign_files([], "claude/fix"))
+        self.assertIsNone(p.foreign_problem(["PRs/claude/fix/pr.json"], "claude/fix"))
+        self.assertIn("`PRs/claude/old/pr.json`", p.foreign_problem(changed, "claude/fix"))
 
 
 class TheHooksAreThinWrappers(unittest.TestCase):

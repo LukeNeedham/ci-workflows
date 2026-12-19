@@ -38,6 +38,23 @@ def path_of(branch):
     return f"PRs/{branch}/pr.json"
 
 
+def foreign_files(changed, branch):
+    """The paths of [changed] (the files a PR adds, changes, renames or deletes) under `PRs/` that are not the PR's own `PRs/<branch>/pr.json`.
+    A PR has exactly one such file, named after its branch: a second one is the description of another PR, which a merge of branches leaves."""
+    return sorted({path for path in changed if path.startswith("PRs/") and path != path_of(branch)})
+
+
+def foreign_problem(changed, branch):
+    """What is wrong with the `PRs/` files that a PR changes, or None. Only `PRs/<branch>/pr.json` may be one of them."""
+    foreign = foreign_files(changed, branch)
+    if not foreign:
+        return None
+    names = ", ".join(f"`{path}`" for path in foreign)
+    return (f"This PR changes {names}, and the only file under `PRs/` it may change is `{path_of(branch)}`, the one named after its branch. "
+            "Take the others out of the PR (`git rm`, or `git checkout origin/main -- <path>`): each PR has its own file, and a file of another PR "
+            "is that PR's description")
+
+
 def parse_file(text, branch):
     """The content of the file as a dict (`type`, `description`, and `session` for the types that have one), or the problem as a
     string, when [text] (None if the file is missing) is no good."""
@@ -98,6 +115,15 @@ def has_commits(project):
     return False
 
 
+def changed_pr_files(project):
+    """The files under `PRs/` that the branch changes against the default branch, deletions and renames included; [] when unknown."""
+    for base in ("origin/main", "origin/master", "main", "master"):
+        out = git(project, "diff", "--name-only", "--no-renames", f"{base}...HEAD", "--", "PRs")
+        if git(project, "rev-parse", "--verify", "-q", base):
+            return [line for line in out.splitlines() if line]
+    return []
+
+
 def check(event, project):
     """The message to block with, or None."""
     name = event.get("hook_event_name")
@@ -116,5 +142,6 @@ def check(event, project):
     path = Path(project) / path_of(branch)
     _, wrong = parse_file(path.read_text() if path.is_file() else None, branch)
     if not wrong:
-        return None
+        foreign = foreign_problem(changed_pr_files(project), branch)
+        return f"{foreign}. CI fails the PR for it (docs/pr-description.md of LukeNeedham/ci-workflows)." if foreign else None
     return f"{wrong} CI fails the PR without it (docs/pr-description.md of LukeNeedham/ci-workflows): fix it, then continue."

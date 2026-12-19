@@ -35,7 +35,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from pr_releases import is_build_tag, release_tag
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from checks.pr_json import AUTOMERGE_TYPES, GENERATED_LINE, SESSION_LINK, TYPES, parse_file, path_of, strip_generated_line  # noqa: F401
+from checks.pr_json import AUTOMERGE_TYPES, GENERATED_LINE, SESSION_LINK, TYPES, foreign_problem, parse_file, path_of, strip_generated_line  # noqa: F401
 
 # Each generated section of the description sits between two markers, which AppHub and the scripts find it by
 BUILD_START, BUILD_END = "<!-- build -->", "<!-- /build -->"
@@ -337,9 +337,22 @@ def regenerate(repo, pr, branch, sha):
     return update(args)
 
 
+def changed_files(repo, pr):
+    """The paths a PR changes (a renamed file with both of its names), or None when GitHub could not be asked."""
+    result = gh("api", f"repos/{repo}/pulls/{pr}/files?per_page=100", "--paginate", "--jq", ".[] | .filename, (.previous_filename // empty)")
+    return result.stdout.split() if result.returncode == 0 else None
+
+
 def check(args):
-    """Fails, with an error annotation, when the file of the PR is missing or wrong, so that whoever watches CI sees it."""
+    """Fails, with an error annotation, when the file of the PR is missing or wrong, or when the PR changes the file of another PR,
+    so that whoever watches CI sees it."""
     _, problem = parse_file(read_file(args.repo, args.branch, args.sha), args.branch)
+    if not problem and getattr(args, "pr", None):
+        changed = changed_files(args.repo, args.pr)
+        if changed is None:
+            print("::warning title=PR description::Could not list the files of the PR, so the other files of PRs/ were not checked.")
+        else:
+            problem = foreign_problem(changed, args.branch)
     if problem:
         print(f"::error title=PR description cannot be made::{problem}")
         return 1

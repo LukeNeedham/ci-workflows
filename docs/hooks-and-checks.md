@@ -15,7 +15,7 @@ scripts/   what CI runs, such as check_conventions.py, which is only the command
 | Rules in `checks/` | Used by CI | Used by the hook |
 |---|---|---|
 | `conventions.py`: the Kotlin rules ([conventions-check.md](conventions-check.md)) | the `conventions` job, through `scripts/check_conventions.py` | `hooks/check_conventions.py`: the file just edited, after every edit (`kmp` only) |
-| `pr_json.py`: what `PRs/<branch>/pr.json` must hold ([pr-description.md](pr-description.md)) | the `description` job and `automerge`, through `pr_description.parse_file` | `hooks/check_pr_json.py`: before a `git push`, and when a turn ends on a branch with commits |
+| `pr_json.py`: what `PRs/<branch>/pr.json` must hold, and that it is the only file under `PRs/` a PR changes ([pr-description.md](pr-description.md)) | the `description` job and `automerge`, through `pr_description.parse_file`, and the `description` job's check of the PR's files | `hooks/check_pr_json.py`: before a `git push`, and when a turn ends on a branch with commits |
 | `generated.py`: the files CI generates or syncs, and the commands that write a PR description | not used by CI | `hooks/block_generated.py`: before an edit or a `gh pr edit` |
 | `skill_read.py`: whether the session read the conventions skill | not used by CI | `hooks/require_conventions.py`: before an edit of a source file |
 

@@ -361,5 +361,26 @@ class CheckTest(unittest.TestCase):
         self.assertEqual(1, self.check(json.dumps({"type": "llm", "session": LINK})))
 
 
+class CheckForeignFiles(unittest.TestCase):
+    """`check` fails a PR that changes the pr.json of another PR."""
+
+    def run_check(self, files):
+        import argparse
+        from unittest import mock
+
+        args = argparse.Namespace(repo="o/r", pr="5", branch="claude/x", sha=SHA)
+        with mock.patch.object(p, "read_file", return_value=GOOD), mock.patch.object(p, "changed_files", return_value=files):
+            return p.check(args)
+
+    def test_only_its_own_file_passes(self):
+        self.assertEqual(0, self.run_check(["app/A.kt", "PRs/claude/x/pr.json"]))
+
+    def test_the_file_of_another_pr_fails(self):
+        self.assertEqual(1, self.run_check(["PRs/claude/x/pr.json", "PRs/claude/y/pr.json"]))
+
+    def test_a_listing_that_failed_does_not_fail_the_pr(self):
+        self.assertEqual(0, self.run_check(None))
+
+
 if __name__ == "__main__":
     unittest.main()
