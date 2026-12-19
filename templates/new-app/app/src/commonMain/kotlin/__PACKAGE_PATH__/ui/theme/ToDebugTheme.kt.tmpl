@@ -13,5 +13,5 @@ fun AppThemeValues.toDebugTheme() = DebugTheme(
     outline = colors.border,
     error = colors.failed,
     warning = colors.warning,
-    fontFamily = fontFamily,
+    fontFamily = typefaces.body,
 )

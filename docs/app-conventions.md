@@ -104,7 +104,7 @@ descriptions.
 
 Every app has its own `AppTheme`, set up by hand with a composition local. **The app never uses
 `MaterialTheme`**: nothing in the app reads `MaterialTheme.colorScheme`, `.typography` or `.shapes`.
-Everything reads `AppTheme.current` (or whatever the app names its local): a colour is `AppTheme.current.colors.background`, the typeface `AppTheme.current.fontFamily`.
+Everything reads `AppTheme.current` (or whatever the app names its local): a colour is `AppTheme.current.colors.background`, a typeface `AppTheme.current.typefaces.body`.
 
 ```kotlin
 val LocalAppTheme = staticCompositionLocalOf<AppThemeValues> { error("No AppTheme provided") }
@@ -121,8 +121,11 @@ object AppTheme {
 
 - The theme holds **colours** and **typefaces** (font families), in **one** class (`AppThemeValues`) behind **one** composition
   local. Light and dark are decided here. **Things are grouped**: every colour sits in `AppThemeValues.colors` (a data class, `AppColors`,
-  in `AppColors.kt`), never directly in `AppThemeValues`, which holds the groups (`colors`, `fontFamily`) so that a new kind of
-  value (a typeface group, say) gets its own place. A colour is read `AppTheme.current.colors.border`.
+  in `AppColors.kt`), never directly in `AppThemeValues`, which holds the groups (`colors`, `typefaces`) so that a new kind of
+  value gets its own place. A colour is read `AppTheme.current.colors.border`.
+- **Typefaces are grouped the same way**: every font family is a field of `AppTypefaces` (`AppTypefaces.kt`), read
+  `AppTheme.current.typefaces.title`, **named for its use** (`body`, `title`, `poem`), without `font` or `family` in the name. An app with one typeface
+  has `AppTypefaces` with one field, `body`; add a field when a text gets its own typeface.
 - **A colour is named for what it is used for, never for a Material slot.** `background` (behind every page), `card`, `border`,
   `textPrimary`, `textSecondary`, `accent`, `onAccent` (text on the accent), `failed`, `installed`, `stale`: the name says
   where the colour goes, so reading `AppTheme.current.colors.border` says what is drawn. Never `primary`, `onPrimary`, `secondary`, `surface`,

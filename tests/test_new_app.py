@@ -497,7 +497,7 @@ class RenderedApp(unittest.TestCase):
             "DebugKitSetup.kt", "di/KoinModules.kt",
             "ui/Root.kt", "ui/AppNavigation.kt", "ui/Router.kt", "ui/Route.kt",
             "ui/SettingsPage.kt", "ui/SettingsPageContent.kt", "ui/SettingsViewModel.kt", "ui/SettingsUiState.kt",
-            "ui/theme/AppTheme.kt", "ui/theme/AppThemeValues.kt", "ui/theme/AppColors.kt", "ui/theme/ToDebugTheme.kt",
+            "ui/theme/AppTheme.kt", "ui/theme/AppThemeValues.kt", "ui/theme/AppColors.kt", "ui/theme/AppTypefaces.kt", "ui/theme/ToDebugTheme.kt",
         ):
             self.assertTrue((self.common / relative).is_file(), f"commonMain: {relative}")
         for relative in ("App.kt", "MainActivity.kt"):
@@ -711,6 +711,8 @@ class RenderedApp(unittest.TestCase):
         theme, values, colors, mapping = (self.ui(f"theme/{x}.kt") for x in ("AppTheme", "AppThemeValues", "AppColors", "ToDebugTheme"))
         # The colours are grouped in `AppThemeValues.colors`, never loose in it
         self.assertIn("val colors: AppColors", values)
+        self.assertIn("val typefaces: AppTypefaces", values)
+        self.assertNotIn("fontFamily", values)
         self.assertNotRegex(values, r"val \w+: Color\b")
         self.assertIn("object AppTheme", theme)
         self.assertIn("fun AppTheme(", theme)

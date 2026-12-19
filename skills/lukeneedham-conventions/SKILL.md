@@ -172,7 +172,7 @@ below are enough.
 - **Own `AppTheme`**, a hand-made composition local holding colours and typefaces. Never read `MaterialTheme`
   in the app; always `AppTheme.current`. No fixed text-style scale: set font size and line height inline in
   the composable, take only the typeface from the theme. The theme is one class (`AppThemeValues`) behind one composition
-  local, **grouped**: the colours are in its `colors` (`AppTheme.current.colors.border`, class `AppColors`), the typeface is `fontFamily`.
+  local, **grouped**: the colours are in its `colors` (`AppTheme.current.colors.border`, class `AppColors`), the typefaces are in `typefaces` (`AppTheme.current.typefaces.body`, class `AppTypefaces`, fields named for their use: `body`, `title`, `poem`; one field when there is one typeface).
   **Its colours are named for their use** (`card`, `border`, `textPrimary`, `accent`, `failed`), never for a Material slot
   (`primary`, `onPrimary`, `surface`, `onSurface`, `outline`, `error`): add a name for a new meaning, even if the value repeats another's.
 - **One composable per file with its `@Preview`** (fake `UiState`, wrapped in `AppTheme`), and a preview for
