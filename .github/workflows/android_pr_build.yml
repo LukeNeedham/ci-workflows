@@ -54,9 +54,13 @@ jobs:
 
       # The description of the PR (scripts/pr_description.py) is made from its sources, the check of this job among them: this shows the
       # build in progress. The finished build is shown by the job `description-final` of android_pr.yml, once this job is done.
+      # A build that a newer push has replaced writes nothing (skip-if-superseded): the text is made from the commit of its run, so it
+      # would put the older commit's pr.json (and its problems) back over the description of the newer one.
       - name: Show the build in progress in the PR description
         if: github.event_name == 'pull_request'
         uses: LukeNeedham/ci-workflows/.github/actions/pr-description@main
+        with:
+          skip-if-superseded: 'true'
 
       - uses: actions/checkout@v4
 
@@ -104,6 +108,8 @@ jobs:
       - name: Show the APK in the PR description
         if: github.event_name == 'pull_request'
         uses: LukeNeedham/ci-workflows/.github/actions/pr-description@main
+        with:
+          skip-if-superseded: 'true'
 
       # The Android jar of Robolectric stays between runs: Maven Central rate limits the runners (docs/previews.md)
       - uses: LukeNeedham/ci-workflows/.github/actions/robolectric-cache@main

@@ -110,6 +110,7 @@ jobs:
         uses: LukeNeedham/ci-workflows/.github/actions/pr-description@main
         with:
           web: 'true'
+          skip-if-superseded: 'true'
 
   # Fails, with the reason, when PRs/<branch>/pr.json is missing or wrong (the description then says what is wrong)
   description:
