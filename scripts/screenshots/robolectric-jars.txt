@@ -1,0 +1,6 @@
+# The Android jars that the previews and the screenshots need (Robolectric 4.14.1 at sdk 34): the version of the
+# android-all-instrumented artifact, and its SHA-512 (the one Maven Central publishes in the .jar.sha512 next to it).
+# scripts/robolectric_mirror.py puts them where Robolectric looks, so that it does not have to download them from
+# Maven Central. When the Robolectric version of screenshots.init.gradle changes, change this too: the version is in the
+# error of a render that cannot find it ("Failed to fetch maven artifact org.robolectric:android-all-instrumented:<version>").
+14-robolectric-10818077-i7 7cdc0b1306e7865f1acd25a363073149654caee5b8e278c5ae37ff4724185724eff39f0b0111800b521e640bb28698d9d2e655134a801569a0f07470e7b5f455

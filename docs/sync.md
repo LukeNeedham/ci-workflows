@@ -7,9 +7,14 @@ Claude: nothing needs to remember to copy anything.
 
 | What | Where in the app | How |
 |---|---|---|
-| The Claude skill | `.claude/skills/lukeneedham-conventions/` | Mirrored exactly: files that no longer exist here are deleted |
-| The callers | `.github/workflows/`: `trigger_on_pull_request.yml`, `build_main.yml`, `delete_prereleases.yml`, `release.yml` | Copied **byte for byte** from [`callers/`](../callers), **all four to every app**. They hold no settings, so every app has identical files. `release.yml` fails with a clear message in an app that is not set up for releases |
-| A note for Claude | A block in the app's `CLAUDE.md`, between `ci-workflows:begin` and `ci-workflows:end` | Replaced each time. Also tells Claude to always paste the PR's AppHub link into the chat when work completes (`CLAUDE.md` is always loaded, unlike the skill). The old "copy the skill by hand" line is replaced by it. The rest of `CLAUDE.md` is the app's |
+| The Claude skills | `.claude/skills/<name>/` for the skills of the app's stack: `kmp` gets the conventions and the optional ones ([skill.md](skill.md)), `next-js` gets `next-js-conventions` | Mirrored exactly: files that no longer exist here are deleted |
+| The callers | `.github/workflows/`: the callers of the app's stack, the files of [`callers/`](../callers) for `kmp`, of [`callers/next-js/`](../callers/next-js) for `next-js` | Copied **byte for byte**, **all of the stack's callers to every app of the stack**. They hold no settings, so every app of a stack has identical files. The release caller fails with a clear message in an app that is not set up for releases |
+| The AppHub id | `kmp` only: `app/src/androidMain/assets/apphub-id.txt`, or `app/src/main/assets/` in an app without an `androidMain` source set | Written from `id` of the entry in `apps.json`; the library's debug page reads it for its AppHub button, so no app configures anything |
+| The wishlist | `wishlist/.gitkeep` ([wishlist.md](wishlist.md)) | Created only when the app has no `wishlist/` directory, or it is empty. Never touched once it has items |
+| The Claude hooks and their checks | `.claude/hooks/*.py` (from [`hooks/`](../hooks)), `.claude/checks/` (from [`checks/`](../checks)) and the hooks' entries in `.claude/settings.json` | Both folders are mirrored exactly. The entries of `settings.json` that run the hooks are replaced and the rest of the app's settings is left alone (an app may add hooks of its own). **The logic is in `checks/`** ([hooks-and-checks.md](hooks-and-checks.md)), plain functions that the CI jobs and the hooks both call, so a rule is written once: `conventions.py` (the `conventions` job), `pr_json.py` (what the `description` job and `automerge` run on `PRs/<branch>/pr.json`), `generated.py` and `skill_read.py`. Each hook is a few lines that read the event from stdin, call one function and exit 0, or 2 to block; they fail open. **`require_conventions.py`** blocks `Edit`/`Write` of source files until the session has read the conventions skill. **`block_generated.py`** refuses edits of what CI generates or syncs and of a PR description by `gh pr edit` or the API, and says where the change belongs. **`check_pr_json.py`** blocks a `git push`, and sends a turn that ends on a branch with commits back once, while `PRs/<branch>/pr.json` is not one CI would accept. **`check_conventions.py`** (`kmp` only) checks the `.kt` file just edited ([conventions-check.md](conventions-check.md)) |
+| A note for Claude | A block in the app's `CLAUDE.md`, between `ci-workflows:begin` and `ci-workflows:end` | Replaced each time. Also tells Claude to always paste the PR's AppHub link into the chat when work completes, and to answer the Stop hook's git warnings with `git fetch origin` and nothing else (`CLAUDE.md` is always loaded, unlike the skill). The old "copy the skill by hand" line is replaced by it. The rest of `CLAUDE.md` is the app's |
+
+The bump of `common` ([bump-common.md](bump-common.md)) uses the same token, tag and merge job, from its own branch `bump/common`.
 
 Not synced: the app's `readme.yml`, which is handwritten, and its `README.md`, which the PR build generates from it
 ([readme.md](readme.md)); the sync only reports, in its run summary, which apps have no valid `readme.yml`. Also not
@@ -22,25 +27,47 @@ nothing to configure per app. The sync overwrites whatever the app has in a call
 
 [`sync_apps.yml`](../.github/workflows/sync_apps.yml) runs when `skills/`, `callers/`, `apps.json` or the script
 change on `main`, every Monday, and by hand (*Actions → Sync Apps → Run workflow*, optionally for some apps).
-For each app that differs it pushes the branch `sync/ci-workflows` and opens a PR, **Sync from ci-workflows**; if
-that PR is already open it is updated (the branch is force-pushed: it belongs to the sync). Nothing is pushed to
-an app's default branch, and an app that is already in line gets no PR. Merge the PRs when their CI is green;
-CI does run on them, because they are opened with a token and not with `GITHUB_TOKEN`.
+For each app that differs it pushes the branch `sync/ci-workflows` and opens a PR, **Sync from
+ci-workflows**; if that PR is already open it is updated, title included (the branch is force-pushed: it belongs to
+the sync). Nothing is pushed to an app's default branch, and an app that is already in line gets no PR.
+CI does run on the PRs, because they are opened with a token and not with `GITHUB_TOKEN`.
+
+## Merging the PRs
+
+Nobody merges them. Their `PRs/sync/ci-workflows/pr.json` (committed by the sync, type `ci`) says `"automerge": true`, and the `automerge` job of
+[`android_pr.yml`](../.github/workflows/android_pr.yml) (or [`web_pr.yml`](../.github/workflows/web_pr.yml) for a `next-js` project) merges such a PR with a merge commit once every other job of
+its run has passed or been skipped. A failed or cancelled job leaves the PR open for you. The job is in the shared
+workflow, which the callers use at `@main`, so it needs nothing in the apps and no setting in them.
+
+- It merges with `GENERATED_COMMIT_TOKEN` ([below](#the-token-of-the-generated-commits)), which has Contents write
+  and so may merge. A merge made with the workflow token starts no workflow, so `build_main.yml` would not run on the
+  merged commit. An app without the secret is not merged, and the job says so.
+- It runs after the jobs that commit the README, the screenshots and the icon, and merges the branch with those commits.
+- [`automerge.py`](../scripts/automerge.py) checks the PR again before merging: it is open, from the branch
+  `sync/ci-workflows` of the same repo, with the tag in its title, and the head the run started on is still an ancestor
+  of the branch. A new sync force-pushes the branch, so the run of that push merges it, after its own checks.
+- The tag is not a security boundary: whoever can write to an app can merge there anyway. Put the tag on another PR
+  and, as the branch is not `sync/ci-workflows`, nothing merges.
+- It does not wait for required reviews or approvals. An app that requires them keeps the PR open, as the merge is refused.
 
 A run fails (and GitHub emails you) if any app failed, after trying all of them.
 
 ## apps.json
 
 ```json
-{"name": "AppHub", "repo": "LukeNeedham/AppHub"}
+{"name": "AppHub", "repo": "LukeNeedham/AppHub", "stack": "kmp"}
 ```
 
 | Field | Meaning |
 |---|---|
-| `name`, `repo` | The app's name and its `owner/name`, **spelled exactly as on GitHub** (`LukeNeedham/Stickerboard`, not `stickerboard`): nothing matches names case-insensitively, including `--apps`. The only fields: every app gets everything, and nothing is configured per app |
+| `name`, `repo` | The project's name and its `owner/name`, **spelled exactly as on GitHub** (`LukeNeedham/Stickerboard`, not `stickerboard`): nothing matches names case-insensitively, including `--apps` |
+| `id` | **Required.** The app's AppHub id, unique: lowercase letters, digits and single hyphens ([consuming-apps.md](consuming-apps.md#the-apphub-id)). Never changed once chosen. The sync stops, like for a stack, when one is missing, invalid or used twice |
+| `stack` | **Required, with no default.** What the project is built with, which decides what it gets from the sync and which workflows run: `kmp` (Kotlin Multiplatform: an Android app that also builds for iOS and the web) or `next-js` (a Next.js website with no Android app, [next-js-app.md](next-js-app.md)). The sync stops before it touches any app when an entry has no stack or an unknown one, and lists them |
 
-**A new app:** add it here (this is also the list "all consuming apps" means), then run *Sync Apps* for it. Its
-first sync PR adds the callers, the skill and the `CLAUDE.md` block.
+These are the only fields: every project of a stack gets the same, and nothing is configured per project.
+
+**A new project:** create it from AppHub's New project, or *New App* ([create-app.md](create-app.md)), which adds the entry; or add it here with its stack (this is also the list "all consuming apps" means), then run *Sync Apps*
+for it. Its first sync PR adds the callers, the skill and the `CLAUDE.md` block.
 
 ## The token (one-time setup)
 
@@ -106,20 +133,24 @@ not belong in `scripts/`. The tests, and a lint of the workflows (actionlint), r
 ## Changing what is synced
 
 Change the file in `skills/` or `callers/` and merge: the next run opens the PRs. To sync something new (another
-caller, say), add it to `callers/` and to `CALLERS` in the script, and to `docs/setup.md`. A new
+caller, say), add it to `callers/` (`callers/next-js/` for that stack) and to `CALLERS` or `NEXT_JS_CALLERS` in the script,
+and to `docs/setup.md`; a new skill goes into the `skills` of its stack in `STACKS`. A new stack is a new entry of `STACKS`. A new
 setting that belongs to an app goes into `DEFAULTS` in `scripts/app_config.py`.
 
 ## Workflows only call scripts
 
 The logic of every workflow is in `scripts/`, tested in `tests/`; a `run:` is a call or a few lines. The
-workflows that run in an app (`android_pr_build.yml`, `android_pr_cleanup.yml`, `android_release.yml`) start with the
+workflows that run in an app (`android_pr.yml`, `android_pr_build.yml`, `android_release.yml`) start with the
 action [`ci-scripts`](../.github/actions/ci-scripts/action.yml), which sets `CI_SCRIPTS` to the `scripts/` of the same
 version of this repo. Values from the event (a branch name, the notes) go in through `env:`, never straight into the
 command line.
 
 | Script | Used by |
 |---|---|
-| `pr_releases.py` | the PR build (stale comment, metadata, superseded) and the cleanup |
+| `pr_releases.py` | the PR build (metadata, superseded) and the cleanup |
 | `release.py` | `android_release.yml` |
 | `library_release.py` | `library_release.yml` |
+| `automerge.py` | the `automerge` job of `android_pr.yml` and of `web_pr.yml` |
+| `web_preview.py` | the `preview` job of `web_pr.yml` (the Vercel preview of a `next-js` PR) |
+| `next_js_project.py` | the `check` job of `web_pr.yml` (the package manager and the scripts of the project) |
 | `ghactions.py` | the helpers for step outputs, `GITHUB_ENV` and error annotations |

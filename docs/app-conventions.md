@@ -4,6 +4,9 @@ The libraries and code patterns every app uses, beyond the architecture basics i
 [new-app.md](new-app.md#5-app-architecture). Defaults for a normal app: if the user asks for something
 else, do that instead. Check the current stable version of every library before adding it.
 
+The architecture and naming rules here and in [new-app.md](new-app.md) are checked by CI on every PR: see [conventions-check.md](conventions-check.md).
+
+- [Naming](#naming)
 - [Libraries](#libraries)
 - [Strings](#strings)
 - [Theme](#theme)
@@ -11,6 +14,44 @@ else, do that instead. Check the current stable version of every library before 
 - [One-off events](#one-off-events)
 - [Touch targets](#touch-targets)
 - [Release builds](#release-builds)
+
+## Naming
+
+**An acronym or initialism is an ordinary word in a camel case or Pascal case name: only its first letter is a capital.**
+`IosSdkManager`, not `iOSSDKManager`. This holds for every class, interface, object, function, property, parameter, file and
+enum entry we write, whatever the acronym and however short:
+
+| Not | But |
+|---|---|
+| `iOSSDKManager` | `IosSdkManager` |
+| `HTTPClient`, `parseJSON` | `HttpClient`, `parseJson` |
+| `UserDTO` | `UserDto` ([networking.md](networking.md#dtos-xdto)) |
+| `UIState`, `userID` | `UiState`, `userId` |
+| `URLBuilder`, `apiURL` | `UrlBuilder`, `apiUrl` |
+| `HTMLParser`, `XMLNode` | `HtmlParser`, `XmlNode` |
+
+**No all-caps names, for anything.** Kotlin and Android code does not use `SCREAMING_SNAKE_CASE` any more, and neither do we, in
+game and other "pattern-heavy" code too:
+
+- **Enum entries are upper camel case** (`GamePhase.GameOver`, `ToadKind.Purple`), like the entries of any sealed type.
+- **Constants are camel case**, named like any other property: a `const val`, or a `val` of an object or of the top level that holds a
+  fixed value (`const val maxRetries = 3`, `SnakeTuning.speed`, a private `val gold = Color(...)`). Group tuning numbers in small
+  objects named after what they tune, not in one object of everything.
+
+| Not | But |
+|---|---|
+| `GAME_OVER` (enum entry) | `GameOver` |
+| `API_URL`, `MAX_RETRIES` | `apiUrl`, `maxRetries` |
+| `val GOLD = Color(...)` | `val gold = Color(...)` |
+
+Packages stay all lower case (`com.example.app.sdk`). The one exception is a name we do not choose: an override or a call of a library or
+platform API keeps the name it has (`getURL()`, `Dispatchers.IO`, `Float.MAX_VALUE`), and a name a serialization format fixes is kept
+in `@SerialName`, not in our own property name.
+
+**Small classes with one job.** A game, an engine or a "manager" is no reason for a God class. Give each job its own class with a
+tight responsibility, and let a thin class step them in order: a world that only steps an effect tracker, a spawner, a feeding
+rule and a particle system, not one that does all of it; a snake split into head, body and wall bounce; a renderer file that draws
+one thing. A class that needs "and" to describe it is two classes.
 
 ## Libraries
 
@@ -21,11 +62,36 @@ else, do that instead. Check the current stable version of every library before 
 | Serialization | `kotlinx.serialization` (also what Navigation 3 keys use) |
 | Structured data | Room |
 | Settings and small key-value data | DataStore (not `SharedPreferences`) |
-| Networking | Ktor client with the OkHttp engine (`ktor-client-okhttp`), only for apps that make network calls |
+| Networking | Ktor client with the OkHttp engine (`ktor-client-okhttp`), only for apps that make network calls, added by the optional skill `networking-setup` (a new app has none of it, nor the `INTERNET` permission). Models, mapping and the debug kit network log are in **[networking.md](networking.md)** |
 | Date and time | `kotlinx-datetime` |
 | Audio and video | Media3 (ExoPlayer) |
 
 Do not add a second library for a job in this table. Anything else not listed is the app's own choice.
+
+### Every dependency is in the version catalog
+
+All dependencies and plugins are declared in `gradle/libs.versions.toml` and used through the generated `libs`
+accessors, in the app module and the root build file alike:
+
+- **Versions** are entries under `[versions]`, libraries under `[libraries]` with `version.ref` (a BOM is used as
+  `implementation(platform(libs.x))`), plugins under `[plugins]` (used as `alias(libs.plugins.x)`).
+- **Never** an inline version string (`implementation("io.insert-koin:koin-android:4.0.0")`), a version constant in
+  `buildSrc` (a `deps` object), or a `val` at the top of a build file. An app has no `buildSrc` for versions.
+- One place to look, one place to bump, and scripts (the `common` bump, a dependency update) only have to read one
+  file.
+
+The layout is in the template catalog,
+[`templates/new-app/gradle/libs.versions.toml.tmpl`](../templates/new-app/gradle/libs.versions.toml.tmpl). Moving an
+app that still has versions elsewhere is a move, not an upgrade: keep the versions, the dependency tree must not change.
+
+### The version of `common`
+
+The version of the shared library lives in **one place in every app**: the `common` entry under `[versions]` of
+`gradle/libs.versions.toml`, used through the library entry `common = { module = "com.lukeneedham:common", version.ref = "common" }`
+as `implementation(libs.common)`. Never a string in a build file (`"com.lukeneedham:common:1.0.0"`), never a constant in
+`buildSrc`. CI bumps a non-breaking release of `common` in every app by an auto-merge PR
+([bump-common.md](bump-common.md)), and it finds the version only there: an app that keeps it elsewhere is
+reported as needing a person. An app with no version catalog yet gets one with just these two entries.
 
 ## Strings
 
@@ -75,12 +141,32 @@ object AppTheme {
   nothing about the composable because the file does. The previews of the `screenshot` package are the exception: they
   are named `XScreenshot`, since their names are unique across the package and become the images and the lines of
   `order.txt` ([screenshots.md](screenshots.md)).
+- **The content of a bottom sheet is its own composable, in its own file, with its own preview**: `XSheetContent` in
+  `XSheetContent.kt`, stateless and independent of the sheet (`XSheet`, which only draws the sheet around it), see [pages.md](pages.md).
 - **Every composable has a preview, except trivial ones.** Previews wrap the content in `AppTheme` and
   use fake `UiState` / sample data, so they need no ViewModel, Koin or network.
 - **Every page is an `XPage` and an `XPageContent`**, defined in [pages.md](pages.md): `XPage` holds its own `XViewModel` (one per page, **never shared between pages**) and
   delegates all UI to the stateless, `internal` `XPageContent` (state down, events up), which always has at least one `private` general preview in its file
   (`private fun Preview()`), in the file `XPageContent.kt`; `XPage`, `XViewModel` and `XUiState` each have their own file too. Any README screenshots are separate (a page can have several, or none): a file per page that has some in the
   app's `screenshot` package, with its own mock data ([screenshots.md](screenshots.md)).
+
+## Clocks and randomness in composables
+
+A preview, and so the previews comparison of a PR, must show the same image every time it is rendered. Two things break that.
+
+- **No composable reads the clock.** Not `LocalDate.now()`, `Clock.System.now()`, `System.currentTimeMillis()` or anything
+  like them, in the composable or in a lambda of it (`LaunchedEffect`, `onClick`). The date or time comes from the
+  ViewModel (which takes it from a repository that reads the clock and, when the app shows a date, changes it at
+  midnight), and goes down as a parameter (`today: LocalDate`) like any other state. The previews and the screenshots then pass a
+  fixed date, and the composable behaves the same in the preview, in a test and on a phone. `Day.isToday` that reads the clock in
+  its constructor is the example of what not to do: `isToday` is `day.date == today`, with `today` a parameter.
+- **A preview uses no unseeded randomness.** `Random.nextInt()`, `Random.Default`, `list.shuffled()`, `list.random()`,
+  `UUID.randomUUID()` and `Math.random()` give another image on every render. `Random(3)` (a seeded `Random`) is fine, and so is
+  `list.shuffled(Random(3))`.
+
+A clock that the UI needs by its nature, such as a relative time ("5 s ago") that keeps counting, may stay in a composable:
+put `@Suppress("ClockInComposable")` on its line, the one above, or on the function, with a comment saying why. The same goes for
+`@Suppress("UnseededRandomInPreview")`. CI checks both rules ([conventions-check.md](conventions-check.md)).
 
 ## One-off events
 

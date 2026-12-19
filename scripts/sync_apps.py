@@ -2,10 +2,13 @@
 """Syncs the shared files of this repo into every app listed in apps.json, as one standing PR per app.
 
 What is synced (see docs/sync.md):
-  - the Claude skill, mirrored to .claude/skills/lukeneedham-conventions/
-  - the callers in .github/workflows/, copied byte for byte from callers/ (all of them, to every app; they
-    hold no settings, see docs/app-config.md)
+  - the Claude skills of the app's stack, each mirrored to .claude/skills/<name>/
+  - the callers of the app's stack in .github/workflows/, copied byte for byte from callers/ (they hold no
+    settings, see docs/app-config.md)
   - a managed block in the app's CLAUDE.md
+  - the `wishlist/` directory (docs/wishlist.md), created with a `.gitkeep` when the app has none
+  - the app's `id` from apps.json written in the PR link of that block, and, for a kmp app, as the asset `apphub-id.txt` (the library's debug page reads it)
+Which of these an app gets depends on its `stack` in apps.json, which every entry must have (STACKS).
 It also reports (never writes) apps whose readme.yml, the data of their generated README.md, is missing or invalid.
 Requires PyYAML.
 
@@ -34,18 +37,37 @@ import urllib.request
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+# check_screenshot_package.py is in a folder of its own
+sys.path.insert(0, str(Path(__file__).resolve().parent / "screenshots"))
 import generate_readme
 import yaml
+from pr_description import write_ci_file
 from check_screenshot_package import setup_problems
 
 TOOLS = Path(__file__).resolve().parent.parent
-SKILL = "lukeneedham-conventions"
 BRANCH = "sync/ci-workflows"
+# The tag makes the PR merge itself in the app, once its checks have passed (automerge.py)
+PR_TITLE = "Sync from ci-workflows"
 
 # The Actions secret of every app that holds the token which pushes the files CI generates
 COMMIT_TOKEN_SECRET = "GENERATED_COMMIT_TOKEN"
-# Every app gets every caller. The release one fails with a clear message if the app is not set up for releases
+# Every kmp app gets every caller. The release one fails with a clear message if the app is not set up for releases
 CALLERS = ["trigger_on_pull_request.yml", "build_main.yml", "delete_prereleases.yml", "release.yml"]
+NEXT_JS_CALLERS = ["web_pr.yml"]
+# Callers that were synced once and are not any more: the sync deletes them from the apps (the session link is checked by the description job)
+OBSOLETE_CALLERS = ["check_session_link.yml"]
+
+# The stacks an app in apps.json can be built with, and what each one gets from the sync. There is no default: every
+# entry of apps.json names its stack (docs/sync.md). `callers` is the folder of callers/ the stack's callers are in.
+STACKS = {
+    # Kotlin Multiplatform: an Android app that also builds for iOS and the web. The skill it reads first is
+    # lukeneedham-conventions; the others are optional (networking-setup)
+    "kmp": {"skills": ["lukeneedham-conventions", "networking-setup"], "callers": "", "caller_files": CALLERS,
+            "conventions": "lukeneedham-conventions", "source_ext": ".kt,.kts"},
+    # A Next.js website: no Android app, no APK, no Gradle (docs/next-js-app.md)
+    "next-js": {"skills": ["next-js-conventions"], "callers": "next-js", "caller_files": NEXT_JS_CALLERS,
+                "conventions": "next-js-conventions", "source_ext": ".ts,.tsx,.css"},
+}
 
 BLOCK_BEGIN = "<!-- ci-workflows:begin (managed by LukeNeedham/ci-workflows, do not edit) -->"
 BLOCK_END = "<!-- ci-workflows:end -->"
@@ -59,70 +81,236 @@ OLD_BULLET_RE = re.compile(r"^(?:- )?Before starting work, check that .*?docs/sk
 # What to put in an app. Pure functions on files, so they can be tested without a network.
 # ---------------------------------------------------------------------------------------------------
 
-def sync_skill(app_dir, tools=TOOLS):
-    """Mirrors the skill into the app. Returns the paths that changed."""
-    source = tools / "skills" / SKILL
-    dest = app_dir / ".claude" / "skills" / SKILL
+def stack_of(app):
+    """The stack of the apps.json entry [app], which must name one: there is no default."""
+    stack = app.get("stack")
+    if stack not in STACKS:
+        valid = ", ".join(f'"{s}"' for s in STACKS)
+        raise ValueError(f'{app.get("repo", app)} has no valid "stack" in apps.json: it is {stack!r}, and it must be one of {valid}')
+    return stack
+
+
+def skill_names(stack, tools=TOOLS):
+    """The skills the apps of [stack] get: the folders of skills/ that the stack lists and that have a SKILL.md."""
+    wanted = STACKS[stack]["skills"]
+    found = sorted(p.name for p in (tools / "skills").iterdir() if (p / "SKILL.md").is_file())
+    missing = sorted(set(wanted) - set(found))
+    if missing:
+        raise ValueError(f"The stack {stack} lists skills that do not exist in skills/: {', '.join(missing)}")
+    return sorted(wanted)
+
+
+def callers_dir(stack, tools=TOOLS):
+    return tools / "callers" / STACKS[stack]["callers"]
+
+
+def sync_skills(app_dir, stack, tools=TOOLS):
+    """Mirrors the skills of [stack] into the app. Returns the paths that changed."""
     changed = []
-    wanted = {p.relative_to(source) for p in source.rglob("*") if p.is_file()}
-    if dest.exists():
-        for existing in sorted(p for p in dest.rglob("*") if p.is_file()):
-            if existing.relative_to(dest) not in wanted:
-                existing.unlink()
-                changed.append(str(existing.relative_to(app_dir)))
-    for relative in sorted(wanted):
-        target = dest / relative
-        content = (source / relative).read_bytes()
-        if not target.exists() or target.read_bytes() != content:
-            target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_bytes(content)
-            changed.append(str(target.relative_to(app_dir)))
+    for name in skill_names(stack, tools):
+        source = tools / "skills" / name
+        dest = app_dir / ".claude" / "skills" / name
+        wanted = {p.relative_to(source) for p in source.rglob("*") if p.is_file()}
+        if dest.exists():
+            for existing in sorted(p for p in dest.rglob("*") if p.is_file()):
+                if existing.relative_to(dest) not in wanted:
+                    existing.unlink()
+                    changed.append(str(existing.relative_to(app_dir)))
+        for relative in sorted(wanted):
+            target = dest / relative
+            content = (source / relative).read_bytes()
+            if not target.exists() or target.read_bytes() != content:
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_bytes(content)
+                changed.append(str(target.relative_to(app_dir)))
     return changed
 
 
-def sync_callers(app_dir, tools=TOOLS):
-    """Copies the callers from callers/, byte for byte. Returns changed paths."""
+def sync_callers(app_dir, stack, tools=TOOLS):
+    """Copies the callers of [stack] from callers/, byte for byte. Returns changed paths."""
     workflows = app_dir / ".github" / "workflows"
     changed = []
-    for name in CALLERS:
-        content = (tools / "callers" / name).read_bytes()
+    for name in STACKS[stack]["caller_files"]:
+        content = (callers_dir(stack, tools) / name).read_bytes()
         target = workflows / name
         if not target.exists() or target.read_bytes() != content:
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(content)
             changed.append(str(target.relative_to(app_dir)))
+    for name in OBSOLETE_CALLERS:
+        target = workflows / name
+        if target.exists():
+            target.unlink()
+            changed.append(str(target.relative_to(app_dir)))
     return changed
 
 
-def claude_block():
-    callers = "`, `".join(CALLERS)
+# The hooks every app gets (docs/sync.md): (script in hooks/ or scripts/, event, matcher, arguments of the command). The script is
+# copied to .claude/hooks/ and each hook is an entry of .claude/settings.json that the sync owns: it replaces the entries that run these scripts
+EDIT_MATCHER = "Edit|Write|MultiEdit|NotebookEdit"
+
+
+def stack_hooks(stack):
+    """The hooks of [stack], as (source relative to the repo, event, matcher or None, arguments)."""
+    config = STACKS[stack]
+    hooks = [
+        ("hooks/require_conventions.py", "PreToolUse", EDIT_MATCHER, f'--skill {config["conventions"]} --ext {config["source_ext"]}'),
+        ("hooks/block_generated.py", "PreToolUse", EDIT_MATCHER + "|Bash", ""),
+        ("hooks/check_pr_json.py", "PreToolUse", "Bash", ""),
+        ("hooks/check_pr_json.py", "Stop", None, ""),
+    ]
+    if stack == "kmp":
+        hooks.append(("hooks/check_conventions.py", "PostToolUse", "Edit|Write|MultiEdit", ""))
+    return hooks
+
+
+def sync_checks(app_dir, tools=TOOLS):
+    """Mirrors checks/, the code the hooks and the CI jobs share, into `.claude/checks/` of the app: the hooks run in the app's checkout, so
+    they import it from there. Files that no longer exist here are deleted. Returns the paths that changed."""
+    source, dest, changed = tools / "checks", app_dir / ".claude" / "checks", []
+    wanted = {p.relative_to(source) for p in source.rglob("*.py")}
+    for existing in sorted(p for p in dest.rglob("*") if p.is_file()) if dest.exists() else []:
+        if existing.relative_to(dest) not in wanted:
+            existing.unlink()
+            changed.append(str(existing.relative_to(app_dir)))
+    for relative in sorted(wanted):
+        target, content = dest / relative, (source / relative).read_bytes()
+        if not target.exists() or target.read_bytes() != content:
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(content)
+            changed.append(str(target.relative_to(app_dir)))
+    return changed
+
+
+def hook_command(source, arguments):
+    command = f'python3 "$CLAUDE_PROJECT_DIR/.claude/hooks/{Path(source).name}"'
+    return f"{command} {arguments}" if arguments else command
+
+
+def sync_hooks(app_dir, stack, tools=TOOLS):
+    """Copies the scripts of the hooks of [stack] into the app and makes sure .claude/settings.json runs them. The rest of the
+    app's settings.json is left alone. Returns the paths that changed."""
+    changed, hooks = [], stack_hooks(stack)
+    for source in sorted({source for source, *_ in hooks}):
+        script = app_dir / ".claude" / "hooks" / Path(source).name
+        content = (tools / source).read_bytes()
+        if not script.exists() or script.read_bytes() != content:
+            script.parent.mkdir(parents=True, exist_ok=True)
+            script.write_bytes(content)
+            changed.append(str(script.relative_to(app_dir)))
+    changed += sync_checks(app_dir, tools)
+    settings_path = app_dir / ".claude" / "settings.json"
+    settings = json.loads(settings_path.read_text()) if settings_path.is_file() else {}
+    before = json.dumps(settings, sort_keys=True)
+    names = [".claude/hooks/" + Path(source).name for source in {source for source, *_ in KNOWN_HOOK_SOURCES}]
+    for event in {event for _, event, *_ in hooks} | {"PreToolUse", "PostToolUse", "Stop"}:
+        entries = settings.setdefault("hooks", {}).setdefault(event, [])
+        entries[:] = [e for e in entries if not any(name in h.get("command", "") for h in e.get("hooks", []) for name in names)]
+        for source, hook_event, matcher, arguments in hooks:
+            if hook_event == event:
+                entry = {"hooks": [{"type": "command", "command": hook_command(source, arguments)}]}
+                entries.append({"matcher": matcher, **entry} if matcher else entry)
+        if not entries:
+            del settings["hooks"][event]
+    if not settings.get("hooks"):
+        settings.pop("hooks", None)
+    if json.dumps(settings, sort_keys=True) != before or not settings_path.is_file():
+        settings_path.parent.mkdir(parents=True, exist_ok=True)
+        settings_path.write_text(json.dumps(settings, indent=2) + "\n")
+        changed.append(str(settings_path.relative_to(app_dir)))
+    return changed
+
+
+# Every script the sync has ever put in .claude/hooks/: an entry that runs one is the sync's, and is replaced
+KNOWN_HOOK_SOURCES = [(f"hooks/{name}",) for name in ("require_conventions.py", "block_generated.py", "check_pr_json.py", "check_conventions.py")]
+
+
+def claude_block(stack, app_id=None):
+    """The managed block for [stack]. With the app's AppHub [app_id] (`id` in apps.json) the PR link in it is written out, so
+    Claude never has to guess it; without one it names the placeholder `<id>`."""
+    block = {"kmp": kmp_claude_block, "next-js": next_js_claude_block}[stack]()
+    return block.replace("apphub/pr/<id>/", f"apphub/pr/{app_id}/") if app_id else block
+
+
+def next_js_claude_block():
+    callers = "`, `".join(NEXT_JS_CALLERS)
     return (
         f"{BLOCK_BEGIN}\n"
-        f"- `.claude/skills/{SKILL}` and the callers `{callers}` in `.github/workflows/` are kept in sync from\n"
+        f"- `.claude/skills/` (`next-js-conventions`) and the callers `{callers}` in `.github/workflows/` are kept in sync from\n"
         f"  `LukeNeedham/ci-workflows` by CI, which keeps one PR titled \"Sync from ci-workflows\" open when they\n"
         f"  differ. Do not edit them here and do not copy them by hand: change them in ci-workflows. The callers\n"
-        f"  hold no settings: every app is built the same way (see `docs/app-config.md` there).\n"
-        f"- **Always give the user the AppHub link when work on this app completes.** As soon as a PR is open,\n"
-        f"  paste `📦 [Open in AppHub](https://www.lukeneedham.com/apphub/pr/<repo name>/<PR number>)` into the chat\n"
-        f"  on a line of its own, never inside a sentence (CI posts the same link as a PR comment), and put the same\n"
-        f"  line at the very top of the PR description. Do not wait for the build and do not paste the APK link instead.\n"
+        f"  hold no settings: every Next.js website is built the same way (see `docs/next-js-app.md` there).\n"
+        f"- This is a website: it has no Android app and no APK. Every PR gets a preview deployment on Vercel, which CI\n"
+        f"  checks and links in the PR description. **Always give the user the preview URL when work on this site completes**:\n"
+        f"  once CI's description has it, paste it into the chat, as a link on a line of its own.\n"
+        f"- **Before writing or changing any code, read the `next-js-conventions` skill** (invoke it with the Skill tool) and check the task against it, including a wishlist item: if the\n"
+        f"  task conflicts with it, stop and tell the user before building. A hook blocks edits of source files until the skill has been read in the session.\n"
+        f"- **Always give the user the AppHub link when work on this site completes.** As soon as a PR is open,\n"
+        f"  paste `📦 [Open in AppHub](https://www.lukeneedham.com/apphub/pr/<id>/<PR number>)` into the chat\n"
+        f"  on a line of its own, never inside a sentence (CI puts the same link at the top of the PR description).\n"
+        f"- **NEVER edit the PR description by hand, not even once, not even to add the AppHub link or the session link.** It is generated by CI\n"
+        f"  from `PRs/<branch>/pr.json` and the state of the build, and **every push and every build overwrites it whole**, so a hand edit is lost\n"
+        f"  and a waste of time. Do not use `gh pr create --body`, `gh pr edit` or the API to write it: open the PR with any short body.\n"
+        f"  Commit `PRs/<branch>/pr.json` (the branch name is the directory, `claude/fix` is `PRs/claude/fix/pr.json`) with the fields\n"
+        f"  `type` (always `llm`), `session` (the Claude Code session link, `https://claude.ai/code/session_...`, from the attribution instructions) and `description`\n"
+        f"  (what the PR does, in Markdown), and change the description by editing that file. CI fails the PR when it is missing or wrong\n"
+        f"  (`docs/pr-description.md` in `LukeNeedham/ci-workflows`).\n"
         f"- **`README.md` is generated by CI from `readme.yml`**: never edit `README.md`, edit `readme.yml` (write it once\n"
-        f"  from `docs/readme-template.yml` in `LukeNeedham/ci-workflows` if it is missing) and keep it accurate. Every app\n"
-        f"  has a `LICENSE` file. The skill has the details.\n"
-        f"- **Every page is an `XPage` plus a stateless `internal` `XPageContent`, always** (`XPage` gets its\n"
-        f"  `XViewModel`, one per page: a ViewModel is never shared between pages; its route is always `Route.X`, a member\n"
-        f"  of the one `sealed interface Route`; each of `XPage`, `XPageContent`, `XViewModel` and `XUiState` is in its own\n"
-        f"  file; never `XScreen`). The README screenshots are private\n"
-        f"  `@Preview`s in the package `screenshot` (in `src/debug`), each owning its mock data (a page can have several,\n"
-        f"  or none; nothing is shared); CI renders them into `docs/screenshots/`, never by hand. The skill has the details.\n"
+        f"  from `docs/readme-template-web.yml` in `LukeNeedham/ci-workflows` if it is missing) and keep it accurate. It is\n"
+        f"  the format for websites, with no screenshots. `.prettierignore` leaves `/README.md` out. The skill has the details.\n"
+        f"- **The wishlist** is the directory `wishlist/`: one Markdown file per feature or change wanted in this site. When you\n"
+        f"  are asked to pick up a wishlist item, implement it and **delete its file in the same PR**. Do not add items unasked.\n"
+        f"- **The Stop hook's git warnings** (\"unpushed commit(s)\", or commits \"Unverified\" with a `github-actions[bot]` email):\n"
+        f"  run `git fetch origin` and check again, and do nothing else. CI can push commits of its own to a PR branch after you\n"
+        f"  push, so your local copy of the remote branch is out of date and Git thinks commits are local only. Never amend,\n"
+        f"  rebase or force-push to silence the hook, never edit the hook, and do not write about it at length.\n"
         f"{BLOCK_END}\n"
     )
 
 
-def sync_claude_md(app_dir):
+def kmp_claude_block():
+    callers = "`, `".join(CALLERS)
+    return (
+        f"{BLOCK_BEGIN}\n"
+        f"- `.claude/skills/` (`lukeneedham-conventions` and the optional ones, such as `networking-setup`) and the callers `{callers}` in `.github/workflows/` are kept in sync from\n"
+        f"  `LukeNeedham/ci-workflows` by CI, which keeps one PR titled \"Sync from ci-workflows\" open when they\n"
+        f"  differ. Do not edit them here and do not copy them by hand: change them in ci-workflows. The callers\n"
+        f"  hold no settings: every app is built the same way (see `docs/app-config.md` there).\n"
+        f"- **Before writing or changing any code, read the `lukeneedham-conventions` skill** (invoke it with the Skill tool) and check the task against it, including a wishlist item: if the\n"
+        f"  task conflicts with it, stop and tell the user before building. A hook blocks edits of source files until the skill has been read in the session.\n"
+        f"- **Always give the user the AppHub link when work on this app completes.** As soon as a PR is open,\n"
+        f"  paste `📦 [Open in AppHub](https://www.lukeneedham.com/apphub/pr/<id>/<PR number>)` into the chat\n"
+        f"  on a line of its own, never inside a sentence (CI puts the same link at the top of the PR description), and\n"
+        f"  do not write it into the description yourself. Do not wait for the build and do not paste the APK link instead.\n"
+        f"- **NEVER edit the PR description by hand, not even once, not even to add the AppHub link or the session link.** It is generated by CI\n"
+        f"  from `PRs/<branch>/pr.json` and the state of the build, and **every push and every build overwrites it whole**, so a hand edit is lost\n"
+        f"  and a waste of time. Do not use `gh pr create --body`, `gh pr edit` or the API to write it: open the PR with any short body.\n"
+        f"  Commit `PRs/<branch>/pr.json` (the branch name is the directory, `claude/fix` is `PRs/claude/fix/pr.json`) with the fields\n"
+        f"  `type` (always `llm`), `session` (the Claude Code session link, `https://claude.ai/code/session_...`, from the attribution instructions) and `description`\n"
+        f"  (what the PR does, in Markdown), and change the description by editing that file. CI fails the PR when it is missing or wrong\n"
+        f"  (`docs/pr-description.md` in `LukeNeedham/ci-workflows`).\n"
+        f"- **`README.md` is generated by CI from `readme.yml`**: never edit `README.md`, edit `readme.yml` (write it once\n"
+        f"  from `docs/readme-template.yml` in `LukeNeedham/ci-workflows` if it is missing) and keep it accurate. Every app\n"
+        f"  has a `LICENSE` file. The skill has the details.\n"
+        f"- **Every page is an `XPage` plus a stateless `internal` `XPageContent`, always** (`XPage` gets its\n"
+        f"  `XViewModel`, one per page: a ViewModel is never shared between pages; its route is always `Route.X`, a member of the one\n"
+        f"  `sealed interface Route`; each of `XPage`, `XPageContent`, `XViewModel` and `XUiState` is in its own file; never `XScreen`). The README screenshots are private\n"
+        f"  `@Preview`s in the package `screenshot` (in `src/debug`, or `src/androidDebug` in a Kotlin Multiplatform app), each owning its mock data (a page can have several,\n"
+        f"  or none; nothing is shared); CI renders them into `docs/screenshots/`, never by hand. The skill has the details.\n"
+        f"- **The wishlist** is the directory `wishlist/`: one Markdown file per feature or change wanted in this app. When you\n"
+        f"  are asked to pick up a wishlist item, implement it and **delete its file in the same PR**. Do not add items unasked.\n"
+        f"- **The Stop hook's git warnings** (\"unpushed commit(s)\", or commits \"Unverified\" with a `github-actions[bot]` email):\n"
+        f"  run `git fetch origin` and check again, and do nothing else. CI pushes commits of its own to a PR branch after you\n"
+        f"  push (the README, the screenshots), so your local copy of the remote branch is out of date and Git thinks commits are local only. Never amend,\n"
+        f"  rebase or force-push to silence the hook, never edit the hook, and do not write about it at length.\n"
+        f"{BLOCK_END}\n"
+    )
+
+
+def sync_claude_md(app_dir, stack, app_id=None):
     """Puts the managed block into the app's CLAUDE.md and removes the old copy-it-by-hand instruction. Returns changed paths."""
     path = app_dir / "CLAUDE.md"
-    block = claude_block()
+    block = claude_block(stack, app_id)
     text = path.read_text() if path.is_file() else "# Instructions for Claude\n\n"
     if BLOCK_RE.search(text):
         # The instruction contradicts the block, so it goes even when the block is already there
@@ -137,9 +325,48 @@ def sync_claude_md(app_dir):
     return ["CLAUDE.md"]
 
 
-def sync_app(app_dir, tools=TOOLS):
-    """Applies everything to the checkout [app_dir]. Returns the paths that changed."""
-    return sync_skill(app_dir, tools) + sync_callers(app_dir, tools) + sync_claude_md(app_dir)
+APP_ID_FILE = "apphub-id.txt"
+APP_ID_PATTERN = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
+
+
+def app_id_path(app_dir):
+    """Where an Android app keeps its assets: `androidMain` in a Kotlin Multiplatform layout, else `main`."""
+    source = app_dir / "app" / "src"
+    return source / ("androidMain" if (source / "androidMain").is_dir() else "main") / "assets" / APP_ID_FILE
+
+
+def sync_app_id(app_dir, app_id):
+    """Writes the app's AppHub id (`id` of its entry in apps.json) as an Android asset, which the library reads for the
+    debug page's AppHub button. Returns the changed paths."""
+    target = app_id_path(app_dir)
+    if target.is_file() and target.read_text() == app_id:
+        return []
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(app_id)
+    return [str(target.relative_to(app_dir))]
+
+
+WISHLIST_DIR = "wishlist"
+
+
+def sync_wishlist(app_dir):
+    """Makes sure the app has a `wishlist/` directory (docs/wishlist.md). Git cannot hold an empty directory, so an app
+    whose wishlist has nothing in it gets a `.gitkeep`; a wishlist with files in it is left alone. Returns changed paths."""
+    directory = app_dir / WISHLIST_DIR
+    if directory.is_dir() and any(directory.iterdir()):
+        return []
+    directory.mkdir(exist_ok=True)
+    (directory / ".gitkeep").write_text("")
+    return [f"{WISHLIST_DIR}/.gitkeep"]
+
+
+def sync_app(app_dir, stack, tools=TOOLS, app_id=None):
+    """Applies everything of [stack] to the checkout [app_dir]. Returns the paths that changed. An Android app also
+    gets its [app_id] as an asset."""
+    changed = sync_skills(app_dir, stack, tools) + sync_callers(app_dir, stack, tools) + sync_claude_md(app_dir, stack, app_id) + sync_wishlist(app_dir) + sync_hooks(app_dir, stack, tools)
+    if app_id and stack == "kmp":
+        changed += sync_app_id(app_dir, app_id)
+    return changed
 
 
 # ---------------------------------------------------------------------------------------------------
@@ -194,18 +421,19 @@ def set_app_secret(token, repo, name, value):
     })
 
 
-def pr_body(changed):
+def pr_body(changed, stack):
     files = "\n".join(f"- `{path}`" for path in sorted(changed))
+    standard = "docs/next-js-app.md" if stack == "next-js" else "docs/app-config.md"
     return (
         "Keeps this repo in line with [`LukeNeedham/ci-workflows`](https://github.com/LukeNeedham/ci-workflows): "
         "the Claude skill, the workflow callers and the managed block in `CLAUDE.md`.\n\n"
         f"Changed:\n{files}\n\n"
-        "The callers hold no settings: every app is built the same way (`docs/app-config.md` in ci-workflows). This PR is "
+        f"The callers hold no settings: every {stack} project is built the same way (`{standard}` in ci-workflows). This PR is "
         f"opened and updated by ci-workflows' `sync_apps.yml`; it stays one PR (`{BRANCH}`) until it is merged.\n"
     )
 
 
-def readme_note(app_dir):
+def readme_note(app_dir, stack="kmp"):
     """A one-line report on the app's readme.yml. Only reports: readme.yml is handwritten and CI renders README.md."""
     try:
         data = generate_readme.load(app_dir)
@@ -214,7 +442,8 @@ def readme_note(app_dir):
     if data is None:
         return "readme.yml is missing"
     # The README and the screenshot rules apply to an app from its readme.yml on: what it still lacks is its to-do list
-    found = list(dict.fromkeys([*generate_readme.problems(data, app_dir), *setup_problems(app_dir)]))
+    # (a website has no screenshot package to check)
+    found = list(dict.fromkeys([*generate_readme.problems(data, app_dir, stack), *(setup_problems(app_dir) if stack == "kmp" else [])]))
     return "readme.yml is invalid: " + "; ".join(found) if found else ""
 
 
@@ -235,14 +464,19 @@ def sync_remote(app, token, dry_run, work, commit_token=None):
     checkout = Path(work) / repo.replace("/", "_")
     git(work, "clone", "--quiet", "--depth", "1", f"{base}/{repo}.git", str(checkout), token=token)
     git(checkout, "checkout", "--quiet", "-B", BRANCH)
-    changed = sync_app(checkout)
-    note = readme_note(checkout)
+    stack = stack_of(app)
+    changed = sync_app(checkout, stack, app_id=app.get("id"))
+    # The screenshot package is the Kotlin apps' rule; both stacks have a readme.yml, in their own format
+    note = readme_note(checkout, stack)
     note = f" ({note})" if note else ""
     if not changed:
         return f"{repo}: up to date{secret}{note}"
     if dry_run:
         git(checkout, "add", "-A")
         return f"{repo}: would change {len(changed)} files{note}\n" + git(checkout, "diff", "--cached", "--stat")
+    # The PR is one of CI's (`type` ci in its PRs/<branch>/pr.json): the description is generated from this file like any other
+    body = pr_body([*changed, f"PRs/{BRANCH}/pr.json"], stack)
+    write_ci_file(checkout, BRANCH, body)
     git(checkout, "add", "-A")
     git(checkout, "commit", "--quiet", "-m", "Sync from ci-workflows")
     git(checkout, "push", "--quiet", "--force", "origin", BRANCH, token=token)
@@ -250,15 +484,38 @@ def sync_remote(app, token, dry_run, work, commit_token=None):
     owner = repo.split("/")[0]
     open_prs = api(token, "GET", f"/repos/{repo}/pulls?state=open&head={owner}:{BRANCH}")
     if open_prs:
-        api(token, "PATCH", f"/repos/{repo}/pulls/{open_prs[0]['number']}", {"body": pr_body(changed)})
+        api(token, "PATCH", f"/repos/{repo}/pulls/{open_prs[0]['number']}", {"title": PR_TITLE, "body": body})
         return f"{repo}: updated {open_prs[0]['html_url']}{secret}{note}"
     created = api(token, "POST", f"/repos/{repo}/pulls", {
-        "title": "Sync from ci-workflows",
+        "title": PR_TITLE,
         "head": BRANCH,
         "base": default,
-        "body": pr_body(changed),
+        "body": body,
     })
     return f"{repo}: opened {created['html_url']}{secret}{note}"
+
+
+def load_apps(path=TOOLS / "apps.json"):
+    """The entries of apps.json. Every one must name a valid stack, and nothing is synced until they all do: a typo in
+    one entry must not leave the others half-synced, or give an app the callers of the wrong stack."""
+    apps = json.loads(path.read_text())
+    errors = []
+    seen = set()
+    for app in apps:
+        try:
+            stack_of(app)
+        except ValueError as e:
+            errors.append(str(e))
+        app_id = app.get("id")
+        if not isinstance(app_id, str) or not APP_ID_PATTERN.match(app_id):
+            errors.append(f'{app.get("repo")} needs an "id": lowercase letters, digits and single hyphens, such as "my-app"')
+        elif app_id in seen:
+            errors.append(f'{app.get("repo")}: the id "{app_id}" is used twice')
+        else:
+            seen.add(app_id)
+    if errors:
+        sys.exit("apps.json is invalid:\n" + "\n".join(f"  - {e}" for e in errors))
+    return apps
 
 
 def main():
@@ -278,7 +535,7 @@ def main():
         print(f"::add-mask::{commit_token}")
     else:
         print("::notice::GENERATED_COMMIT_TOKEN is not set, so the apps get no secret for the generated commits. See docs/sync.md.")
-    apps = json.loads((TOOLS / "apps.json").read_text())
+    apps = load_apps()
     if args.apps:
         wanted = {a.strip() for a in args.apps.split(",")}
         apps = [a for a in apps if a["name"] in wanted or a["repo"] in wanted]

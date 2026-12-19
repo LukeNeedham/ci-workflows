@@ -1,7 +1,9 @@
 import io
+import os
 import subprocess
 import tempfile
 import unittest
+from unittest import mock
 from contextlib import redirect_stdout
 from pathlib import Path
 
@@ -33,6 +35,48 @@ class Repo:
 
     def __exit__(self, *exc):
         self.dir.cleanup()
+
+
+class NextVersionTest(unittest.TestCase):
+    def test_the_latest_version_is_the_highest_number_not_the_last_string(self):
+        tags = ["refs/tags/common-0.9.0", "refs/tags/common-0.12.0", "refs/tags/common-0.10.1"]
+        self.assertEqual("0.12.0", l.latest_version(tags))
+
+    def test_tags_that_are_not_releases_are_ignored(self):
+        self.assertEqual("1.0.0", l.latest_version(["common-1.0.0", "common-1.0.0-rc1", "v9.9.9", "common-x"]))
+        self.assertIsNone(l.latest_version([]))
+
+    def test_each_kind_of_release_resets_the_numbers_below_it(self):
+        self.assertEqual("1.2.4", l.next_version("1.2.3", "patch"))
+        self.assertEqual("1.3.0", l.next_version("1.2.3", "minor"))
+        self.assertEqual("2.0.0", l.next_version("1.2.3", "major"))
+
+    def test_the_first_release_is_0_1_0(self):
+        self.assertEqual("0.1.0", l.next_version(None, "major"))
+
+    def resolved(self, bump, version, tags):
+        """The output `version` of resolve_version, read from the file that GitHub Actions gives a step (GITHUB_OUTPUT)."""
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "output"
+            with mock.patch.dict(os.environ, {"GITHUB_OUTPUT": str(path)}):
+                code = l.resolve_version(bump, version, tags=tags)
+            return code, path.read_text() if path.exists() else ""
+
+    def test_a_version_given_by_hand_wins(self):
+        code, written = self.resolved("minor", "1.0.0", ["common-0.12.0"])
+        self.assertEqual(0, code)
+        self.assertEqual("version=1.0.0\n", written)
+
+    def test_the_next_version_is_worked_out_from_the_tags(self):
+        code, written = self.resolved("patch", "", ["common-1.2.3"])
+        self.assertEqual(0, code)
+        self.assertEqual("version=1.2.4\n", written)
+
+    def test_a_malformed_version_by_hand_fails(self):
+        with redirect_stdout(io.StringIO()):
+            code, written = self.resolved("minor", "v1", [])
+        self.assertEqual(1, code)
+        self.assertEqual("", written)
 
 
 class LibraryReleaseTest(unittest.TestCase):

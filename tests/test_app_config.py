@@ -16,8 +16,8 @@ TOOLS = Path(__file__).resolve().parent.parent
 SKILL_FILE = ".claude/skills/lukeneedham-conventions/SKILL.md"
 
 
-def run(repo="LukeNeedham/Demo", event="pull_request", action="synchronize", base="main", files=(), push_files=()):
-    return c.run(repo, event, action, base, list(files), list(push_files))[0]
+def run(repo="LukeNeedham/Demo", event="pull_request", action="synchronize", base="main", files=(), push_files=(), before_built=True):
+    return c.run(repo, event, action, base, list(files), list(push_files), before_built)[0]
 
 
 class Settings(unittest.TestCase):
@@ -33,7 +33,6 @@ class Settings(unittest.TestCase):
 
     def test_the_comment_id_and_the_release_asset_come_from_the_repo_name(self):
         out = run(repo="LukeNeedham/LT-Companion")
-        self.assertEqual("lt-companion-app-link", out["comment-header"])
         self.assertEqual("LT-Companion.apk", out["asset-name"])
 
     def test_the_outputs_are_what_the_action_declares(self):
@@ -54,6 +53,9 @@ class Jobs(unittest.TestCase):
     def test_a_closed_pr_cleans_up_and_generates_nothing(self):
         self.assertEqual(("false", "true"), self.jobs(event="pull_request", action="closed"))
 
+    def test_an_edited_pr_builds_and_cleans_up_nothing(self):
+        self.assertEqual(("false", "false"), self.jobs(event="pull_request", action="edited"))
+
     def test_a_skipped_run_does_neither(self):
         self.assertEqual(("false", "false"), self.jobs(event="pull_request", action="opened", base="develop"))
         self.assertEqual(("false", "false"), self.jobs(event="pull_request", action="closed", base="develop"))
@@ -67,6 +69,18 @@ class Skipping(unittest.TestCase):
     def test_a_pr_that_changes_only_the_skill_is_skipped(self):
         self.assertEqual("true", self.skip(files=[SKILL_FILE, ".claude/skills/other/notes.md"]))
 
+    def test_a_pr_that_changes_only_docs_and_markdown_is_skipped(self):
+        self.assertEqual("true", self.skip(files=["docs/setup.md", "README.md", "CLAUDE.md", "app/NOTES.md", "docs/a.png"]))
+
+    def test_a_pr_that_changes_only_its_description_file_is_skipped(self):
+        self.assertEqual("true", self.skip(files=["PRs/claude/fix/pr.json"]))
+
+    def test_markdown_in_a_src_folder_builds(self):
+        self.assertEqual("false", self.skip(files=["README.md", "app/src/main/assets/help.md"]))
+
+    def test_a_non_markdown_file_outside_docs_builds(self):
+        self.assertEqual("false", self.skip(files=["README.md", "gradle/libs.versions.toml"]))
+
     def test_one_other_file_in_the_pr_builds_it(self):
         self.assertEqual("false", self.skip(files=[SKILL_FILE, "app/src/Main.kt"]))
 
@@ -74,22 +88,33 @@ class Skipping(unittest.TestCase):
         pushed = ["docs/screenshots/01-HomePage.png", "README.md", "app-icon.png", "app/src/debug/kotlin/x/screenshot/README.md"]
         self.assertEqual("true", self.skip(files=["app/src/Main.kt", *pushed], push_files=pushed))
 
+    def test_a_push_of_only_generated_files_is_built_when_the_commit_before_it_was_not(self):
+        # Two pushes within seconds: the first (code) got no run, and the second (CI's own) must not be skipped for it
+        pushed = ["docs/screenshots/01-HomePage.png", "README.md"]
+        self.assertEqual("false", self.skip(files=["app/src/Main.kt", *pushed], push_files=pushed, before_built=False))
+
+    def test_it_says_in_the_log_why_that_push_is_built(self):
+        pushed = ["README.md"]
+        log = c.run("LukeNeedham/Demo", "pull_request", "synchronize", "main", ["app/src/Main.kt", *pushed], pushed, False)[1]
+        self.assertEqual(1, len(log))
+        self.assertIn("not built", log[0])
+
     def test_one_other_file_in_the_push_builds_it(self):
         self.assertEqual("false", self.skip(files=["app/src/Main.kt"], push_files=["README.md", "app/src/Main.kt"]))
 
     def test_a_push_that_cannot_be_listed_builds(self):
-        self.assertEqual("false", self.skip(files=["README.md"], push_files=[]))
+        self.assertEqual("false", self.skip(files=["app/src/Main.kt", "README.md"], push_files=[]))
 
     def test_only_a_synchronize_is_skipped_for_its_push(self):
-        self.assertEqual("false", self.skip(action="opened", files=["README.md"], push_files=["README.md"]))
+        self.assertEqual("false", self.skip(action="opened", files=["app/src/Main.kt", "README.md"], push_files=["README.md"]))
 
     def test_other_readmes_and_images_are_not_generated(self):
         for f in ["docs/README.md", "app/README.md", "docs/other.png", "docs/screenshotsx/a.png", "app-icon.png.bak"]:
-            self.assertEqual("false", self.skip(files=[f], push_files=[f]), f)
+            self.assertEqual("false", self.skip(files=["app/src/Main.kt", f], push_files=[f]), f)
 
-    def test_other_files_under_claude_still_build(self):
-        self.assertEqual("false", self.skip(files=[".claude/settings.json"]))
-        self.assertEqual("false", self.skip(files=["CLAUDE.md"]))
+    def test_claude_settings_and_claude_md_are_not_android_sources(self):
+        self.assertEqual("true", self.skip(files=[".claude/settings.json"]))
+        self.assertEqual("true", self.skip(files=["CLAUDE.md"]))
 
     def test_a_pr_with_no_known_files_builds(self):
         self.assertEqual("false", self.skip(files=[]))
@@ -129,7 +154,7 @@ class Workflows(unittest.TestCase):
         # Every app is built the same way; an input of that name would be a per-app setting again
         for name in ("android_pr", "android_main_build", "android_release"):
             text = (TOOLS / ".github" / "workflows" / f"{name}.yml").read_text().split("\njobs:\n")[0]
-            for key in list(c.SETTINGS) + ["comment-header", "asset-name", "branches"]:
+            for key in list(c.SETTINGS) + ["asset-name", "branches"]:
                 self.assertNotRegex(text, rf"(?m)^      {re.escape(key)}:", f"{name} {key}")
 
     def test_the_release_workflow_checks_its_setup_before_it_tags_anything(self):
@@ -142,13 +167,31 @@ class Workflows(unittest.TestCase):
 class AppsFile(unittest.TestCase):
     apps = json.loads((TOOLS / "apps.json").read_text())
 
-    def test_an_entry_is_just_a_name_and_a_repo(self):
-        # Nothing is configured per app: every app is built the same way
+    def test_an_entry_is_just_a_name_a_repo_an_id_and_a_stack(self):
+        # Nothing is configured per app: every app of a stack is built the same way. The stack is always written out.
+        # The one extra is the production URL of a website, which a person sets once its domain exists (docs/next-js-app.md)
         self.assertTrue(self.apps)
         for entry in self.apps:
-            self.assertEqual({"name", "repo"}, set(entry), entry)
+            self.assertLessEqual({"name", "repo", "id", "stack"}, set(entry), entry)
+            self.assertLessEqual(set(entry), {"name", "repo", "id", "stack", "productionUrl"}, entry)
+            self.assertRegex(entry["id"], r"^[a-z0-9]+(-[a-z0-9]+)*$")
+            self.assertIn(entry["stack"], ("kmp", "next-js"), entry)
             self.assertRegex(entry["repo"], r"^[\w.-]+/[\w.-]+$")
             self.assertTrue(entry["name"])
+        self.assertEqual(len(self.apps), len({e["id"] for e in self.apps}), "ids are unique")
+
+    def test_a_production_url_is_a_web_address_of_a_website(self):
+        for entry in self.apps:
+            if "productionUrl" in entry:
+                self.assertEqual("next-js", entry["stack"], f'{entry["repo"]}: only a website has a production URL')
+                self.assertRegex(entry["productionUrl"], r"^https?://[^/\s]+(/\S*)?$", entry["repo"])
+
+    def test_the_websites_have_their_production_url_where_it_is_known(self):
+        urls = {a["repo"]: a.get("productionUrl") for a in self.apps if a["stack"] == "next-js"}
+        self.assertEqual("https://lukeneedham.com", urls["LukeNeedham/PersonalWebsite"])
+        self.assertEqual("https://matthewjneedham.com", urls["LukeNeedham/MatthewPersonalWebsite"])
+
+    def test_names_are_unique_ignoring_case(self):
         # Names are compared exactly, so two entries must not differ only by case
         self.assertEqual(len(self.apps), len({a["repo"].lower() for a in self.apps}))
 

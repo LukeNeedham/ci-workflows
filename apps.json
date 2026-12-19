@@ -1,11 +1,16 @@
 [
-  {"name": "Android-Dock", "repo": "LukeNeedham/Android-Dock"},
-  {"name": "FlagTutor", "repo": "LukeNeedham/FlagTutor"},
-  {"name": "VideoDiary", "repo": "LukeNeedham/VideoDiary"},
-  {"name": "PoetryBook", "repo": "LukeNeedham/PoetryBook"},
-  {"name": "Stickerboard", "repo": "LukeNeedham/Stickerboard"},
-  {"name": "Krillion wrapper", "repo": "LukeNeedham/krillion-wrapper"},
-  {"name": "AppHub", "repo": "LukeNeedham/AppHub"},
-  {"name": "Patchwork", "repo": "LukeNeedham/Patchwork"},
-  {"name": "LT Companion", "repo": "LukeNeedham/LT-Companion"}
+  {"name": "Android-Dock", "repo": "LukeNeedham/Android-Dock", "id": "android-dock", "stack": "kmp"},
+  {"name": "FlagTutor", "repo": "LukeNeedham/FlagTutor", "id": "flagtutor", "stack": "kmp"},
+  {"name": "VideoDiary", "repo": "LukeNeedham/VideoDiary", "id": "videodiary", "stack": "kmp"},
+  {"name": "PoetryBook", "repo": "LukeNeedham/PoetryBook", "id": "poetrybook", "stack": "kmp"},
+  {"name": "Stickerboard", "repo": "LukeNeedham/Stickerboard", "id": "stickerboard", "stack": "kmp"},
+  {"name": "Krillion wrapper", "repo": "LukeNeedham/krillion-wrapper", "id": "krillion-wrapper", "stack": "kmp"},
+  {"name": "AppHub", "repo": "LukeNeedham/AppHub", "id": "apphub", "stack": "kmp"},
+  {"name": "Patchwork", "repo": "LukeNeedham/Patchwork", "id": "patchwork", "stack": "kmp"},
+  {"name": "LT Companion", "repo": "LukeNeedham/LT-Companion", "id": "lt-companion", "stack": "kmp"},
+  {"name": "LyricTutor", "repo": "LukeNeedham/LyricTutor", "id": "lyrictutor", "stack": "kmp"},
+  {"name": "Snake", "repo": "LukeNeedham/Snake", "id": "snake", "stack": "kmp"},
+  {"name": "PersonalWebsite", "repo": "LukeNeedham/PersonalWebsite", "id": "personalwebsite", "stack": "next-js", "productionUrl": "https://lukeneedham.com"},
+  {"name": "MatthewPersonalWebsite", "repo": "LukeNeedham/MatthewPersonalWebsite", "id": "matthewpersonalwebsite", "stack": "next-js", "productionUrl": "https://matthewjneedham.com"},
+  {"name": "Bar", "repo": "LukeNeedham/Bar", "id": "bar", "stack": "kmp"}
 ]

@@ -14,6 +14,11 @@ such as the Krillion WebView wrapper (no Compose, so no `@Preview`). It opts out
 hand; CI leaves those alone. `screenshots: manual` together with a `screenshot` package fails the job, so an app is one
 or the other. There is no other value: `manual` is the only thing the option can be.
 
+**A download that fails is retried.** Both renders run Robolectric, which downloads an Android jar from Maven Central the
+first time it runs, and the shared runners are sometimes rate limited there (`HTTP 429`). `scripts/gradle_retry.py` runs
+Gradle again after 30, 60 and 120 seconds (plus a random few) when the output shows a failed download, up to four runs in
+all. Any other failure is returned at once, so a real failure is never hidden or slowed down.
+
 **The app holds almost nothing for it**: the dependencies, the test and the Gradle setup live here, in
 [`scripts/screenshots/`](../scripts/screenshots), so a version bump reaches every app at once. The app only has its
 pages and its `screenshot` package.
@@ -26,8 +31,8 @@ general previews.
 
 ## The `screenshot` package
 
-All the screenshot code is in **one package, `<the app's package>.screenshot`**, in `src/debug` (so that the mock data
-is not in the release APK; `internal` composables of `src/main` are visible from it). **A page that has screenshots has
+All the screenshot code is in **one package, `<the app's package>.screenshot`**, in `src/debug` (`src/androidDebug` in a Kotlin Multiplatform app, so that the mock data
+is not in the release APK; `internal` composables of `src/main`, or `commonMain` and `androidMain`, are visible from it). **A page that has screenshots has
 a file here, named after the page; not every page needs one, and a page can have several screenshots.** Each file
 holds the screenshots of its page, and **each screenshot is one private `@Preview` composable that owns its mock data
 and renders the page's content with it**:

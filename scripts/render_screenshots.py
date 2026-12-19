@@ -15,12 +15,14 @@ runs it through the `screenshots` action; to run it yourself, clone ci-workflows
 
 import argparse
 import shutil
-import subprocess
 import sys
 from pathlib import Path
 
-SCREENSHOTS = Path(__file__).resolve().parent / "screenshots"
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+SCREENSHOTS = HERE / "screenshots"
 sys.path.insert(0, str(SCREENSHOTS))
+from gradle_retry import run_gradle
 from check_screenshot_package import (ORDER_FILE, manual_screenshots, order_problems, package_dir, package_files,
                                       package_folders, problems, read_order)
 
@@ -65,7 +67,7 @@ def render(app_dir, gradle_args):
         return 1
     rendered = app_dir / "app" / "build" / "screenshots"
     shutil.rmtree(rendered, ignore_errors=True)
-    result = subprocess.run(
+    result = run_gradle(
         [str(app_dir / "gradlew"), "testDebugUnitTest", "--tests", "*PageScreenshotTest",
          "--init-script", str(SCREENSHOTS / "screenshots.init.gradle"),
          f"-Pscreenshots.sources={SCREENSHOTS / 'test'}", *gradle_args],
