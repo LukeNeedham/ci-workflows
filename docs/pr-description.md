@@ -92,7 +92,10 @@ sources give the same description, whenever and by whichever job:
   nothing but still regenerates the description. It then fails if the file is bad.
 - The **build** job writes the description when it starts (its own check is then in progress, so it shows the build in progress), and
   the job **`description-final`** writes it when the build is done (its check has then ended, so the description shows the build as it
-  ended). No writer passes a state: every writer makes the same text from the same sources, so none of them can undo another.
+  ended). No writer passes a state: every writer makes the same text from the same sources. One source is the commit of the run (its `pr.json`, its
+  screenshots), so **every writer that is not the `description` job of its own push skips when a newer push has replaced its commit** (`skip-if-superseded`: the two
+  writes of the build job, `description-final` and the preview of `web_pr.yml`); otherwise a build that outlives a newer push would put the older commit's `pr.json`
+  (and its problem) back over the newer description, with every check green.
   `previews.py refresh` writes it again for every open PR when `main`'s previews move; `web_pr.yml` writes it again when the preview is ready.
 - The data of the checks, runs and releases is public: it is read with the token of the job, or without it when that is not allowed.
 - Two jobs can write at once, so `modify` reads the description after its write and, if another job replaced it, makes it again
