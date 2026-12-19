@@ -345,6 +345,25 @@ def regenerate(repo, pr, branch, sha):
     return update(args)
 
 
+def problem_of(repo, branch, sha):
+    """What is wrong with the pr.json of the PR at [sha] (None when it is fine), as `check` would say it, without the files of other PRs."""
+    return parse_file(read_file(repo, branch, sha), branch)[1]
+
+
+def rerun_check(repo, sha):
+    """Runs the `description` job of the PR run at [sha] again, so that its check fails with the problem, now, by the rules that are in force.
+    Nothing else of the run is repeated. A job that has already failed, or a run still going, is left alone: the first is red already, and the second
+    will check by the same rules. Returns whether a job was started."""
+    runs = json.loads(gh("api", f"repos/{repo}/actions/runs?head_sha={sha}&event=pull_request&per_page=20", "--jq", "[.workflow_runs[] | {id, status}]").stdout or "[]")
+    if not runs or runs[0]["status"] != "completed":
+        return False
+    jobs = json.loads(gh("api", f"repos/{repo}/actions/runs/{runs[0]['id']}/jobs?per_page=100", "--jq", "[.jobs[] | {id, name, conclusion}]").stdout or "[]")
+    for job in jobs:
+        if job["name"].split(" / ")[-1] == "description" and job["conclusion"] == "success":
+            return gh("api", "-X", "POST", f"repos/{repo}/actions/jobs/{job['id']}/rerun").returncode == 0
+    return False
+
+
 def changed_files(repo, pr):
     """The paths a PR changes (a renamed file with both of its names), or None when GitHub could not be asked."""
     result = gh("api", f"repos/{repo}/pulls/{pr}/files?per_page=100", "--paginate", "--jq", ".[] | .filename, (.previous_filename // empty)")

@@ -1,0 +1,10 @@
+{
+  "type": "llm",
+  "session": "https://claude.ai/code/session_011Hqj26g6zAKzWkLoFTxN33",
+  "description": "Makes a PR red when the rules of `pr.json` change while it is open and its file is now wrong.\n\n**What happened (Bar#50):** `testing` became required in `pr.json` (#111) while Bar#50 was open. Its `description` check had passed under the old rules, and then Bar's main build ran `previews.py refresh`, which writes the description of every open PR again. That write never fails, so the description said \"This description cannot be made\" and every check stayed green: nobody was told.\n\n**Fix:** `refresh` now reads each open PR's `pr.json` again (`pr_description.problem_of`) and, when it is wrong by the current rules, runs that PR's `description` job again (`pr_description.rerun_check`, `actions/jobs/<id>/rerun`: the job and the jobs that need it, such as `automerge`, not the build). The job reads the rules at `@main`, fails with the reason as an error annotation, and the PR is red. A job that has failed already, or a run still going, is left alone.\n\n- `callers/build_main.yml` gets `actions: write` (the only way to run a job again); it reaches the apps through the next sync PR. Until an app has it, the rerun is refused and only the warning of `refresh` shows.\n- Tests in `tests/test_pr_description.py` for the problem, and for which job is run again and which are left alone. `docs/pr-description.md` and the header of `android_main_build.yml` say so.\n\n**Limit:** it runs when an app's `main` is built, which is when the descriptions are written again. An app whose `main` does not move is checked at its next push.",
+  "testing": [
+    "Run `python3 -m unittest discover -s tests` from the repo root: all tests pass, including `RecheckTest`.",
+    "After the sync PR gives an app `actions: write`: open a PR in it, then change a required field of `pr.json` here and push to the app's `main`. Its main build runs `refresh`, the PR's `description` job runs again and fails with \"cannot be made\", and the PR is red.",
+    "A PR whose `pr.json` is fine is not touched: no job is run again."
+  ]
+}

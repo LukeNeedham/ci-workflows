@@ -428,5 +428,55 @@ class CheckForeignFiles(unittest.TestCase):
         self.assertEqual(0, self.run_check(None))
 
 
+class RecheckTest(unittest.TestCase):
+    """The rules of pr.json may change while a PR is open: its description is then made again with a problem, and its check must fail."""
+
+    OLD = json.dumps({"type": "llm", "session": LINK, "description": "Does a thing."})
+
+    def test_a_file_that_is_wrong_now_is_a_problem(self):
+        from unittest import mock
+        with mock.patch.object(p, "read_file", return_value=self.OLD):
+            self.assertIn("testing", p.problem_of("o/r", "claude/x", SHA))
+        with mock.patch.object(p, "read_file", return_value=GOOD):
+            self.assertIsNone(p.problem_of("o/r", "claude/x", SHA))
+
+    def gh(self, runs, jobs, calls):
+        import subprocess
+
+        def fake(*args):
+            calls.append(args)
+            if "-X" in args:
+                return subprocess.CompletedProcess([], 0, "", "")
+            return subprocess.CompletedProcess([], 0, json.dumps(jobs if "jobs" in args[1] else runs), "")
+        return fake
+
+    def rerun(self, runs, jobs):
+        from unittest import mock
+        calls = []
+        with mock.patch.object(p, "gh", self.gh(runs, jobs, calls)):
+            return p.rerun_check("o/r", SHA), calls
+
+    JOBS = [
+        {"id": 1, "name": "android / build / build", "conclusion": "success"},
+        {"id": 2, "name": "android / description-final", "conclusion": "success"},
+        {"id": 3, "name": "android / description", "conclusion": "success"},
+    ]
+
+    def test_only_the_description_job_is_run_again(self):
+        started, calls = self.rerun([{"id": 9, "status": "completed"}], self.JOBS)
+        self.assertTrue(started)
+        self.assertEqual(("api", "-X", "POST", "repos/o/r/actions/jobs/3/rerun"), calls[-1])
+
+    def test_a_job_that_failed_already_or_a_run_still_going_is_left_alone(self):
+        failed = [dict(j, conclusion="failure") if j["id"] == 3 else j for j in self.JOBS]
+        self.assertFalse(self.rerun([{"id": 9, "status": "completed"}], failed)[0])
+        started, calls = self.rerun([{"id": 9, "status": "in_progress"}], self.JOBS)
+        self.assertFalse(started)
+        self.assertFalse(any("-X" in c for c in calls))
+
+    def test_no_run_means_nothing_to_run_again(self):
+        self.assertFalse(self.rerun([], [])[0])
+
+
 if __name__ == "__main__":
     unittest.main()

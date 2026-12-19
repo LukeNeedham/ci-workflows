@@ -248,7 +248,17 @@ def refresh(repo, base_branch):
             continue
         print(f"Refreshing the description of PR #{pr['number']} ({latest})")
         pr_description.regenerate(repo, pr["number"], pr["head"]["ref"], pr["head"]["sha"])
+        recheck(repo, pr)
     return 0
+
+
+def recheck(repo, pr):
+    """The rules of pr.json may have changed since the PR was last checked (`ci-workflows` moved while it was open), and writing the
+    description again does not fail anything. So when its file is now wrong, the check of the PR runs again, by the new rules, and the PR is red."""
+    branch, sha = pr["head"]["ref"], pr["head"]["sha"]
+    problem = pr_description.problem_of(repo, branch, sha)
+    if problem and pr_description.rerun_check(repo, sha):
+        print(f"::warning title=PR description::The description of PR #{pr['number']} cannot be made ({problem}), so its check was run again and fails.")
 
 
 def main():
