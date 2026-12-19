@@ -14,7 +14,7 @@ SESSION_LINK = re.compile(r"https://claude\.ai/code/session_[A-Za-z0-9_-]+")
 # What kind of PR it is, by the `type` of its file, which every file must have: the fields it needs, and what is made of it
 TYPES = {
     # A change written by an LLM (Claude Code): it writes its own pr.json, with the link of its session. A change by a human has no type yet
-    "llm": ("session", "description"),
+    "llm": ("session", "description", "testing"),
     "ci": ("description",),                # a PR of CI itself (the sync of the apps, the bump of `common`): no session
 }
 # Only a PR of CI itself may say `"automerge": true`: the `automerge` job of the PR workflows then merges it (scripts/automerge.py)
@@ -60,7 +60,7 @@ def parse_file(text, branch):
     string, when [text] (None if the file is missing) is no good."""
     path = path_of(branch)
     if text is None:
-        return None, f"`{path}` is missing. Add it to this branch with the `session` link and the `description` of the PR."
+        return None, f"`{path}` is missing. Add it to this branch with the fields of its type (`session`, `description` and, for an LLM, `testing`)."
     try:
         data = json.loads(text)
     except ValueError as e:
@@ -86,6 +86,8 @@ def parse_file(text, branch):
     if not description:
         return None, f"`{path}` has a `description` with nothing in it but the \"Generated with Claude Code\" line, which is never shown."
     result = {"type": kind, "description": description, "automerge": automerge}
+    if "testing" in TYPES[kind]:
+        result["testing"] = data["testing"].strip()
     if "session" in TYPES[kind]:
         if not SESSION_LINK.fullmatch(data["session"].strip()):
             return None, f"The `session` of `{path}` is not a https://claude.ai/code/session_... link."
