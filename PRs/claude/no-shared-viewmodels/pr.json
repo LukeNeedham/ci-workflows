@@ -1,0 +1,5 @@
+{
+  "type": "llm",
+  "session": "https://claude.ai/code/session_011Hqj26hX4fY5zh62JJZxhg",
+  "description": "Shared ViewModels are disallowed, and the docs say so outright.\n\n- `docs/pages.md`: a new first rule under \"Names and files\": **one ViewModel per page, never shared**, in any form (feature-wide, app-wide, scoped to the activity or navigation graph, or one ViewModel holding another's). State that pages share lives in a repository (a Koin `single`) that each page's own ViewModel uses. The migration steps say to split a shared ViewModel into one per page.\n- `docs/new-app.md`, `docs/app-conventions.md` and the `lukeneedham-conventions` skill say the same.\n- The managed `CLAUDE.md` block (`sync_apps.py`) carries \"one per page: a ViewModel is never shared between pages\", so the sync PRs put it in every app's `CLAUDE.md`. A test covers it.\n\n`main` has been merged in: the block text keeps its `src/androidDebug` wording, and the test passes the stack the block is written for."
+}
