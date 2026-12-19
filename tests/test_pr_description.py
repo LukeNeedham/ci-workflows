@@ -290,6 +290,29 @@ class UpdateTest(unittest.TestCase):
         self.assertNotIn("an old description", written[0])
 
 
+class PlainTest(unittest.TestCase):
+    """ci-workflows is no app: its description is the text and the session link, with no AppHub link, build, previews or screenshots."""
+
+    def test_without_an_app_id_there_is_no_apphub_link(self):
+        data, _ = p.parse_file(GOOD, "claude/x")
+        body = p.render("o/r", "5", None, data, None, None)
+        self.assertNotIn("AppHub", body)
+        self.assertNotIn(p.APPHUB_START, body)
+        self.assertIn("Does a thing.", body)
+
+    def test_without_an_app_id_nothing_is_asked_of_the_build_or_the_screenshots(self):
+        import argparse
+        from unittest import mock
+        args = argparse.Namespace(repo="o/r", pr="5", branch="claude/x", sha=SHA, app_id=None, web=False)
+        with mock.patch.object(p, "read_file", return_value=GOOD), \
+                mock.patch.object(p, "build_of", side_effect=AssertionError("asked for a build")), \
+                mock.patch.object(p, "read_screenshots", side_effect=AssertionError("asked for screenshots")):
+            body, problem = p.description_of(args)
+        self.assertIsNone(problem)
+        self.assertNotIn("AppHub", body)
+        self.assertIn("Does a thing.", body)
+
+
 class TypeTest(unittest.TestCase):
     CI = json.dumps({"type": "ci", "description": "Keeps this repo in line."})
 

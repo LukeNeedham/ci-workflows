@@ -134,6 +134,19 @@ class TheHooksAreThinWrappers(unittest.TestCase):
         self.assertEqual(2, code)
         self.assertIn("readme.yml", err)
 
+    def test_a_hook_leaves_no_bytecode_behind(self):
+        """Python would write __pycache__ next to checks/, which git shows as an untracked file in the app."""
+        import shutil
+
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            shutil.copytree(Path(__file__).resolve().parent.parent / "checks", root / "checks", ignore=shutil.ignore_patterns("__pycache__"))
+            shutil.copytree(Path(__file__).resolve().parent.parent / "hooks", root / "hooks", ignore=shutil.ignore_patterns("__pycache__"))
+            for name in ("block_generated.py", "check_pr_json.py", "check_conventions.py"):
+                subprocess.run([sys.executable, str(root / "hooks" / name)], input="{}", capture_output=True, text=True)
+            subprocess.run([sys.executable, str(root / "hooks" / "require_conventions.py"), "--skill", "s", "--ext", ".kt"], input="{}", capture_output=True, text=True)
+            self.assertEqual([], list(root.rglob("__pycache__")))
+
     def test_a_good_event_exits_0_and_so_does_nonsense(self):
         self.assertEqual(0, self.run_hook("block_generated.py", {"tool_name": "Edit", "tool_input": {"file_path": "/app/Foo.kt"}})[0])
         self.assertEqual(0, self.run_hook("check_pr_json.py", {"hook_event_name": "Notification"})[0])
