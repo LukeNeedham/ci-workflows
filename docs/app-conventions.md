@@ -119,7 +119,15 @@ object AppTheme {
 }
 ```
 
-- The theme holds **colours** and **typefaces** (font families). Light and dark are decided here.
+- The theme holds **colours** and **typefaces** (font families), in **one** class (`AppThemeValues`) behind **one** composition
+  local. Light and dark are decided here.
+- **A colour is named for what it is used for, never for a Material slot.** `background` (behind every page), `card`, `border`,
+  `textPrimary`, `textSecondary`, `accent`, `onAccent` (text on the accent), `failed`, `installed`, `stale`: the name says
+  where the colour goes, so reading `AppTheme.current.border` says what is drawn. Never `primary`, `onPrimary`, `secondary`, `surface`,
+  `surfaceVariant`, `onSurface`, `outline`, `error`, `tertiaryContainer` and the like: those say nothing about the use, and tie
+  the app to a design system it does not use. Add a name when a colour has a **new meaning**, and give a new meaning its own
+  name even when its value is the same as another's today (light and dark can then differ later). The library's `DebugTheme` does use slot names (it is a
+  library with no theme of the app's): the app translates its own names to them in `toDebugTheme()`, in one place.
 - **No fixed text styles.** Do not define a `titleLarge`-style scale. Each composable sets its own font
   size and line height inline, and takes only the typeface from the theme. Shared styles hide how
   big text really is where you read the code.

@@ -269,18 +269,19 @@ defaults, so a setting saved while debugging never changes a release build.
 The library does not use Material and reads no theme of the app's. The app hands it a `DebugTheme`:
 plain colours and a font family, all with defaults, so an app that passes nothing gets a plain light
 page. Pass the app's own values so the pages match the app. Keep the mapping in one function next to
-the app's theme:
+the app's theme (`DebugTheme` uses Material-style slot names, because the library has no theme of the app's; the app's own colours are
+named for their use, so this function is where they are translated):
 
 ```kotlin
 fun AppThemeValues.toDebugTheme() = DebugTheme(
     background = background,
-    onBackground = onBackground,
-    surface = surface,
-    onSurface = onSurface,
-    primary = primary,
-    onPrimary = onPrimary,
-    outline = outline,
-    error = error,
+    onBackground = textPrimary,
+    surface = card,
+    onSurface = textPrimary,
+    primary = accent,
+    onPrimary = onAccent,
+    outline = border,
+    error = failed,
     warning = warning,
     fontFamily = fontFamily,
 )

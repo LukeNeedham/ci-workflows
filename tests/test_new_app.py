@@ -715,8 +715,10 @@ class RenderedApp(unittest.TestCase):
         self.assertIn("isSystemInDarkTheme()", theme)
         debug_theme = (n.TOOLS / "common/src/commonMain/kotlin/com/lukeneedham/common/ui/DebugTheme.kt").read_text()
         for field in re.findall(r"(?m)^    val (\w+):", debug_theme):
-            self.assertIn(f"{field} = {field}", mapping, f"DebugTheme.{field}")
-            self.assertRegex(values, rf"val {field}: ")
+            self.assertRegex(mapping, rf"(?m)^    {field} = \w+,", f"DebugTheme.{field}")
+        # The app's own colours are named for their use, never for a Material slot (docs/app-conventions.md, Theme)
+        for slot in ("primary", "onPrimary", "secondary", "surface", "surfaceVariant", "onSurface", "onBackground", "outline", "error"):
+            self.assertNotRegex(values, rf"val {slot}: ", f"AppThemeValues.{slot} is a Material slot")
 
     def test_the_screenshot_package_passes_the_checks_of_ci(self):
         import check_screenshot_package as check
