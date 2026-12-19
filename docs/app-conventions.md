@@ -104,7 +104,7 @@ descriptions.
 
 Every app has its own `AppTheme`, set up by hand with a composition local. **The app never uses
 `MaterialTheme`**: nothing in the app reads `MaterialTheme.colorScheme`, `.typography` or `.shapes`.
-Everything reads `AppTheme.current` (or whatever the app names its local).
+Everything reads `AppTheme.current` (or whatever the app names its local): a colour is `AppTheme.current.colors.background`, a typeface `AppTheme.current.typefaces.body`.
 
 ```kotlin
 val LocalAppTheme = staticCompositionLocalOf<AppThemeValues> { error("No AppTheme provided") }
@@ -120,10 +120,29 @@ object AppTheme {
 ```
 
 - The theme holds **colours** and **typefaces** (font families), in **one** class (`AppThemeValues`) behind **one** composition
-  local. Light and dark are decided here.
+  local. Light and dark are decided here. **Things are grouped**: every colour sits in `AppThemeValues.colors` (a nested data class,
+  `AppThemeValues.Colors`), never directly in `AppThemeValues`, which holds the groups (`colors`, `typefaces`) so that a new kind of
+  value gets its own place. A colour is read `AppTheme.current.colors.border`.
+- **Typefaces are grouped the same way**: every font family is a field of the nested `AppThemeValues.Typefaces`, read
+  `AppTheme.current.typefaces.title`, **named for its use** (`body`, `title`, `poem`), without `font` or `family` in the name. An app with one typeface
+  has `Typefaces` with one field, `body`; add a field when a text gets its own typeface. 
+- **Light and dark: only the colours differ.** `AppThemeValues.kt` holds the class with both nested classes. The colours of each look are an
+  instance of `AppThemeValues.Colors` in a file of its own: `LightColors.kt` (`internal val LightColors = AppThemeValues.Colors(...)`) and
+  `DarkColors.kt`. The typefaces are the same in both, so they are built **once**, in `AppTheme`, never repeated per look:
+
+  ```kotlin
+  val values = AppThemeValues(
+      colors = if (darkTheme) DarkColors else LightColors,
+      typefaces = AppThemeValues.Typefaces(body = FontFamily.Default),
+  )
+  ```
+
+  An app with one look has one colours file (`LightColors.kt` or `DarkColors.kt`) and no `if`. Never a `LightAppThemeValues` and a
+  `DarkAppThemeValues`: they would repeat the typefaces. If an app computes its colours at runtime (a system dynamic scheme, say), `AppTheme` builds
+  the `Colors` itself and there are no colours files.
 - **A colour is named for what it is used for, never for a Material slot.** `background` (behind every page), `card`, `border`,
   `textPrimary`, `textSecondary`, `accent`, `onAccent` (text on the accent), `failed`, `installed`, `stale`: the name says
-  where the colour goes, so reading `AppTheme.current.border` says what is drawn. Never `primary`, `onPrimary`, `secondary`, `surface`,
+  where the colour goes, so reading `AppTheme.current.colors.border` says what is drawn. Never `primary`, `onPrimary`, `secondary`, `surface`,
   `surfaceVariant`, `onSurface`, `outline`, `error`, `tertiaryContainer` and the like: those say nothing about the use, and tie
   the app to a design system it does not use. Add a name when a colour has a **new meaning**, and give a new meaning its own
   name even when its value is the same as another's today (light and dark can then differ later). The library's `DebugTheme` does use slot names (it is a

@@ -4,13 +4,18 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.text.font.FontFamily
 
 val LocalAppTheme = staticCompositionLocalOf<AppThemeValues> { error("No AppTheme provided") }
 
 /** The app's own theme, set up by hand with a composition local, and no Material theme. Light and dark are decided here. */
 @Composable
 fun AppTheme(darkTheme: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
-    val values = if (darkTheme) DarkAppThemeValues else LightAppThemeValues
+    // Only the colours differ between light and dark: the typefaces are the same
+    val values = AppThemeValues(
+        colors = if (darkTheme) DarkColors else LightColors,
+        typefaces = AppThemeValues.Typefaces(body = FontFamily.Default),
+    )
     CompositionLocalProvider(LocalAppTheme provides values, content = content)
 }
 

@@ -497,7 +497,7 @@ class RenderedApp(unittest.TestCase):
             "DebugKitSetup.kt", "di/KoinModules.kt",
             "ui/Root.kt", "ui/AppNavigation.kt", "ui/Router.kt", "ui/Route.kt",
             "ui/SettingsPage.kt", "ui/SettingsPageContent.kt", "ui/SettingsViewModel.kt", "ui/SettingsUiState.kt",
-            "ui/theme/AppTheme.kt", "ui/theme/AppThemeValues.kt", "ui/theme/ToDebugTheme.kt",
+            "ui/theme/AppTheme.kt", "ui/theme/AppThemeValues.kt", "ui/theme/LightColors.kt", "ui/theme/DarkColors.kt", "ui/theme/ToDebugTheme.kt",
         ):
             self.assertTrue((self.common / relative).is_file(), f"commonMain: {relative}")
         for relative in ("App.kt", "MainActivity.kt"):
@@ -709,16 +709,28 @@ class RenderedApp(unittest.TestCase):
 
     def test_the_theme_is_the_apps_own_and_maps_every_debug_colour(self):
         theme, values, mapping = (self.ui(f"theme/{x}.kt") for x in ("AppTheme", "AppThemeValues", "ToDebugTheme"))
+        colors = values
+        # The colours are grouped in `AppThemeValues.colors`, never loose in it
+        self.assertIn("val colors: Colors", values)
+        self.assertIn("data class Colors(", values)
+        self.assertIn("data class Typefaces(", values)
+        self.assertIn("val typefaces: Typefaces", values)
+        self.assertNotIn("fontFamily", values)
+        self.assertNotRegex(values, r"(?m)^    val \w+: (Color|FontFamily)\b")
         self.assertIn("object AppTheme", theme)
         self.assertIn("fun AppTheme(", theme)
         self.assertIn("val current: AppThemeValues", theme)
         self.assertIn("isSystemInDarkTheme()", theme)
+        # Only the colours differ between light and dark: the typefaces are built once, in AppTheme
+        self.assertIn("colors = if (darkTheme) DarkColors else LightColors", theme)
+        self.assertIn("typefaces = AppThemeValues.Typefaces(", theme)
+        self.assertNotRegex(" ".join(self.ui(f"theme/{x}.kt") for x in ("LightColors", "DarkColors")), r"Typefaces|FontFamily")
         debug_theme = (n.TOOLS / "common/src/commonMain/kotlin/com/lukeneedham/common/ui/DebugTheme.kt").read_text()
         for field in re.findall(r"(?m)^    val (\w+):", debug_theme):
-            self.assertRegex(mapping, rf"(?m)^    {field} = \w+,", f"DebugTheme.{field}")
+            self.assertRegex(mapping, rf"(?m)^    {field} = [\w.]+,", f"DebugTheme.{field}")
         # The app's own colours are named for their use, never for a Material slot (docs/app-conventions.md, Theme)
         for slot in ("primary", "onPrimary", "secondary", "surface", "surfaceVariant", "onSurface", "onBackground", "outline", "error"):
-            self.assertNotRegex(values, rf"val {slot}: ", f"AppThemeValues.{slot} is a Material slot")
+            self.assertNotRegex(colors, rf"val {slot}: ", f"AppThemeValues.Colors.{slot} is a Material slot")
 
     def test_the_screenshot_package_passes_the_checks_of_ci(self):
         import check_screenshot_package as check
