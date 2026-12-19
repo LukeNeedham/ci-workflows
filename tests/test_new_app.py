@@ -497,7 +497,7 @@ class RenderedApp(unittest.TestCase):
             "DebugKitSetup.kt", "di/KoinModules.kt",
             "ui/Root.kt", "ui/AppNavigation.kt", "ui/Router.kt", "ui/Route.kt",
             "ui/SettingsPage.kt", "ui/SettingsPageContent.kt", "ui/SettingsViewModel.kt", "ui/SettingsUiState.kt",
-            "ui/theme/AppTheme.kt", "ui/theme/AppThemeValues.kt", "ui/theme/AppColors.kt", "ui/theme/AppTypefaces.kt", "ui/theme/ToDebugTheme.kt",
+            "ui/theme/AppTheme.kt", "ui/theme/AppThemeValues.kt", "ui/theme/LightAppThemeValues.kt", "ui/theme/DarkAppThemeValues.kt", "ui/theme/ToDebugTheme.kt",
         ):
             self.assertTrue((self.common / relative).is_file(), f"commonMain: {relative}")
         for relative in ("App.kt", "MainActivity.kt"):
@@ -708,12 +708,15 @@ class RenderedApp(unittest.TestCase):
         self.assertIn('android:label="@string/app_name"', self.text("app/src/androidMain/AndroidManifest.xml"))
 
     def test_the_theme_is_the_apps_own_and_maps_every_debug_colour(self):
-        theme, values, colors, mapping = (self.ui(f"theme/{x}.kt") for x in ("AppTheme", "AppThemeValues", "AppColors", "ToDebugTheme"))
+        theme, values, mapping = (self.ui(f"theme/{x}.kt") for x in ("AppTheme", "AppThemeValues", "ToDebugTheme"))
+        colors = values
         # The colours are grouped in `AppThemeValues.colors`, never loose in it
-        self.assertIn("val colors: AppColors", values)
-        self.assertIn("val typefaces: AppTypefaces", values)
+        self.assertIn("val colors: Colors", values)
+        self.assertIn("data class Colors(", values)
+        self.assertIn("data class Typefaces(", values)
+        self.assertIn("val typefaces: Typefaces", values)
         self.assertNotIn("fontFamily", values)
-        self.assertNotRegex(values, r"val \w+: Color\b")
+        self.assertNotRegex(values, r"(?m)^    val \w+: (Color|FontFamily)\b")
         self.assertIn("object AppTheme", theme)
         self.assertIn("fun AppTheme(", theme)
         self.assertIn("val current: AppThemeValues", theme)
@@ -723,7 +726,7 @@ class RenderedApp(unittest.TestCase):
             self.assertRegex(mapping, rf"(?m)^    {field} = [\w.]+,", f"DebugTheme.{field}")
         # The app's own colours are named for their use, never for a Material slot (docs/app-conventions.md, Theme)
         for slot in ("primary", "onPrimary", "secondary", "surface", "surfaceVariant", "onSurface", "onBackground", "outline", "error"):
-            self.assertNotRegex(colors, rf"val {slot}: ", f"AppColors.{slot} is a Material slot")
+            self.assertNotRegex(colors, rf"val {slot}: ", f"AppThemeValues.Colors.{slot} is a Material slot")
 
     def test_the_screenshot_package_passes_the_checks_of_ci(self):
         import check_screenshot_package as check

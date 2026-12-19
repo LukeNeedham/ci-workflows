@@ -120,12 +120,12 @@ object AppTheme {
 ```
 
 - The theme holds **colours** and **typefaces** (font families), in **one** class (`AppThemeValues`) behind **one** composition
-  local. Light and dark are decided here. **Things are grouped**: every colour sits in `AppThemeValues.colors` (a data class, `AppColors`,
-  in `AppColors.kt`), never directly in `AppThemeValues`, which holds the groups (`colors`, `typefaces`) so that a new kind of
+  local. Light and dark are decided here. **Things are grouped**: every colour sits in `AppThemeValues.colors` (a nested data class,
+  `AppThemeValues.Colors`), never directly in `AppThemeValues`, which holds the groups (`colors`, `typefaces`) so that a new kind of
   value gets its own place. A colour is read `AppTheme.current.colors.border`.
-- **Typefaces are grouped the same way**: every font family is a field of `AppTypefaces` (`AppTypefaces.kt`), read
+- **Typefaces are grouped the same way**: every font family is a field of the nested `AppThemeValues.Typefaces`, read
   `AppTheme.current.typefaces.title`, **named for its use** (`body`, `title`, `poem`), without `font` or `family` in the name. An app with one typeface
-  has `AppTypefaces` with one field, `body`; add a field when a text gets its own typeface.
+  has `Typefaces` with one field, `body`; add a field when a text gets its own typeface. `AppThemeValues.kt` holds the class with both nested classes; the light and dark instances are in `LightAppThemeValues.kt` and `DarkAppThemeValues.kt`.
 - **A colour is named for what it is used for, never for a Material slot.** `background` (behind every page), `card`, `border`,
   `textPrimary`, `textSecondary`, `accent`, `onAccent` (text on the accent), `failed`, `installed`, `stale`: the name says
   where the colour goes, so reading `AppTheme.current.colors.border` says what is drawn. Never `primary`, `onPrimary`, `secondary`, `surface`,
