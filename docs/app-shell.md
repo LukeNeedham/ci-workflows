@@ -18,7 +18,7 @@ reads like any other:
 | `MainActivity` | **The one activity that hosts the app's UI, always with this name**: never `HomeActivity`, `SettingsActivity` or `AppActivity`, no second activity for a screen, and no fragments. It only calls `setContent { Root() }`, and hands `Root` only what the activity alone can provide (a deep link from the intent, a permission or share callback), as parameters. The one exception is an [overlay activity](#exceptions). |
 | `Root` | The root composable of the app and the one composable `MainActivity` calls: `AppTheme`, `ProvideDebugSettings` and the other app-wide providers, then `AppNavigation()`. It may also be state driven (see [`RootCoordinator`](#a-state-driven-root)). Never `App`, `AppRoot`, `MainScreen` or `MainContent`. |
 | `RootCoordinator` | Only in an app whose `Root` is state driven: a plain class (not a ViewModel) that decides what the app shows and holds the state for it. |
-| `AppNavigation` | Owns the `backStack` and the `NavDisplay`, with `routeEntryProvider`. It is the only composable that calls `NavDisplay`, and `Root` the only one that calls it. |
+| `AppNavigation` | Owns the `backStack` and the `NavDisplay`, with `routeEntryProvider` and the page transitions of the `common` library (`navForwardTransition()`, `navBackTransition()`, `navPredictiveBackTransition()`: a slide, never a fade and never a copy of its own). It is the only composable that calls `NavDisplay`, and `Root` the only one that calls it. |
 | `Router` | The exhaustive `when (route)` and the common navigation actions (`navigateTo`, `onBack`); the only place that calls `XPage`s. Not a page: it is never called `RoutePage`, and has no `XPageContent` or ViewModel. |
 | `Route` | The one `sealed interface Route : NavKey`, in `Route.kt`; every page has a member of it ([pages.md](pages.md#names-and-files)). |
 | `AppTheme` | The app's own theme ([app-conventions.md](app-conventions.md#theme)): the composable is always `AppTheme { }`, and an `object AppTheme` reads its values (`AppTheme.current`, or `AppTheme.colors`). Never `<AppName>Theme`, `ProvideAppTheme` or `MaterialTheme`. |
@@ -61,6 +61,9 @@ fun AppNavigation() {
     NavDisplay(
         backStack = backStack,
         onBack = { backStack.removeLastOrNull() },
+        transitionSpec = navForwardTransition(),
+        popTransitionSpec = navBackTransition(),
+        predictivePopTransitionSpec = navPredictiveBackTransition(),
         entryProvider = { key -> routeEntryProvider(backStack, key) },
     )
 }
@@ -88,6 +91,7 @@ fun Router(backStack: NavBackStack<NavKey>, route: Route) {
 
 ## The rules
 
+- **Predictive back.** `AppNavigation` passes `navPredictiveBackTransition()` as `predictivePopTransitionSpec` (it follows the swipe, mirrored for the right edge), and the manifest's `<application>` sets `android:enableOnBackInvokedCallback="true"` (the default for `targetSdk` 36 or newer, set it explicitly below that). A `BackHandler` that is always enabled swallows the gesture: enable it only while it has something to close.
 - **`MainActivity` and `Root`.** `MainActivity` has nothing but `setContent { Root() }`. `Root` sets up everything the UI
   sits in, in this order: `AppTheme`, then `ProvideDebugSettings`
   ([using-the-library.md](using-the-library.md#wrap-the-ui-in-providedebugsettings)) and the other app-wide providers, then

@@ -58,21 +58,6 @@ class StepsTest(unittest.TestCase):
         self.assertEqual("app-debug.apk", out.values["apk-name"])
         self.assertEqual("claude-x-77-1", out.values["tag"])
 
-    def test_stale_finds_the_previous_apk_in_the_sticky_comment(self):
-        body = "### Build\n- **APK:** [Download](https://github.com/o/r/releases/download/b-1-1/app-debug.apk)\n"
-        with FakeGh({"api --paginate repos/o/r/issues/5/comments": (0, body)}) as gh, Outputs() as out:
-            p.stale("o/r", "5", "app-link", "Europe/Amsterdam", "0123456789abcdef")
-        self.assertEqual("0123456", out.values["short-sha"])
-        self.assertEqual("https://github.com/o/r/releases/download/b-1-1/app-debug.apk", out.values["old-url"])
-        jq = gh.calls[0][-1]
-        self.assertIn("Sticky Pull Request Commentapp-link ", jq)
-
-    def test_stale_has_no_link_when_there_is_no_comment_or_the_call_fails(self):
-        for answer in ((0, ""), (1, "boom")):
-            with FakeGh({"api": answer}), Outputs() as out:
-                p.stale("o/r", "5", "h", "UTC", "abcdef0")
-            self.assertEqual("", out.values["old-url"])
-
     def test_superseded_only_when_the_head_of_the_pr_moved(self):
         for current, expected in (("newer", "true"), ("same", None), ("", None)):
             with FakeGh({"api repos/o/r/pulls/5": (0, current + "\n")}), Outputs() as out:

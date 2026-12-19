@@ -1,0 +1,367 @@
+import tempfile
+import unittest
+from pathlib import Path
+
+import _paths  # noqa: F401
+from checks import conventions as c
+
+KOIN_MODULES = '''package com.example.app.di
+
+import org.koin.dsl.module
+
+object KoinModules {
+    private val data = module {
+        single { Repository(androidContext()) }
+        singleOf(::Other)
+    }
+
+    val modules: List<Module> = listOf(data)
+}
+'''
+
+
+def app(files):
+    """A temporary app folder with [files] (path -> text), and the rules broken in it."""
+    folder = tempfile.TemporaryDirectory()
+    for name, text in files.items():
+        path = Path(folder.name) / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text)
+    return folder
+
+
+def rules(files):
+    with app(files) as folder:
+        return sorted({v.rule for v in c.check(folder, structure=False)})
+
+
+def messages(files):
+    with app(files) as folder:
+        return [f"{v.path}:{v.line} {v.rule} {v.message}" for v in c.check(folder, structure=False)]
+
+
+GOOD = {
+    "app/src/main/java/com/example/app/di/KoinModules.kt": KOIN_MODULES,
+    "app/src/main/java/com/example/app/App.kt":
+        "package com.example.app\nimport org.koin.core.context.startKoin\n"
+        "class App { fun f() { startKoin { modules(KoinModules.modules) } } }\n",
+}
+
+
+class SanitizeTest(unittest.TestCase):
+    def test_comments_and_strings_are_blanked_and_lines_kept(self):
+        text = 'val a = "AndroidViewModel" // AndroidViewModel\n/* AndroidViewModel\n */ val b = \'x\'\n'
+        clean = c.sanitize(text)
+        self.assertNotIn("AndroidViewModel", clean)
+        self.assertEqual(text.count("\n"), clean.count("\n"))
+        self.assertEqual(len(text), len(clean))
+        self.assertIn('"', clean)
+
+    def test_raw_strings_and_escapes(self):
+        clean = c.sanitize('val a = """line "quoted"\nsecond"""\nval b = "a\\"b" val c = 1\n')
+        self.assertIn("val c = 1", clean)
+        self.assertNotIn("quoted", clean)
+
+
+class AcronymTest(unittest.TestCase):
+    def test_acronyms_in_capitals_are_found(self):
+        for name in ("iOSSDKManager", "HTTPClient", "parseJSON", "UserDTO", "UIState", "userID", "newPP", "URLBuilder",
+                     "UTF8Decoder", "apiURL", "XMLNode"):
+            self.assertIsNotNone(c.acronym_problem(name), name)
+
+    def test_ordinary_camel_case_passes(self):
+        for name in ("IosSdkManager", "HttpClient", "parseJson", "UserDto", "UiState", "userId", "newPausepoint", "UrlBuilder",
+                     "Utf8Decoder", "API_URL", "MAX_COUNT", "x", "Id", "App", "Mp4File", "_unused"):
+            self.assertIsNone(c.acronym_problem(name), name)
+
+    def test_a_one_letter_word_before_a_word_is_not_an_acronym(self):
+        for name in ("parsesAUriAndABareId", "selectedXOffset", "startsAWord", "aRepoWithoutAMainBuildHasNone", "MPoem"):
+            self.assertIsNone(c.acronym_problem(name), name)
+
+    def test_the_suggestion_writes_the_acronym_as_a_word(self):
+        self.assertEqual("userId", c.lower_acronyms("userID"))
+        self.assertEqual("newPp", c.lower_acronyms("newPP"))
+        self.assertEqual("HttpClient", c.lower_acronyms("HTTPClient"))
+        self.assertEqual("parseJson", c.lower_acronyms("parseJSON"))
+        self.assertEqual("UiState", c.lower_acronyms("UIState"))
+
+
+class WiringTest(unittest.TestCase):
+    def test_plain_bindings_are_wiring(self):
+        for statement in (
+            "single { Repository(get(), androidContext()) }",
+            "single<Api> { KtorApi(client = get(), dao = get<AppDatabase>().dao()) }",
+            "singleOf(::Repository)",
+            "singleOf(::Impl) { bind<Interface>() }",
+            "viewModelOf(::HomeViewModel)",
+            "viewModel { (id: String, name: String?) -> DetailViewModel(id, name, get(), get(named(KoinQualifier.TOKEN))) }",
+            "factory<CoroutineDispatcher>(KoinQualifier.Dispatcher.io) { Dispatchers.IO }",
+            "single { HttpClientFactory.create() }",
+            "single { PickViewModel(forced = params.getOrNull(), repository = get()) }",
+            "single { Foo(\n    a = get(),\n    b = get(),\n)\n}",
+            "single { Foo() } bind Bar::class",
+        ):
+            self.assertEqual([], c.wiring_problems(statement), statement)
+
+    def test_each_kind_of_configuration_is_found(self):
+        for statement in (
+            'single { Foo("name") }',
+            "single { Foo(30_000) }",
+            "single { Foo(10L * 1024) }",
+            "single { HttpClient(OkHttp) { install(Logging) } }",
+            "single { OkHttpClient.Builder().cache(c).build() }",
+            "single { Room.databaseBuilder(androidContext(), Db::class.java, name).build() }",
+            "single { CoroutineScope(SupervisorJob() + Dispatchers.Main) }",
+            "single { if (debug) A() else B() }",
+            "single { File(androidContext().cacheDir, dir) }",
+            "single { createDatabase(Factory(context).create()) }",
+            "single { val x = 1; Foo(x) }",
+        ):
+            self.assertNotEqual([], c.wiring_problems(statement), statement)
+
+    def test_something_that_is_not_a_binding_is_found(self):
+        self.assertNotEqual([], c.wiring_problems("println(1)"))
+        self.assertNotEqual([], c.wiring_problems("val x = 1"))
+
+
+PREVIEW = "package a\n@Preview\n@Composable\nprivate fun Preview() { AppTheme { Page() } }\n"
+
+
+class PreviewRulesTest(unittest.TestCase):
+    def test_a_good_preview_passes_in_a_block_and_in_an_expression_body(self):
+        self.assertEqual([], rules({**GOOD, "app/src/main/java/a/P.kt": PREVIEW}))
+        self.assertEqual([], rules({**GOOD, "app/src/main/java/a/P.kt":
+            "package a\n@Preview\n@Composable\nprivate fun PreviewEmpty() =\n    AppTheme { Page() }\n"}))
+
+    def test_the_name_and_private_are_checked(self):
+        for code in ("fun Preview() { AppTheme {} }", "private fun NavBarPreview() { AppTheme {} }", "private fun previewIt() { AppTheme {} }"):
+            self.assertIn("preview-naming", rules({**GOOD, "app/src/main/java/a/P.kt": f"package a\n@Preview\n@Composable\n{code}\n"}), code)
+
+    def test_a_screenshot_is_named_x_screenshot(self):
+        ok = "package a.screenshot\n@Preview\n@Composable\nprivate fun NotesPageScreenshot() { AppTheme {} }\n"
+        self.assertEqual([], rules({**GOOD, "app/src/debug/java/a/screenshot/NotesPage.kt": ok}))
+        self.assertIn("preview-naming", rules({**GOOD, "app/src/debug/java/a/screenshot/NotesPage.kt": ok.replace("NotesPageScreenshot", "Preview")}))
+
+    def test_a_preview_without_app_theme_fails_and_can_be_suppressed(self):
+        bad = "package a\n@Preview\n@Composable\nprivate fun Preview() { Page() }\n"
+        self.assertIn("preview-app-theme", rules({**GOOD, "app/src/main/java/a/P.kt": bad}))
+        self.assertEqual([], rules({**GOOD, "app/src/main/java/a/P.kt": bad.replace("@Preview", '@Suppress("PreviewAppTheme")\n@Preview')}))
+
+    def test_material_theme_fails(self):
+        self.assertIn("no-material-theme", rules({**GOOD, "app/src/main/java/a/T.kt": "package a\nval c = MaterialTheme.colorScheme.primary\n"}))
+
+    def test_one_file_is_checked_without_the_rules_of_the_whole_app(self):
+        with app({"app/src/main/java/a/P.kt": "package a\n@Preview\n@Composable\nprivate fun Preview() { Page() }\n"}) as folder:
+            found = c.check(folder, only=Path(folder) / "app/src/main/java/a/P.kt", structure=False)
+        self.assertEqual(["preview-app-theme"], [v.rule for v in found], "no koin-required for one file")
+
+    def test_the_hook_reads_the_file_of_an_edit_and_nothing_else(self):
+        self.assertEqual("/a/B.kt", c.edited_kotlin_file({"tool_name": "Edit", "tool_input": {"file_path": "/a/B.kt"}}))
+        self.assertIsNone(c.edited_kotlin_file({"tool_name": "Read", "tool_input": {"file_path": "/a/B.kt"}}))
+        self.assertIsNone(c.edited_kotlin_file({"tool_name": "Edit", "tool_input": {"file_path": "/a/B.md"}}))
+
+
+class CheckTest(unittest.TestCase):
+    def test_a_good_app_passes(self):
+        self.assertEqual([], rules(GOOD))
+
+    def test_android_view_model_fails_even_in_tests(self):
+        self.assertIn("no-android-view-model", rules({**GOOD, "app/src/main/java/a/Vm.kt":
+            "package a\nimport androidx.lifecycle.AndroidViewModel\nclass Vm(app: Application) : AndroidViewModel(app)\n"}))
+        self.assertIn("no-android-view-model", rules({**GOOD, "app/src/test/java/a/VmTest.kt": "class T : AndroidViewModel(x)\n"}))
+
+    def test_the_word_in_a_comment_or_string_is_not_android_view_model(self):
+        self.assertEqual([], rules({**GOOD, "app/src/main/java/a/Vm.kt":
+            'package a\n/** Not an AndroidViewModel. */\n// AndroidViewModel is banned\nval s = "AndroidViewModel"\n'}))
+
+    def test_the_plain_androidx_view_model_fails(self):
+        for code in ("import androidx.lifecycle.viewmodel.compose.viewModel\n",
+                     "import androidx.lifecycle.viewmodel.compose.*\n",
+                     "import androidx.activity.viewModels\n",
+                     "val vm = ViewModelProvider(this)[XViewModel::class.java]\n",
+                     "class A { val vm: XViewModel by viewModels() }\n",
+                     "val vm = hiltViewModel<XViewModel>()\n"):
+            self.assertIn("koin-view-model", rules({**GOOD, "app/src/main/java/a/XPage.kt": "package a\n" + code}), code)
+        self.assertIn("koin-view-model", rules({**GOOD, "app/src/test/java/a/XTest.kt":
+            "package a\nimport androidx.lifecycle.viewmodel.compose.viewModel\n"}))
+
+    def test_koin_view_model_and_a_helper_named_view_model_pass(self):
+        self.assertEqual([], rules({**GOOD, "app/src/main/java/a/XPage.kt":
+            "package a\nimport org.koin.compose.viewmodel.koinViewModel\nfun f() { val vm = koinViewModel<XViewModel>() }\n",
+            "app/src/test/java/a/XTest.kt": "package a\nprivate fun viewModel() = XViewModel()\nval a = viewModel()\n"}))
+
+    def test_an_app_without_koin_or_koin_modules_fails(self):
+        self.assertEqual(["koin-required"], rules({"app/src/main/java/a/A.kt": "package a\nclass A\n"}))
+        self.assertEqual(["koin-required"], rules({"app/src/main/java/a/A.kt": "package a\nimport org.koin.dsl.module\nclass A\n"}))
+
+    def test_koin_modules_file_holds_only_the_object(self):
+        path = "app/src/main/java/com/example/app/di/KoinModules.kt"
+        for extra in ('const val TOKEN = "t"\n', "fun helper() = 1\n", "private val x = 1\n", "class Other\n",
+                      "object KoinQualifier { const val A = \"a\" }\n"):
+            self.assertIn("koin-modules-file", rules({**GOOD, path: KOIN_MODULES + extra}), extra)
+
+    def test_koin_modules_has_the_right_name_and_package(self):
+        path = "app/src/main/java/com/example/app/di/KoinModules.kt"
+        self.assertIn("koin-modules-file", rules({**GOOD, path: KOIN_MODULES.replace("package com.example.app.di", "package com.example.app")}))
+        self.assertIn("koin-modules-file", rules({**GOOD, path: KOIN_MODULES.replace("object KoinModules", "object KoinModule")}))
+        self.assertIn("koin-modules-file", rules({**GOOD, "app/src/main/java/com/example/app/di/Other.kt":
+            "package com.example.app.di\nobject KoinModules\n"}))
+
+    def test_koin_qualifier_holds_only_the_object(self):
+        qualifier = "app/src/main/java/com/example/app/di/KoinQualifier.kt"
+        good = "package com.example.app.di\n\nobject KoinQualifier {\n    const val TOKEN = \"token\"\n}\n"
+        self.assertEqual([], rules({**GOOD, qualifier: good}))
+        self.assertIn("koin-modules-file", rules({**GOOD, qualifier: good + "const val X = \"x\"\n"}))
+        self.assertIn("koin-modules-file", rules({**GOOD, qualifier: good.replace("KoinQualifier", "KoinQualifiers")}))
+
+    def test_a_module_at_the_top_level_or_outside_di_fails(self):
+        self.assertIn("module-in-object", rules({**GOOD, "app/src/main/java/com/example/app/di/AppModule.kt":
+            "package com.example.app.di\nval appModule = module {\n    singleOf(::A)\n}\n"}))
+        self.assertIn("module-in-object", rules({**GOOD, "app/src/main/java/com/example/app/Other.kt":
+            "package com.example.app\nobject Other {\n    val m = module { singleOf(::A) }\n}\n"}))
+
+    def test_a_feature_object_in_di_is_a_module_in_an_object(self):
+        self.assertEqual([], rules({**GOOD, "app/src/main/java/com/example/app/di/AndroidModule.kt":
+            "package com.example.app.di\nobject AndroidModule {\n    fun bindings(context: Context) = module {\n"
+            "        single<Store> { DataStore(context) }\n    }\n}\n"}))
+
+    def test_configuration_in_a_module_fails_with_the_line(self):
+        path = "app/src/main/java/com/example/app/di/KoinModules.kt"
+        bad = KOIN_MODULES.replace("singleOf(::Other)", 'single { Client("https://x") }')
+        found = messages({**GOOD, path: bad})
+        self.assertTrue(any("koin-wiring-only" in m and ":8 " in m for m in found), found)
+
+    def test_a_string_qualifier_fails(self):
+        self.assertIn("koin-qualifier", rules({**GOOD, "app/src/main/java/com/example/app/di/Other.kt":
+            'package com.example.app.di\nobject Other {\n    val m = module { single(named("x")) { A() } }\n}\n'}))
+        self.assertEqual([], rules({**GOOD, "app/src/main/java/com/example/app/di/KoinQualifier.kt":
+            'package com.example.app.di\nobject KoinQualifier {\n    fun name(n: String) = named("Dispatcher.$n")\n}\n'}))
+
+    def test_starting_koin_without_koin_modules_fails(self):
+        self.assertIn("koin-start", rules({**GOOD, "app/src/main/java/com/example/app/App.kt":
+            "package com.example.app\nclass App { fun f() { startKoin { modules(appModule) } } }\n"}))
+
+    def test_tests_are_not_held_to_the_module_rules(self):
+        self.assertEqual([], rules({**GOOD, "app/src/test/java/a/KoinTest.kt":
+            'package a\nval testModule = module { single { Foo("x") } }\n'}))
+
+    def test_acronyms_are_found_in_declarations_files_and_parameters(self):
+        for text in ("class UserDTO\n", "fun parseJSON() = 1\n", "val userID = 1\n", "fun f(userID: Int) = 1\n",
+                     "fun Context.fetchURL() = 1\n", "typealias UIState = Int\n", "object HTTPClient\n"):
+            self.assertIn("acronym-naming", rules({**GOOD, "app/src/main/java/a/A.kt": "package a\n" + text}), text)
+        self.assertIn("acronym-naming", rules({**GOOD, "app/src/main/java/a/HTTPClient.kt": "package a\nclass Foo\n"}))
+
+    def test_what_the_code_does_not_name_is_not_found(self):
+        for text in ("val x = JSONArray()\n", "fun f() = userID\n", "override fun getURL() = 1\n", "val limit = MAX_COUNT\n",
+                     'fun `parses a URL`() {}\n', "@Suppress(\"AcronymNaming\")\nval userID = 1\n", "// val userID = 1\n",
+                     "fun f(dispatcher: CoroutineDispatcher) = Dispatchers.IO\n"):
+            self.assertEqual([], rules({**GOOD, "app/src/main/java/a/A.kt": "package a\n" + text}), text)
+
+    def test_build_folders_are_skipped(self):
+        self.assertEqual([], rules({**GOOD, "app/build/generated/A.kt": "class UserDTO : AndroidViewModel(x)\n"}))
+
+
+if __name__ == "__main__":
+    unittest.main()
+
+
+def composable(body, header="@Composable\nfun Page()"):
+    return {"app/src/main/kotlin/com/example/app/ui/Page.kt": f"package com.example.app.ui\n\n{header} {{\n{body}\n}}\n"}
+
+
+class ClockInComposableTest(unittest.TestCase):
+    def test_a_clock_read_in_a_composable_is_found(self):
+        for read in ["LocalDate.now()", "LocalDateTime.now()", "Clock.System.now()", "System.currentTimeMillis()",
+                     "Instant.now()", "Calendar.getInstance()", "Date()", "SystemClock.elapsedRealtime()"]:
+            self.assertIn("clock-in-composable", rules(composable(f"    val x = {read}")), read)
+
+    def test_a_clock_read_in_a_lambda_of_a_composable_is_found(self):
+        self.assertIn("clock-in-composable", rules(composable("    Button(onClick = { go(LocalDate.now()) })")))
+        self.assertIn("clock-in-composable", rules(composable("    LaunchedEffect(Unit) { now = System.currentTimeMillis() }")))
+
+    def test_an_expression_body_is_a_composable_body_too(self):
+        files = {"app/src/main/kotlin/com/example/app/ui/Page.kt": "package a\n\n@Composable\nfun Page() = Text(LocalDate.now().toString())\n"}
+        self.assertIn("clock-in-composable", rules(files))
+
+    def test_the_line_and_the_rule_are_named(self):
+        text = messages(composable("    val a = 1\n    val x = LocalDate.now()"))
+        self.assertTrue(any("Page.kt:6 clock-in-composable" in m for m in text), text)
+
+    def test_the_same_read_is_reported_once_even_in_nested_composables(self):
+        files = composable("    @Composable fun Inner() { val x = LocalDate.now() }")
+        with app(files) as folder:
+            found = [v for v in c.check(folder, structure=False) if v.rule == "clock-in-composable"]
+        self.assertEqual(1, len(found))
+
+    def test_a_clock_outside_a_composable_is_fine(self):
+        files = {
+            "app/src/main/kotlin/com/example/app/ui/PageViewModel.kt":
+                "package a\n\nclass PageViewModel { val today = LocalDate.now() }\n",
+            "app/src/main/kotlin/com/example/app/ui/Page.kt":
+                "package a\n\nfun stamp() = System.currentTimeMillis()\n\n@Composable\nfun Page() { Text(\"x\") }\n",
+        }
+        self.assertNotIn("clock-in-composable", rules(files))
+
+    def test_a_composable_type_of_a_parameter_does_not_make_the_next_function_one(self):
+        files = {"app/src/main/kotlin/com/example/app/ui/Page.kt":
+                 "package a\n\nfun Host(content: @Composable () -> Unit) {\n}\n\nfun plain() { val x = LocalDate.now() }\n"}
+        self.assertNotIn("clock-in-composable", rules(files))
+
+    def test_a_function_without_a_body_does_not_take_the_next_ones(self):
+        files = {"app/src/main/kotlin/com/example/app/ui/Page.kt":
+                 "package a\n\ninterface Screen {\n    @Composable\n    fun Content()\n}\n\nfun plain() { val x = LocalDate.now() }\n"}
+        self.assertNotIn("clock-in-composable", rules(files))
+
+    def test_a_mention_in_a_comment_or_a_string_is_not_a_read(self):
+        self.assertNotIn("clock-in-composable", rules(composable('    // LocalDate.now() is read in the ViewModel\n    Text("LocalDate.now()")')))
+
+    def test_the_suppression_on_the_line_or_the_one_before_allows_it(self):
+        self.assertNotIn("clock-in-composable", rules(composable(
+            '    // A ticking relative time\n    @Suppress("ClockInComposable")\n    val now = System.currentTimeMillis()')))
+        self.assertNotIn("clock-in-composable", rules(composable(
+            '    val now = System.currentTimeMillis() // @Suppress("ClockInComposable")')))
+
+    def test_the_suppression_on_the_function_covers_every_read_in_it(self):
+        header = '@Suppress("ClockInComposable")\n@Composable\nfun Ticker()'
+        self.assertNotIn("clock-in-composable", rules(composable(
+            "    var now = System.currentTimeMillis()\n    now = System.currentTimeMillis()", header)))
+        header = '// The clock is the point of this one\n@Composable\n@Suppress("ClockInComposable")\nfun Ticker()'
+        self.assertNotIn("clock-in-composable", rules(composable("    val now = System.currentTimeMillis()", header)))
+
+    def test_a_suppression_two_lines_before_does_not_cover_it(self):
+        self.assertIn("clock-in-composable", rules(composable(
+            '    @Suppress("ClockInComposable")\n    val a = 1\n    val now = System.currentTimeMillis()')))
+
+    def test_tests_are_not_checked(self):
+        files = {"app/src/test/kotlin/com/example/app/ui/PageTest.kt":
+                 "package a\n\n@Composable\nfun Page() { val x = LocalDate.now() }\n"}
+        self.assertNotIn("clock-in-composable", rules(files))
+
+
+class UnseededRandomInPreviewTest(unittest.TestCase):
+    PREVIEW = "@Preview\n@Composable\nprivate fun PagePreview()"
+
+    def found(self, body):
+        return "unseeded-random-in-preview" in rules(composable(body, self.PREVIEW))
+
+    def test_unseeded_randomness_in_a_preview_is_found(self):
+        for use in ["Random.nextInt(10)", "Random.Default.nextBoolean()", "Random().nextInt()", "Math.random()",
+                    "UUID.randomUUID()", "listOf(1, 2).shuffled()", "list.random()", "(1..6).random()", "SecureRandom()"]:
+            self.assertTrue(self.found(f"    val x = {use}"), use)
+
+    def test_a_seeded_random_is_fine(self):
+        for use in ["Random(3).nextInt(10)", "listOf(1, 2).shuffled(Random(1))", "list.random(Random(7))", "java.util.Random(5).nextInt()"]:
+            self.assertFalse(self.found(f"    val x = {use}"), use)
+
+    def test_the_annotations_in_any_order_and_with_arguments_make_a_preview(self):
+        for header in ['@Composable\n@Preview(name = "x", widthDp = 100)\nfun P()', "@Preview\n@Composable\ninternal fun P()",
+                       "@PreviewLightDark\n@Composable\nfun P()"]:
+            self.assertIn("unseeded-random-in-preview", rules(composable("    val x = Random.nextInt()", header)), header)
+
+    def test_randomness_in_a_function_that_is_not_a_preview_is_fine(self):
+        self.assertNotIn("unseeded-random-in-preview", rules(composable("    val x = Random.nextInt()")))
+        self.assertNotIn("unseeded-random-in-preview", rules({"app/src/main/kotlin/a/Game.kt":
+                                                               "package a\n\nclass Game { val x = Random.nextInt() }\n"}))
+
+    def test_the_suppression_allows_it(self):
+        self.assertFalse(self.found('    @Suppress("UnseededRandomInPreview")\n    val x = Random.nextInt()'))

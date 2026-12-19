@@ -14,6 +14,11 @@ such as the Krillion WebView wrapper (no Compose, so no `@Preview`). It opts out
 hand; CI leaves those alone. `screenshots: manual` together with a `screenshot` package fails the job, so an app is one
 or the other. There is no other value: `manual` is the only thing the option can be.
 
+**A download that fails is retried.** Both renders run Robolectric, which downloads an Android jar from Maven Central the
+first time it runs, and the shared runners are sometimes rate limited there (`HTTP 429`). `scripts/gradle_retry.py` runs
+Gradle again after 30, 60 and 120 seconds (plus a random few) when the output shows a failed download, up to four runs in
+all. Any other failure is returned at once, so a real failure is never hidden or slowed down.
+
 **The app holds almost nothing for it**: the dependencies, the test and the Gradle setup live here, in
 [`scripts/screenshots/`](../scripts/screenshots), so a version bump reaches every app at once. The app only has its
 pages and its `screenshot` package.
@@ -73,7 +78,7 @@ private fun HomePageScreenshot() {
 
   So a file holds **nothing at the top level but private `@Preview` composables** without parameters, with the data and
   any helper inside the body. A top-level `val`, `object` or helper function, or a non-private declaration, would be a way
-  to share, and **fails the `screenshots` job** (`scripts/conventions/screenshots.py`).
+  to share, and **fails the `screenshots` job** (`checks/structure/screenshots.py`).
 - Mock data uses no network, Koin, ViewModel or clock. CI renders every screenshot in **inspection mode**
   (`LocalInspectionMode provides true`, as Android Studio does for a preview), so a page that skips Koin or video in a
   preview does the same in its screenshot: a screenshot does not wrap itself for that. Images from a URL (Coil) cannot

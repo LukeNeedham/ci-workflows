@@ -1,5 +1,6 @@
 """Tests for sync_apps.py. Run: python3 -m unittest discover -s tests"""
 
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -22,7 +23,7 @@ class SyncApp(unittest.TestCase):
         path.write_text(text)
 
     def test_a_new_app_gets_the_skill_the_callers_and_the_block(self):
-        changed = s.sync_app(self.dir)
+        changed = s.sync_app(self.dir, "kmp")
 
         self.assertIn(".claude/skills/lukeneedham-conventions/SKILL.md", changed)
         for name in s.CALLERS:
@@ -31,14 +32,91 @@ class SyncApp(unittest.TestCase):
         self.assertIn(s.BLOCK_BEGIN, claude)
         self.assertTrue(claude.startswith("# Instructions for Claude"))
 
+    def test_an_app_without_a_wishlist_gets_an_empty_one_and_an_app_with_items_is_left_alone(self):
+        self.assertEqual(["wishlist/.gitkeep"], s.sync_wishlist(self.dir))
+        self.assertTrue((self.dir / "wishlist" / ".gitkeep").is_file())
+        self.assertEqual([], s.sync_wishlist(self.dir), "a wishlist with a file in it is left alone")
+        (self.dir / "wishlist" / ".gitkeep").unlink()
+        self.write("wishlist/dark-mode.md", "Dark mode")
+        self.assertEqual([], s.sync_wishlist(self.dir))
+        self.assertFalse((self.dir / "wishlist" / ".gitkeep").exists())
+
+    def test_sync_app_creates_the_wishlist(self):
+        self.assertIn("wishlist/.gitkeep", s.sync_app(self.dir, "kmp"))
+
+    def test_a_kmp_app_gets_its_id_as_an_asset_in_the_source_set_it_has(self):
+        self.assertEqual(["app/src/main/assets/apphub-id.txt"], s.sync_app_id(self.dir, "my-app"))
+        self.assertEqual("my-app", (self.dir / "app/src/main/assets/apphub-id.txt").read_text())
+        self.assertEqual([], s.sync_app_id(self.dir, "my-app"))
+        self.assertEqual(["app/src/main/assets/apphub-id.txt"], s.sync_app_id(self.dir, "other"))
+
+        multiplatform = self.dir / "kmp"
+        (multiplatform / "app/src/androidMain").mkdir(parents=True)
+        self.assertEqual(["app/src/androidMain/assets/apphub-id.txt"], s.sync_app_id(multiplatform, "my-app"))
+
+    def test_only_a_kmp_app_gets_the_id(self):
+        s.sync_app(self.dir, "next-js", app_id="my-site")
+        self.assertFalse(list(self.dir.rglob("apphub-id.txt")))
+        s.sync_app(self.dir, "kmp", app_id="my-app")
+        self.assertEqual(1, len(list(self.dir.rglob("apphub-id.txt"))))
+
+    def test_every_entry_needs_a_unique_valid_id(self):
+        path = self.dir / "apps.json"
+        path.write_text('[{"repo": "o/a", "stack": "kmp", "id": "a"}, {"repo": "o/b", "stack": "kmp", "id": "a"}, {"repo": "o/c", "stack": "kmp"}, {"repo": "o/d", "stack": "kmp", "id": "Bad_Id"}]')
+        with self.assertRaises(SystemExit) as e:
+            s.load_apps(path)
+        message = str(e.exception)
+        self.assertIn("o/b: the id", message)
+        self.assertIn("o/c needs", message)
+        self.assertIn("o/d needs", message)
+        self.assertNotIn("o/a", message)
+
+    def test_an_app_gets_the_hooks_and_keeps_its_own_settings(self):
+        self.write(".claude/settings.json", '{"permissions": {"allow": ["Bash(ls)"]}, "hooks": {"PreToolUse": [{"matcher": "Bash", "hooks": [{"type": "command", "command": "mine.sh"}]}]}}')
+        changed = s.sync_hooks(self.dir, "kmp")
+
+        for name in ("require_conventions", "block_generated", "check_pr_json", "check_conventions"):
+            self.assertIn(f".claude/hooks/{name}.py", changed)
+        for name in ("conventions", "generated", "pr_json", "skill_read"):
+            self.assertIn(f".claude/checks/{name}.py", changed)
+        self.assertIn(".claude/settings.json", changed)
+        settings = json.loads((self.dir / ".claude/settings.json").read_text())
+        self.assertEqual({"allow": ["Bash(ls)"]}, settings["permissions"])
+        commands = lambda event: [h["command"] for e in settings["hooks"][event] for h in e["hooks"]]
+        self.assertEqual("mine.sh", commands("PreToolUse")[0], "the app's own hook stays")
+        self.assertTrue(any("--skill lukeneedham-conventions --ext .kt,.kts" in c for c in commands("PreToolUse")))
+        self.assertTrue(any("block_generated.py" in c for c in commands("PreToolUse")))
+        self.assertTrue(any("check_pr_json.py" in c for c in commands("PreToolUse")))
+        self.assertEqual(1, len(commands("Stop")))
+        self.assertTrue(commands("PostToolUse")[0].endswith("check_conventions.py\""))
+        self.assertEqual([], s.sync_hooks(self.dir, "kmp"), "a second run changes nothing")
+
+    def test_the_checks_are_mirrored_and_a_stray_file_goes(self):
+        s.sync_hooks(self.dir, "kmp")
+        stray = self.dir / ".claude/checks/old.py"
+        stray.write_text("x")
+        self.assertEqual([".claude/checks/old.py"], s.sync_checks(self.dir))
+        self.assertFalse(stray.exists())
+
+    def test_a_website_gets_no_kotlin_checker_and_loses_one_it_had(self):
+        s.sync_hooks(self.dir, "kmp")
+        s.sync_hooks(self.dir, "next-js")
+        settings = json.loads((self.dir / ".claude/settings.json").read_text())
+        self.assertNotIn("PostToolUse", settings["hooks"])
+        self.assertIn("--skill next-js-conventions", json.dumps(settings))
+
+    def test_the_block_tells_claude_to_read_the_conventions_first(self):
+        self.assertIn("read the `lukeneedham-conventions` skill", s.claude_block("kmp"))
+        self.assertIn("read the `next-js-conventions` skill", s.claude_block("next-js"))
+
     def test_a_second_run_changes_nothing(self):
-        s.sync_app(self.dir)
-        self.assertEqual([], s.sync_app(self.dir))
+        s.sync_app(self.dir, "kmp")
+        self.assertEqual([], s.sync_app(self.dir, "kmp"))
 
     def test_the_callers_are_copied_byte_for_byte_over_whatever_the_app_has(self):
         self.write(".github/workflows/trigger_on_pull_request.yml", "name: Old\nwith:\n  apk-path: old.apk\n")
 
-        changed = s.sync_callers(self.dir)
+        changed = s.sync_callers(self.dir, "kmp")
 
         self.assertIn(".github/workflows/trigger_on_pull_request.yml", changed)
         for name in s.CALLERS:
@@ -47,7 +125,7 @@ class SyncApp(unittest.TestCase):
     def test_the_callers_hold_no_settings(self):
         for path in sorted((TOOLS / "callers").glob("*.yml")):
             for line in path.read_text().splitlines():
-                self.assertNotRegex(line, r"^\s*#?\s*(apk-path|gradle-task|java-version|java-distribution|timezone|comment-header|asset-name):", path.name)
+                self.assertNotRegex(line, r"^\s*#?\s*(apk-path|gradle-task|java-version|java-distribution|timezone|asset-name):", path.name)
             self.assertNotRegex(path.read_text(), r"(?m)^\s*branches:", path.name)
 
     def test_a_caller_has_one_comment_saying_where_it_is_copied_from(self):
@@ -58,21 +136,107 @@ class SyncApp(unittest.TestCase):
                 comments, name)
 
     def test_every_app_gets_every_caller_including_the_release_one(self):
-        s.sync_callers(self.dir)
+        s.sync_callers(self.dir, "kmp")
         for name in ("trigger_on_pull_request.yml", "build_main.yml", "delete_prereleases.yml", "release.yml"):
             self.assertTrue((self.dir / ".github/workflows" / name).is_file(), name)
         self.assertEqual(sorted(p.name for p in (TOOLS / "callers").glob("*.yml")), sorted(s.CALLERS))
+
+    def test_a_caller_that_is_retired_is_deleted_from_the_app(self):
+        old = self.dir / ".github/workflows/check_session_link.yml"
+        old.parent.mkdir(parents=True, exist_ok=True)
+        old.write_text("old")
+        self.assertIn(".github/workflows/check_session_link.yml", s.sync_callers(self.dir, "kmp"))
+        self.assertFalse(old.exists())
 
     def test_the_skill_is_mirrored_and_stray_files_go(self):
         self.write(".claude/skills/lukeneedham-conventions/SKILL.md", "old")
         self.write(".claude/skills/lukeneedham-conventions/stray.md", "x")
 
-        changed = s.sync_skill(self.dir)
+        changed = s.sync_skills(self.dir, "kmp")
 
         self.assertIn(".claude/skills/lukeneedham-conventions/stray.md", changed)
         self.assertFalse((self.dir / ".claude/skills/lukeneedham-conventions/stray.md").exists())
         source = (TOOLS / "skills/lukeneedham-conventions/SKILL.md").read_text()
         self.assertEqual(source, (self.dir / ".claude/skills/lukeneedham-conventions/SKILL.md").read_text())
+
+    def test_every_skill_of_the_repo_is_mirrored_including_the_optional_ones(self):
+        self.assertEqual(["lukeneedham-conventions", "networking-setup"], s.skill_names("kmp"))
+        s.sync_skills(self.dir, "kmp")
+        for name in s.skill_names("kmp"):
+            source = (TOOLS / "skills" / name / "SKILL.md").read_text()
+            self.assertEqual(source, (self.dir / ".claude/skills" / name / "SKILL.md").read_text())
+
+    def test_the_networking_skill_says_when_it_is_for(self):
+        text = (TOOLS / "skills/networking-setup/SKILL.md").read_text()
+        self.assertTrue(text.startswith("---\nname: networking-setup\n"))
+        for needle in ("Optional", "INTERNET", "ktor", "coil-network-okhttp", "NetworkLogInterceptor()", "docs/networking.md"):
+            self.assertIn(needle, text)
+
+    def test_a_next_js_project_gets_its_own_skill_and_caller_and_nothing_of_the_android_apps(self):
+        changed = s.sync_app(self.dir, "next-js")
+
+        self.assertIn(".claude/skills/next-js-conventions/SKILL.md", changed)
+        self.assertEqual(["web_pr.yml"], sorted(p.name for p in (self.dir / ".github/workflows").iterdir()))
+        for name in s.NEXT_JS_CALLERS:
+            self.assertEqual(
+                (TOOLS / "callers/next-js" / name).read_bytes(), (self.dir / ".github/workflows" / name).read_bytes())
+        self.assertEqual(["next-js-conventions"], sorted(p.name for p in (self.dir / ".claude/skills").iterdir()))
+        claude = (self.dir / "CLAUDE.md").read_text()
+        self.assertIn("no Android app", claude)
+        self.assertIn("preview URL", claude)
+        self.assertIn("docs/readme-template-web.yml", claude)
+        self.assertNotIn("docs/readme-template.yml", claude)
+        self.assertNotIn("screenshot package", claude)
+        self.assertNotIn("XPageContent", claude)
+        self.assertEqual([], s.sync_app(self.dir, "next-js"), "a second run changes nothing")
+
+    def test_a_next_js_caller_has_one_comment_saying_where_it_is_copied_from(self):
+        for name in s.NEXT_JS_CALLERS:
+            comments = [l for l in (TOOLS / "callers/next-js" / name).read_text().splitlines() if "#" in l]
+            self.assertEqual(
+                [f"# Copied from LukeNeedham/ci-workflows (callers/next-js/{name}). Do not edit it here: change it there."], comments)
+
+    def test_the_next_js_callers_are_all_the_files_of_its_folder(self):
+        self.assertEqual(sorted(p.name for p in (TOOLS / "callers/next-js").glob("*.yml")), sorted(s.NEXT_JS_CALLERS))
+
+    def test_every_stack_names_skills_and_callers_that_exist(self):
+        self.assertEqual(["kmp", "next-js"], sorted(s.STACKS))
+        for stack, config in s.STACKS.items():
+            self.assertTrue(s.skill_names(stack), stack)
+            for name in config["caller_files"]:
+                self.assertTrue((s.callers_dir(stack) / name).is_file(), (stack, name))
+
+    def test_a_skill_belongs_to_the_stacks_that_list_it(self):
+        self.assertEqual(["lukeneedham-conventions", "networking-setup"], s.skill_names("kmp"))
+        self.assertEqual(["next-js-conventions"], s.skill_names("next-js"))
+
+    def test_there_is_no_default_stack(self):
+        for entry in ({"repo": "o/a"}, {"repo": "o/a", "stack": None}, {"repo": "o/a", "stack": "react"}, {"repo": "o/a", "stack": "KMP"}):
+            with self.assertRaises(ValueError, msg=entry) as e:
+                s.stack_of(entry)
+            self.assertIn("o/a", str(e.exception))
+            self.assertIn('"kmp"', str(e.exception))
+            self.assertIn('"next-js"', str(e.exception))
+        self.assertEqual("kmp", s.stack_of({"repo": "o/a", "stack": "kmp"}))
+
+    def test_nothing_is_synced_when_an_entry_has_no_valid_stack(self):
+        path = self.dir / "apps.json"
+        path.write_text('[{"name": "A", "repo": "o/a", "id": "a", "stack": "kmp"}, {"name": "B", "repo": "o/b", "id": "b"}, {"name": "C", "repo": "o/c", "id": "c", "stack": "x"}]')
+
+        with self.assertRaises(SystemExit) as e:
+            s.load_apps(path)
+
+        self.assertIn("o/b", str(e.exception))
+        self.assertIn("o/c", str(e.exception))
+        self.assertNotIn("o/a has", str(e.exception))
+
+    def test_the_real_apps_file_is_valid(self):
+        apps = s.load_apps()
+        self.assertTrue(any(a["stack"] == "next-js" for a in apps))
+
+    def test_the_pull_request_names_the_standard_of_the_stack(self):
+        self.assertIn("docs/next-js-app.md", s.pr_body(["CLAUDE.md"], "next-js"))
+        self.assertIn("docs/app-config.md", s.pr_body(["CLAUDE.md"], "kmp"))
 
     def test_the_old_copy_it_by_hand_line_becomes_the_block(self):
         self.write("CLAUDE.md", """# Instructions for Claude
@@ -83,7 +247,7 @@ class SyncApp(unittest.TestCase):
 - Another rule.
 """)
 
-        s.sync_claude_md(self.dir)
+        s.sync_claude_md(self.dir, "kmp")
 
         text = (self.dir / "CLAUDE.md").read_text()
         self.assertNotIn("Before starting work", text)
@@ -96,18 +260,18 @@ class SyncApp(unittest.TestCase):
                " See that repo's `docs/skill.md`.\n")
         self.write("CLAUDE.md", "# Instructions\n\n- Rule.\n\n" + old + "\n" + s.BLOCK_BEGIN + "\nstale\n" + s.BLOCK_END + "\n")
 
-        s.sync_claude_md(self.dir)
+        s.sync_claude_md(self.dir, "kmp")
 
         text = (self.dir / "CLAUDE.md").read_text()
         self.assertNotIn("Before starting work", text)
         self.assertEqual(1, text.count(s.BLOCK_BEGIN))
         self.assertIn("- Rule.\n\n" + s.BLOCK_BEGIN, text)
-        self.assertEqual([], s.sync_claude_md(self.dir))
+        self.assertEqual([], s.sync_claude_md(self.dir, "kmp"))
 
     def test_an_existing_block_is_replaced_not_added_again(self):
         self.write("CLAUDE.md", "# Instructions\n\n" + s.BLOCK_BEGIN + "\nstale\n" + s.BLOCK_END + "\n\n- Rule.\n")
 
-        s.sync_claude_md(self.dir)
+        s.sync_claude_md(self.dir, "kmp")
 
         text = (self.dir / "CLAUDE.md").read_text()
         self.assertEqual(1, text.count(s.BLOCK_BEGIN))
@@ -115,24 +279,34 @@ class SyncApp(unittest.TestCase):
         self.assertIn("- Rule.", text)
 
     def test_the_block_says_a_viewmodel_is_never_shared_between_pages(self):
-        s.sync_claude_md(self.dir)
+        s.sync_claude_md(self.dir, "kmp")
         self.assertIn("never shared between pages", (self.dir / "CLAUDE.md").read_text())
 
     def test_the_block_tells_claude_to_write_the_preview_with_every_composable(self):
-        s.sync_claude_md(self.dir)
+        s.sync_claude_md(self.dir, "kmp")
         text = (self.dir / "CLAUDE.md").read_text()
         self.assertIn("write its preview with it", text)
         self.assertIn("update its preview", text)
 
     def test_the_block_tells_claude_that_ci_checks_the_conventions(self):
-        s.sync_claude_md(self.dir)
+        s.sync_claude_md(self.dir, "kmp")
         text = (self.dir / "CLAUDE.md").read_text()
         self.assertIn("`conventions` job", text)
         self.assertIn("lint:ignore RULE-ID: reason", text)
 
     def test_the_block_tells_claude_the_readme_standard(self):
-        s.sync_claude_md(self.dir)
+        s.sync_claude_md(self.dir, "kmp")
         self.assertIn("docs/readme-template.yml", (self.dir / "CLAUDE.md").read_text())
+
+    def test_the_readme_source_of_a_website_is_reported_in_its_own_format(self):
+        self.assertEqual("readme.yml is missing", s.readme_note(self.dir, "next-js"))
+        self.write("readme.yml", (TOOLS / "docs/readme-template-web.yml").read_text())
+        self.write("package.json", "{}")
+        self.write("yarn.lock", "")
+        self.write("LICENSE", "Copyright (c) 2026 Luke Needham. All rights reserved.\n")
+        self.assertEqual("", s.readme_note(self.dir, "next-js"), "no screenshot package is asked of a website")
+        self.write("readme.yml", (TOOLS / "docs/readme-template.yml").read_text() + "\nscreenshots: manual\n")
+        self.assertIn("a website has no screenshots", s.readme_note(self.dir, "next-js"))
 
     def test_the_readme_source_is_reported_but_nothing_is_written(self):
         self.assertEqual("readme.yml is missing", s.readme_note(self.dir))
@@ -156,7 +330,7 @@ class SyncApp(unittest.TestCase):
         (self.dir / "app/src/debug/kotlin/x/screenshot").rmdir()
         self.write("readme.yml", (TOOLS / "docs/readme-template.yml").read_text() + "\nscreenshots: manual\n")
         self.assertEqual("", s.readme_note(self.dir))
-        s.sync_app(self.dir)
+        s.sync_app(self.dir, "kmp")
         self.assertFalse((self.dir / "README.md").exists())
 
 class Api(unittest.TestCase):
@@ -220,3 +394,11 @@ class Secret(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class PrLinkId(unittest.TestCase):
+    def test_the_block_names_the_ids_link_when_it_has_one_and_a_placeholder_when_not(self):
+        for stack in ("kmp", "next-js"):
+            self.assertIn("apphub/pr/my-app/<PR number>", s.claude_block(stack, "my-app"), stack)
+            self.assertNotIn("<id>", s.claude_block(stack, "my-app"), stack)
+            self.assertIn("apphub/pr/<id>/<PR number>", s.claude_block(stack), stack)

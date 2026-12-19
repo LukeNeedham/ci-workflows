@@ -63,6 +63,20 @@ class Comment(unittest.TestCase):
         self.assertIn("No preview changed", body)
         self.assertTrue(body.startswith(p.MARKER))
 
+    def test_the_changes_are_also_data_for_apphub(self):
+        import json
+        body = self.body(manifest("a" * 40, {"c.F.P": "1", "c.F.Q": "1"}), manifest("b" * 40, {"c.F.P": "2", "c.F.R": "1"}))
+        start = body.index("<!-- previews-data: ") + len("<!-- previews-data: ")
+        data = json.loads(body[start:body.index(" -->", start)])
+        self.assertEqual(
+            [{"name": "F · R", "kind": "new", "before": None, "after": "https://github.com/o/r/releases/download/br-1-1/c.F.R.png"},
+             {"name": "F · Q", "kind": "removed", "before": "https://github.com/o/r/releases/download/previews-main/c.F.Q.png", "after": None},
+             {"name": "F · P", "kind": "modified",
+              "before": "https://github.com/o/r/releases/download/previews-main/c.F.P.png",
+              "after": "https://github.com/o/r/releases/download/br-1-1/c.F.P.png"}],
+            data,
+        )
+
     def test_shows_before_and_after(self):
         body = self.body(manifest("a" * 40, {"c.F.P": "1", "c.F.Q": "1"}),
                          manifest("b" * 40, {"c.F.P": "2", "c.F.R": "1"}))

@@ -1,13 +1,12 @@
 #!/usr/bin/env python3
-"""The logic of the PR build and cleanup workflows (android_pr_build.yml, android_pr_cleanup.yml): the pre-release
-that holds a pull request's APK, its tag, and the sticky comment that links to it.
+"""The logic of the PR build and cleanup workflows (android_pr_build.yml and the cleanup job of android_pr.yml): the pre-release
+that holds a pull request's APK and its tag (the description of the PR links to it: pr_description.py).
 
-    python3 pr_releases.py stale      --repo R --pr N --header H --timezone TZ --sha SHA
     python3 pr_releases.py meta       --timezone TZ --apk-path P --branch B --run-number N --run-attempt A
     python3 pr_releases.py superseded --repo R --pr N --sha SHA
     python3 pr_releases.py cleanup    --branch B
 
-`stale`, `meta` and `superseded` set step outputs. `cleanup` and the `gh` calls use GH_TOKEN and GH_REPO.
+`meta` and `superseded` set step outputs. `cleanup` and the `gh` calls use GH_TOKEN and GH_REPO.
 
 The tag scheme is `<clean branch>-<run number>-<run attempt>`: `release_tag` makes it, and `is_build_tag` recognises
 it again in the cleanup, so the two cannot drift apart.
@@ -25,8 +24,6 @@ from zoneinfo import ZoneInfo
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from ghactions import output
-
-APK_LINK = re.compile(r"https://github\.com/[^ )\n]+/releases/download/[^ )\n]+\.apk")
 
 
 def clean_branch(raw):
@@ -50,19 +47,6 @@ def now(timezone):
 
 def gh(*args):
     return subprocess.run(["gh", *args], capture_output=True, text=True)
-
-
-def stale(repo, pr, header, timezone, sha):
-    """The outputs for the comment that says a build is on its way, and the link of the previous APK, kept in it."""
-    output("short-sha", sha[:7])
-    output("time", now(timezone))
-    # The sticky comment action embeds this marker in the comment it manages
-    marker = f"Sticky Pull Request Comment{header} "
-    jq = f".[] | select(.body | contains({json.dumps(marker)})) | .body"
-    result = gh("api", "--paginate", f"repos/{repo}/issues/{pr}/comments", "--jq", jq)
-    match = APK_LINK.search(result.stdout)
-    output("old-url", match.group(0) if match else "")
-    return 0
 
 
 def meta(timezone, apk_path, branch, run_number, run_attempt):
@@ -103,9 +87,6 @@ def cleanup(branch):
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     commands = parser.add_subparsers(dest="command", required=True)
-    p = commands.add_parser("stale")
-    for name in ("repo", "pr", "header", "timezone", "sha"):
-        p.add_argument(f"--{name}", required=True)
     p = commands.add_parser("meta")
     for name in ("timezone", "apk-path", "branch", "run-number", "run-attempt"):
         p.add_argument(f"--{name}", required=True)
@@ -114,9 +95,7 @@ def main():
         p.add_argument(f"--{name}", required=True)
     commands.add_parser("cleanup").add_argument("--branch", required=True)
     a = parser.parse_args()
-    if a.command == "stale":
-        code = stale(a.repo, a.pr, a.header, a.timezone, a.sha)
-    elif a.command == "meta":
+    if a.command == "meta":
         code = meta(a.timezone, a.apk_path, a.branch, a.run_number, a.run_attempt)
     elif a.command == "superseded":
         code = superseded(a.repo, a.pr, a.sha)

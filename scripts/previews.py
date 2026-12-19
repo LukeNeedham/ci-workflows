@@ -8,8 +8,8 @@
 
 `render` renders every preview of the app to app/build/previews/ (AllPreviewsTest); it fails if any preview cannot be
 rendered, so a PR cannot be merged with one that does not render. `publish-main` keeps the images of main as the assets of the pre-release `previews-main`.
-`pr` uploads all the images of a PR build to the pre-release TAG of that build and comments on the PR with the previews
-that differ from main's. `refresh` redoes that comment for every open PR into BASE, after main moved. Uses GH_TOKEN.
+`pr` uploads all the images of a PR build to the pre-release TAG of that build (the description shows the previews that
+differ from main's: pr_description.py). `refresh` writes the description again of every open PR into BASE, after main moved. Uses GH_TOKEN.
 """
 
 import argparse
@@ -24,7 +24,9 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
+from gradle_retry import run_gradle
 from pr_releases import is_build_tag
+import pr_description
 
 SCREENSHOTS = HERE / "screenshots"
 MAIN_TAG = "previews-main"
@@ -114,6 +116,12 @@ def comment_body(repo, pr_tag, head, base, main_sha_now=None):
                 images = ([image(repo, MAIN_TAG, name)] if before else []) + ([image(repo, pr_tag, name)] if after else [])
                 caption = name.rpartition(".")[2] + (" (main → this PR)" if before and after else "")
                 lines += ["", f"**{caption}**", "", " ".join(images)]
+    # What AppHub reads: every change, with the image of main and of the PR (the text above shows at most MAX_SHOWN)
+    lines.append(pr_description.data_comment("previews-data", (
+        [{"name": short_name(n), "kind": "new", "before": None, "after": asset_url(repo, pr_tag, n)} for n in added]
+        + [{"name": short_name(n), "kind": "removed", "before": asset_url(repo, MAIN_TAG, n), "after": None} for n in removed]
+        + [{"name": short_name(n), "kind": "modified", "before": asset_url(repo, MAIN_TAG, n), "after": asset_url(repo, pr_tag, n)}
+           for n in changed])))
     if hidden:
         lines += ["", "Not shown: " + ", ".join(f"`{short_name(n)}`" for n in hidden)]
     lines += ["", f"All of this PR's previews are assets of its [build release]"
@@ -159,16 +167,6 @@ def read_manifest(repo, tag):
         return None
 
 
-def upsert_comment(repo, pr, body):
-    """Edits the comment of ours on the PR (found by its marker), or posts it."""
-    jq = f'.[] | select(.body | contains("{MARKER}")) | .id'
-    ids = gh("api", "--paginate", f"repos/{repo}/issues/{pr}/comments", "--jq", jq).stdout.split()
-    if ids:
-        gh("api", "-X", "PATCH", f"repos/{repo}/issues/comments/{ids[0]}", "-f", f"body={body}")
-    else:
-        gh("api", "-X", "POST", f"repos/{repo}/issues/{pr}/comments", "-f", f"body={body}")
-
-
 # ---------------------------------------------------------------------------------------------------
 # Commands
 # ---------------------------------------------------------------------------------------------------
@@ -183,7 +181,7 @@ def render(app_dir, gradle_args):
     """Renders every preview into app/build/previews/. Returns the exit code."""
     rendered = app_dir / "app" / "build" / "previews"
     shutil.rmtree(rendered, ignore_errors=True)
-    result = subprocess.run(
+    result = run_gradle(
         [str(app_dir / "gradlew"), "testDebugUnitTest", "--tests", "*AllPreviewsTest",
          "--init-script", str(SCREENSHOTS / "screenshots.init.gradle"),
          f"-Pscreenshots.sources={SCREENSHOTS / 'test'}", "-Ppreviews.allowEmpty=true", *gradle_args],
@@ -224,11 +222,6 @@ def publish_main(repo, sha, app_dir):
     return 0
 
 
-def pr_comment(repo, pr, tag, head, base_branch):
-    base = read_manifest(repo, MAIN_TAG)
-    upsert_comment(repo, pr, comment_body(repo, tag, head, base, main_sha_now=current_sha(repo, base_branch)))
-
-
 def current_sha(repo, branch):
     result = gh("api", f"repos/{repo}/commits/{branch}", "--jq", ".sha", check=False)
     return result.stdout.strip() or None
@@ -238,7 +231,6 @@ def publish_pr(repo, pr, tag, sha, app_dir, base_branch):
     out = images_dir(app_dir)
     head = manifest_of(out, sha)
     upload(repo, tag, out, head)
-    pr_comment(repo, pr, tag, head, base_branch)
     return 0
 
 
@@ -254,8 +246,8 @@ def refresh(repo, base_branch):
         head = read_manifest(repo, latest)
         if head is None:
             continue
-        print(f"Refreshing the previews of PR #{pr['number']} ({latest})")
-        pr_comment(repo, pr["number"], latest, head, base_branch)
+        print(f"Refreshing the description of PR #{pr['number']} ({latest})")
+        pr_description.regenerate(repo, pr["number"], pr["head"]["ref"], pr["head"]["sha"])
     return 0
 
 

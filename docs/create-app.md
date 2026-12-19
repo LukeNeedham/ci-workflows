@@ -1,6 +1,6 @@
-# Creating an app repo
+# Creating a project repo
 
-A new app repo is created and set up with no LLM. Claude cannot create repos (the integration gets a 403), so this
+A new project repo (an app or a website) is created and set up with no LLM. Claude cannot create repos (the integration gets a 403), so this
 replaces creating the repo by hand in the browser. It is split in two, so that **this repo holds no token that can create
 repos**:
 
@@ -9,6 +9,19 @@ repos**:
 2. **The setup of the repo is done here**, by **[`new_app.yml`](../.github/workflows/new_app.yml)**, which runs
    [`scripts/new_app.py`](../scripts/new_app.py) with the secrets this repo already has for the [sync](sync.md). The caller
    starts it, from the Actions tab or with the dispatch API, with *resume* on, as the repo is there already.
+
+## The stack
+
+**The caller says what kind of project it is**, with the input `stack`, which is required and has no default (the same two
+values as in [`apps.json`](../apps.json), [sync.md](sync.md#appsjson)):
+
+| `stack` | What the first commit holds | Left to do |
+|---|---|---|
+| `kmp` | The first sync and the Android app below | The Claude GitHub App |
+| `next-js` | The first sync of the stack (`next-js-conventions`, `web_pr.yml`, the `CLAUDE.md` block) and the minimal site of [`templates/next-js/`](../templates/next-js) with a `yarn.lock` made on the spot ([next-js-app.md](next-js-app.md)): no Android app, no Gradle, no shared library. **Then the site is set up on Vercel** (the project, connected to the repo, and previews without a login: [next-js-app.md](next-js-app.md#vercel-setup)) | The Claude GitHub App. And the Vercel setup, if this repo has no `VERCEL_TOKEN` |
+
+A dispatch without a valid `stack` fails at once with the values it takes, so an old caller cannot create the wrong kind of
+project. The stack is also written into the project's entry in `apps.json`. The rest of this page is the `kmp` app unless it says otherwise.
 
 ## What it does
 
@@ -47,10 +60,12 @@ In this order. Every step can be repeated, so a run that stopped half way is fin
 
    The app of the templates has:
    - **the dependencies of the architecture** in `gradle/libs.versions.toml` and `app/build.gradle.kts`. In `commonMain`: Compose
-     Multiplatform, Navigation 3 (the JetBrains artifacts) and the lifecycle, Koin, Coil 3, `kotlinx.serialization`, Ktor, the
+     Multiplatform, Navigation 3 (the JetBrains artifacts) and the lifecycle, Koin, Coil 3, `kotlinx.serialization`, the
      coroutines, `kotlinx-datetime` and the shared library. In `androidMain`, as they are not for every target: activity-compose,
-     Koin's Android part, Room (with KSP, `kspAndroid`), DataStore, Media3, the OkHttp engines of Coil and Ktor and the coroutines'
-     Android part; they move to the source set of the targets that have them. Release builds are minified, with the keep rules
+     Koin's Android part, Room (with KSP, `kspAndroid`), DataStore, Media3 and the coroutines'
+     Android part. The shared library's version is the `common` entry of `gradle/libs.versions.toml` (`libs.common`), the one place
+     the [bump of `common`](bump-common.md) looks. There is no Ktor, no OkHttp engine and no `INTERNET` permission: the optional skill
+     [`networking-setup`](../skills/networking-setup/SKILL.md) adds them to an app that needs the network; they move to the source set of the targets that have them. Release builds are minified, with the keep rules
      (`proguard-rules.pro`);
    - **`App`** and **`MainActivity`**, as above;
    - **the shell of [app-shell.md](app-shell.md)**: `Root` (`AppTheme`, `ProvideDebugSettings`, `AppNavigation()`),
@@ -105,6 +120,7 @@ and a name that is taken (a repo, or an entry of `apps.json`), unless *resume* i
 |---|---|---|
 | `SYNC_TOKEN` | The first commit, the secret, and the line of `apps.json` | The token of [sync.md](sync.md#the-token-one-time-setup): Contents, Workflows and Secrets on **All repositories**, which covers a repo made later; Contents on this repo. **It is not given the power to create repos** |
 | `GENERATED_COMMIT_TOKEN` | Handed on to the new app | Already there for the sync |
+| `VERCEL_TOKEN`, `VERCEL_TEAM_ID` | *Optional, `next-js` only.* Setting the website up on Vercel | [next-js-app.md](next-js-app.md#vercel-setup). Without the token the step is skipped and said so in the run summary |
 | `NEW_APP_TOKEN` | *Optional.* Creating the repo from the workflow | Only for running the workflow by hand without making the repo first. Left out, the workflow needs the repo to exist. A token that can create repos is better kept off this repo: a caller that makes the repo itself does not need it |
 
 **Outside this repo**, the caller has two tokens:
@@ -137,8 +153,8 @@ account: keep it with the caller, not in this repo.
 ## Running it yourself
 
 ```
-NEW_APP_TOKEN=... SYNC_TOKEN=... GENERATED_COMMIT_TOKEN=... python3 scripts/new_app.py LyricTutor [--private] [--resume]
-python3 scripts/new_app.py LyricTutor --dry-run        # check the name, change nothing
+NEW_APP_TOKEN=... SYNC_TOKEN=... GENERATED_COMMIT_TOKEN=... python3 scripts/new_app.py LyricTutor --stack kmp [--private] [--resume]
+python3 scripts/new_app.py MySite --stack next-js --dry-run   # check the name and the stack, change nothing
 python3 -m unittest discover -s tests                  # the tests (need pyyaml; `keytool` for the keystore test)
 ```
 
@@ -147,7 +163,7 @@ Without `NEW_APP_TOKEN` the repo has to exist: pass `--resume`.
 ## Starting the dispatch from another program
 
 `POST /repos/LukeNeedham/ci-workflows/actions/workflows/new_app.yml/dispatches` with `{"ref": "main", "inputs": {"name":
-"LyricTutor", "resume": "true"}}` (inputs are strings) and a token that may write Actions on this repo. It answers `204`
+"LyricTutor", "stack": "kmp", "resume": "true"}}` (inputs are strings) and a token that may write Actions on this repo. It answers `204`
 with no run id: the run is found in
 `GET /repos/LukeNeedham/ci-workflows/actions/workflows/new_app.yml/runs?event=workflow_dispatch`, newest first, by its
 `display_title`, which is `New App <name>` (the `run-name` of the workflow). A caller that may start the same app twice

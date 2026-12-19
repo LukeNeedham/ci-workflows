@@ -1,0 +1,55 @@
+name: Bump common
+
+# Opens, in every kmp app of apps.json, a PR that bumps the `common` library to the NEWEST published version (always: it is
+# not an input, so a run can never bump to an older one), when that update is
+# non-breaking (same major version, 1.0.0 or later). Its PRs/bump/common/pr.json says "automerge": true, so the app's PR workflow merges it
+# once every job has passed. Breaking updates are listed in the run summary and left to a person. The logic is
+# scripts/bump_common.py; see docs/bump-common.md. Needs the secret SYNC_TOKEN (docs/sync.md).
+#
+# library_release.yml calls this after a release. By hand: Actions > Bump common > Run workflow.
+
+on:
+  workflow_call:
+    inputs:
+      apps:
+        type: string
+        default: ''
+      force:
+        type: boolean
+        default: false
+  workflow_dispatch:
+    inputs:
+      apps:
+        description: Only these apps, comma-separated names or repos. Empty bumps all
+        type: string
+        default: ''
+      force:
+        description: Also make the updates that are breaking (the first 1.0.0, a new major version)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  bump:
+    runs-on: ubuntu-latest
+    # One run at a time: two would push the same branches
+    concurrency:
+      group: bump-common
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+
+      - run: pip install --quiet pyyaml pynacl
+
+      - name: Bump the apps
+        env:
+          SYNC_TOKEN: ${{ secrets.SYNC_TOKEN }}
+          APPS: ${{ inputs.apps }}
+          FORCE: ${{ inputs.force }}
+        run: |
+          args=()
+          if [ -n "$APPS" ]; then args+=(--apps "$APPS"); fi
+          if [ "$FORCE" = true ]; then args+=(--force); fi
+          python3 scripts/bump_common.py "${args[@]}"

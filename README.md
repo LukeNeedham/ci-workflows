@@ -5,12 +5,12 @@ the real logic lives here, so a fix made once reaches every project.
 
 | Workflow | What it does | Runs when |
 |---|---|---|
-| [`android_pr.yml`](.github/workflows/android_pr.yml) | **The whole PR flow in one call**: runs the build while the PR is open and the cleanup when it closes | PR opened, pushed to, or closed |
-| [`android_pr_build.yml`](.github/workflows/android_pr_build.yml) | *Building block.* Builds the debug APK, publishes it as a pre-release, keeps one sticky PR comment up to date | PR opened or pushed to |
-| [`android_pr_cleanup.yml`](.github/workflows/android_pr_cleanup.yml) | *Building block.* Deletes the PR's build pre-releases and tags | PR closed |
+| [`android_pr.yml`](.github/workflows/android_pr.yml) | **The whole PR flow in one call**: runs the build and the generated PR description while the PR is open and the cleanup of its build releases when it closes | PR opened, pushed to, or closed |
+| [`android_pr_build.yml`](.github/workflows/android_pr_build.yml) | *Building block.* Builds the debug APK, publishes it as a pre-release, keeps the generated PR description up to date | PR opened or pushed to |
 | [`android_main_build.yml`](.github/workflows/android_main_build.yml) | On every push to **main**, builds the debug APK (kept as the rolling pre-release `main-build`) and renders the previews | Push to main, or by hand, from the caller |
 | [`android_release.yml`](.github/workflows/android_release.yml) | Publishes a **permanent, signed release** (tag + APK) | Run by hand, from the caller |
-| [`sync_apps.yml`](.github/workflows/sync_apps.yml) | Opens a PR in every app of [`apps.json`](apps.json) that keeps its skill, all the callers and `CLAUDE.md` block in line with this repo ([docs/sync.md](docs/sync.md)) | Change here, weekly, or by hand |
+| [`sync_apps.yml`](.github/workflows/sync_apps.yml) | Opens a PR in every app of [`apps.json`](apps.json) that keeps its skill, its callers (the ones of its `stack`: `kmp` or `next-js`) and `CLAUDE.md` block in line with this repo ([docs/sync.md](docs/sync.md)) | Change here, weekly, or by hand |
+| [`bump_common.yml`](.github/workflows/bump_common.yml) | Opens (or updates) one auto-merge PR per `kmp` app that bumps `common` to a release, when the update is non-breaking ([docs/bump-common.md](docs/bump-common.md)) | After a Library Release, or by hand |
 | [`new_app.yml`](.github/workflows/new_app.yml) | Sets up a new app repo (made by the caller, with its own token): a first commit with a project that builds, the secret and the `apps.json` entry ([docs/create-app.md](docs/create-app.md)) | By hand, or the New app button of AppHub |
 | [`delete_prereleases.yml`](.github/workflows/delete_prereleases.yml) | Deletes **all** pre-releases and tags in the repo | Run by hand |
 
@@ -48,16 +48,17 @@ MVVM). Read it first when starting any new app. The repo itself is made by [docs
 
 Every app keeps its README content in a handwritten `readme.yml`; CI renders `README.md` from it in one layout
 (icon, name, description, links, getting started as a user and as a developer, license and so on), so the layout is
-enforced from here: **[docs/readme.md](docs/readme.md)**, skeleton in [docs/readme-template.yml](docs/readme-template.yml).
+enforced from here: **[docs/readme.md](docs/readme.md)**, skeleton in [docs/readme-template.yml](docs/readme-template.yml). A website
+has the same, with a smaller layout of its own ([skeleton](docs/readme-template-web.yml)).
 
 ## Pages
 
 Every page of every app is an `XPage` (gets the ViewModel and the navigation, no UI) plus an `internal`, stateless
 `XPageContent` (all the UI, with the previews): **[docs/pages.md](docs/pages.md)**, including how to migrate an existing
 app. The activity, `Root` and the navigation around them are in **[docs/app-shell.md](docs/app-shell.md)**, for new apps
-and for migrating existing ones. The README screenshots are rendered from them by CI: [docs/screenshots.md](docs/screenshots.md). A PR comment shows the previews it changed: [docs/previews.md](docs/previews.md).
+and for migrating existing ones. The README screenshots are rendered from them by CI: [docs/screenshots.md](docs/screenshots.md). The generated PR description shows the previews it changed: [docs/previews.md](docs/previews.md).
 
-The architecture and naming rules (Koin modules only wire, no `AndroidViewModel`, acronyms are ordinary words in camel case) and the page, ViewModel, sheet, preview and screenshot rules are all checked by the one `conventions` job of every PR: [docs/lint.md](docs/lint.md).
+The architecture and naming rules (Koin modules only wire, no `AndroidViewModel`, no androidx `viewModel()`, acronyms are ordinary words in camel case) and the page, ViewModel, UiState, sheet, preview, top-level function and screenshot rules are all checked by the one `conventions` job of every PR: [docs/conventions-check.md](docs/conventions-check.md).
 
 ## Setting up a project
 
@@ -92,7 +93,7 @@ cleanup. Everything else (`opened`, `reopened`, `synchronize`) runs the build. A
 (`workflow_dispatch`) builds.
 
 **What the PR sees.** First a comment with the AppHub link, posted once as soon as the job starts and never
-edited (`### 📲 AppHub`, then a link to `https://www.lukeneedham.com/apphub/pr/<repo name>/<number>`, the PR's
+edited (`### 📲 AppHub`, then a link to `https://www.lukeneedham.com/apphub/pr/<id>/<number>`, the PR's
 page in the AppHub app). Then one build comment, edited in place as the build progresses, always with the same
 layout (a heading with the state's emoji, then a bullet list):
 

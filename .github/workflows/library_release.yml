@@ -5,16 +5,22 @@ name: Library Release
 # Versions are immutable: publishing one that already exists fails.
 #
 # One-time setup: Settings > Pages > Source: "Deploy from a branch", branch gh-pages, folder /(root).
-# Run by hand, with the version as major.minor.patch. It also tags the commit as common-<version>
-# and makes a GitHub release for it.
+# Run by hand with the kind of release: patch, minor or major (semver, docs/bump-common.md). The version is the next one
+# after the latest common-<version> tag; "version" sets it by hand instead (the first 1.0.0). It also tags the commit as
+# common-<version> and makes a GitHub release for it. Then bump_common.yml opens the PRs that bump the apps.
 
 on:
   workflow_dispatch:
     inputs:
+      bump:
+        description: 'Kind of release: patch and minor are non-breaking (the apps are bumped by auto-merge PRs), major is breaking'
+        type: choice
+        options: [patch, minor, major]
+        default: minor
       version:
-        description: 'Version as major.minor.patch, e.g. 0.1.0'
+        description: 'Only to set the version by hand, as major.minor.patch (e.g. 1.0.0). Empty: the next one after the latest release'
         type: string
-        required: true
+        default: ''
 
 permissions:
   contents: write
@@ -25,15 +31,19 @@ concurrency:
 
 jobs:
   release:
+    outputs:
+      version: ${{ steps.version.outputs.version }}
     # macOS so the iOS targets are built on a Mac, as Kotlin recommends for publishing them.
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
 
-      - name: Check the version
+      - name: Work out the version
+        id: version
         env:
+          BUMP: ${{ inputs.bump }}
           VERSION: ${{ inputs.version }}
-        run: python3 scripts/library_release.py check-version --version "$VERSION"
+        run: python3 scripts/library_release.py resolve-version --bump "$BUMP" --version "$VERSION"
 
       - name: Make sure the gh-pages branch exists
         run: python3 scripts/library_release.py ensure-gh-pages
@@ -45,7 +55,7 @@ jobs:
 
       - name: Refuse to overwrite a published version
         env:
-          VERSION: ${{ inputs.version }}
+          VERSION: ${{ steps.version.outputs.version }}
         run: python3 scripts/library_release.py check-unpublished --version "$VERSION"
 
       - uses: actions/setup-java@v4
@@ -59,7 +69,7 @@ jobs:
 
       - name: Publish into the repository checkout
         env:
-          VERSION: ${{ inputs.version }}
+          VERSION: ${{ steps.version.outputs.version }}
         run: >
           ./gradlew
           :common:publishAllPublicationsToStaticRepoRepository
@@ -69,15 +79,22 @@ jobs:
       - name: Push the repository
         working-directory: pages
         env:
-          VERSION: ${{ inputs.version }}
+          VERSION: ${{ steps.version.outputs.version }}
         run: python3 "$GITHUB_WORKSPACE/scripts/library_release.py" push --version "$VERSION"
 
       - name: Tag it and make the release
         env:
           GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ inputs.version }}
+          VERSION: ${{ steps.version.outputs.version }}
         run: >
           gh release create "common-$VERSION"
           --target "$GITHUB_SHA"
           --title "common $VERSION"
           --generate-notes
+
+  # Opens the auto-merge PRs that bump the apps. A major release is breaking, so it is left to a person
+  bump_apps:
+    needs: release
+    if: inputs.bump != 'major' && !endsWith(needs.release.outputs.version, '.0.0')
+    uses: ./.github/workflows/bump_common.yml
+    secrets: inherit

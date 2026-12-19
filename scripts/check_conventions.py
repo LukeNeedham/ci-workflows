@@ -1,17 +1,28 @@
 #!/usr/bin/env python3
-"""Checks the Kotlin code of an app against the conventions of the docs (docs/lint.md).
+"""The `conventions` job of every app: checks the Kotlin code of an app against the rules of checks/conventions.py.
 
     python3 check_conventions.py [APP_DIR]
 
-The one entry point of the checks that CI runs in the `conventions` job of every PR: the Koin and naming rules, the page,
-ViewModel, UiState, sheet and preview rules, and the screenshot package. The rules are in scripts/conventions/, one module
-for each group, on the shared scanner and context of scan.py and core.py. Prints an error annotation (file, line, rule id)
-for each violation and a summary, and exits 1 if there is any.
+Prints every violation as `path:line: [rule] message` (as a GitHub annotation when run by GitHub Actions) and exits 1 if there is any.
+The rules are in docs/conventions-check.md; this is only the command line of them.
 """
 
+import os
 import sys
+from pathlib import Path
 
-from conventions.core import main
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from checks import conventions
+
+
+def main():
+    violations = conventions.check(sys.argv[1] if len(sys.argv) > 1 else ".")
+    for v in violations:
+        print(conventions.format_violation(v, os.environ.get("GITHUB_ACTIONS") == "true"))
+    if violations:
+        print(f"\n{len(violations)} violation(s) of the conventions (docs/conventions-check.md)")
+    sys.exit(1 if violations else 0)
+
 
 if __name__ == "__main__":
-    sys.exit(main())
+    main()

@@ -1,8 +1,8 @@
 name: Android PR
 
 # Reusable workflow: the whole PR flow in one call. Builds and comments on the PR while it is open,
-# and cleans up its build releases when it is closed. It simply picks android_pr_build.yml or
-# android_pr_cleanup.yml from the event, so a project needs one caller job instead of two. Nothing runs for a
+# and cleans up its build releases when it is closed. It picks the build or the cleanup
+# from the event, so a project needs one caller job instead of two. Nothing runs for a
 # PR that targets a branch other than main, or that changes no Android source file (only docs, Markdown or the Claude skill; see config).
 #
 # Caller: callers/trigger_on_pull_request.yml. It has no settings: every app is built the same way.
@@ -29,7 +29,6 @@ jobs:
       java-version: ${{ steps.config.outputs.java-version }}
       java-distribution: ${{ steps.config.outputs.java-distribution }}
       timezone: ${{ steps.config.outputs.timezone }}
-      comment-header: ${{ steps.config.outputs.comment-header }}
     steps:
       - id: config
         uses: LukeNeedham/ci-workflows/.github/actions/app-config@main
@@ -90,9 +89,9 @@ jobs:
           echo "::error::Some previews could not be rendered: see the 'Render the previews' step of the build job"
           exit 1
 
-  # The architecture and naming rules of the docs, checked in the Kotlin code (docs/lint.md): the Koin and naming rules, the
-  # page, ViewModel, UiState, sheet and preview rules and the screenshot package. It reads the code and builds nothing, so it
-  # runs alongside the build and fails the PR with an annotation (file, line, rule id) on each violation.
+  # The architecture and naming rules of the docs, checked in the Kotlin code (docs/conventions-check.md): Koin modules only
+  # wire, KoinModules.kt and KoinQualifier.kt hold only their object, no AndroidViewModel, acronyms are ordinary words in camel
+  # case. It reads the code and builds nothing, so it runs alongside the build and fails the PR with an annotation on each line.
   conventions:
     needs: config
     if: needs.config.outputs.generate == 'true'
@@ -120,6 +119,43 @@ jobs:
         with:
           token: ${{ secrets.GENERATED_COMMIT_TOKEN }}
 
+  # The description of the PR is generated from PRs/<branch>/pr.json (docs/pr-description.md). When that file is missing or wrong,
+  # the description says what is wrong and this job fails, so that whoever watches CI sees it. The build goes on without it.
+  description:
+    needs: config
+    if: ${{ github.event_name == 'pull_request' && github.event.pull_request.state == 'open' }}
+    runs-on: ubuntu-latest
+    concurrency:
+      group: pr-description-${{ github.repository }}-${{ github.event.pull_request.number }}
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      # Every push, whether it is built or not (a push of only PRs/<branch>/pr.json is not): the text, the session link and the
+      # screenshots are made here, and the build and the changed previews are read from the checks and releases
+      - uses: LukeNeedham/ci-workflows/.github/actions/pr-description@main
+        with:
+          check: 'true'
+
+  # The description again, once the build is done: it is made from the checks, so the build is in it as it ended (succeeded, failed or
+  # cancelled), with its APK and previews. Nothing in the description depends on who writes it, so this job and the others agree.
+  # A run that a newer push replaced stays quiet: the newer run owns the description now.
+  description-final:
+    needs: [config, build]
+    if: ${{ always() && github.event_name == 'pull_request' && github.event.pull_request.state == 'open' && github.event.action != 'edited' && needs.config.outputs.generate == 'true' }}
+    runs-on: ubuntu-latest
+    concurrency:
+      group: pr-description-${{ github.repository }}-${{ github.event.pull_request.number }}
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: LukeNeedham/ci-workflows/.github/actions/pr-description@main
+        with:
+          skip-if-superseded: 'true'
+
   build:
     needs: config
     if: needs.config.outputs.generate == 'true'
@@ -130,42 +166,43 @@ jobs:
       java-version: ${{ needs.config.outputs.java-version }}
       java-distribution: ${{ needs.config.outputs.java-distribution }}
       timezone: ${{ needs.config.outputs.timezone }}
-      comment-header: ${{ needs.config.outputs.comment-header }}
 
   cleanup:
     needs: config
     if: needs.config.outputs.cleanup == 'true'
-    uses: LukeNeedham/ci-workflows/.github/workflows/android_pr_cleanup.yml@main
+    runs-on: ubuntu-latest
+    # Same group as the build job: closing the PR cancels a build still running for it, so that
+    # build cannot publish a release after this cleanup has already run.
+    concurrency:
+      group: android-pr-build-${{ github.repository }}-${{ github.event.pull_request.number || github.ref }}
+      cancel-in-progress: true
+    steps:
+      - uses: LukeNeedham/ci-workflows/.github/actions/ci-scripts@main
 
-  # Merges the PR that sync_apps.yml opens (its title starts with [auto-merge], see scripts/automerge.py) once every job
+      - name: Delete PR build releases
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RAW_BRANCH: ${{ github.head_ref }}
+        run: python3 "$CI_SCRIPTS/pr_releases.py" cleanup --branch "$RAW_BRANCH"
+
+  # Merges the PR that sync_apps.yml opens (its PRs/<branch>/pr.json says "automerge": true, see scripts/automerge.py) once every job
   # above has passed or been skipped: a failed or cancelled job leaves it open. It runs in the run that did the work, after
   # the jobs that commit the generated files, so it merges the branch with those commits. It uses the owner's token
   # (GENERATED_COMMIT_TOKEN): a merge made with the workflow token starts no workflow, so build_main.yml would not run on
   # the merged commit. Without the secret it only says so. automerge.py checks the PR again before it merges.
   automerge:
-    needs: [config, build, previews, conventions, screenshots, readme]
+    needs: [config, build, previews, conventions, screenshots, readme, description, description-final]
     if: >-
       ${{ !cancelled()
       && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled')
-      && github.event_name == 'pull_request' && github.event.action != 'closed'
-      && startsWith(github.event.pull_request.title, '[auto-merge]')
+      && github.event_name == 'pull_request' && github.event.action != 'closed' && github.event.action != 'edited'
       && github.event.pull_request.head.repo.full_name == github.repository }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
     steps:
-      - uses: LukeNeedham/ci-workflows/.github/actions/ci-scripts@main
-
-      - name: Merge the PR
-        shell: bash
-        env:
-          GH_TOKEN: ${{ secrets.GENERATED_COMMIT_TOKEN }}
-          REPO: ${{ github.repository }}
-          PR: ${{ github.event.pull_request.number }}
-          RUN_SHA: ${{ github.event.pull_request.head.sha }}
-        run: |
-          if [ -z "$GH_TOKEN" ]; then
-            echo "::notice::Not merged: this repo has no GENERATED_COMMIT_TOKEN secret (docs/sync.md)."
-            exit 0
-          fi
-          python3 "$CI_SCRIPTS/automerge.py" --repo "$REPO" --pr "$PR" --run-sha "$RUN_SHA"
+      - uses: LukeNeedham/ci-workflows/.github/actions/automerge@main
+        with:
+          token: ${{ secrets.GENERATED_COMMIT_TOKEN }}

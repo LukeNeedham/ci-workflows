@@ -14,7 +14,7 @@ composable in its own file, and a dialog or sheet is drawn by the `XPageContent`
 **Only an `XPage` requests a ViewModel.** Nothing else does: not `Router`, not a component, not a dialog or a sheet, and
 not `Root`. `Root` is the root composable of the app, not a page (it is not a destination of the navigation), so it has no
 `RootPageContent` and no `Route.Root`; when it is state driven it holds a `RootCoordinator` instead, a plain class and not a
-ViewModel ([app-shell.md](app-shell.md#a-state-driven-root)). The checks of [lint.md](lint.md) enforce this.
+ViewModel ([app-shell.md](app-shell.md#a-state-driven-root)). The checks of [conventions-check.md](conventions-check.md) enforce this.
 
 **The content of a bottom sheet is always its own composable, in its own file, with its own preview.** A sheet `XSheet` is only
 the container (the scrim, the surface and its drag handle, the animation, the insets), which is hard to preview. What it shows is
@@ -85,7 +85,7 @@ needed, or passes it to `XPageContent` as a plain parameter ([app-conventions.md
 ## Names and files
 
 **CI checks all of this** (and the ViewModel, UiState and preview rules of [app-conventions.md](app-conventions.md)): the
-`conventions` job fails a PR that breaks a rule, with the rule id on the line. The list is in [lint.md](lint.md).
+`conventions` job fails a PR that breaks a rule, with the rule id on the line. The list is in [conventions-check.md](conventions-check.md).
 
 - **One ViewModel per page, and it is never shared.** `HomeViewModel` belongs to `HomePage` and to no other page.
   **Shared ViewModels are not allowed, in any form**: not one ViewModel for a whole feature or flow (a

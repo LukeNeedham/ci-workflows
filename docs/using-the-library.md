@@ -416,8 +416,11 @@ Delete the crash button afterwards.
 
 ## Updating the library
 
-Change `common` in `gradle/libs.versions.toml` and sync. New versions come from running **Library
-Release**. A version is never overwritten, so an app's build is the same tomorrow as today.
+Change `common` in `gradle/libs.versions.toml` and sync: that entry is the only place the version lives, in every
+app, and the dependency is `implementation(libs.common)`, never a version written in a build file or in `buildSrc`.
+New versions come from running **Library Release**; a non-breaking one is bumped in every app by an auto-merge PR
+([bump-common.md](bump-common.md)), and only a major one needs you. A version is never overwritten, so an app's build
+is the same tomorrow as today.
 
 ## Troubleshooting
 

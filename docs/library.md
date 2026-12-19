@@ -7,11 +7,12 @@ uses, and the optional debug pages, so they are written once instead of copied b
 |---|---|
 | `Logger` | Logs to Logcat/the console **and** to a file on disk, so logs persist across restarts and crashes |
 | Crash handler | Catches every uncaught exception, writes it to disk with the last 50 log lines, then lets the app crash as normal |
-| `LogsPage`, `CrashesPage` | Read the saved logs and crashes back. Text is selectable, so it can be copied |
+| `LogsPage`, `CrashesPage` | Read the saved logs and crashes back. On the logs page, long press a line and drag to select whole lines (a tap then moves the end), and Copy copies them (or every line shown when none is selected); there is no text selection over the list, which crashed. Crash text is selectable |
 | `NetworkPage`, `NetworkLog` | Every HTTP call the app made since it started (method, URL, status, duration, request and response headers and bodies), newest first, each an expandable card. Kept in memory only (never written to disk, as headers and bodies can hold tokens), the newest 100 calls, bodies cut at 100,000 characters, and only recorded in debug builds. On Android an OkHttp interceptor, `NetworkLogInterceptor`, fills it (add it to the OkHttp client, or to the `engine { }` of a Ktor client on the OkHttp engine); other clients call `DebugKit.networkLog.record(NetworkEntry(...))` |
-| `DebugPage` | The library's own debug page: the app's package and current version (the application id and version name and code on Android, the bundle id and version on iOS, the page host on web), debug settings (animation speed, saved) and links to the logs, crashes and network pages. It shows only those; an app's own debug tools go on the app's own debug page, which links to this one |
+| `DebugPage` | The library's own debug page: the app's package and current version (the application id and version name and code on Android, the bundle id and version on iOS, the page host on web), debug settings (animation speed, saved), an "Open in AppHub" button (the app's AppHub page, `https://www.lukeneedham.com/apphub/app/<id>`; the app's AppHub `id` comes from `apps.json` and is written into the app by the sync as the asset `apphub-id.txt`, so there is nothing to configure, and the button is hidden without it; see [consuming-apps.md](consuming-apps.md#the-apphub-id)) and links to the logs, crashes and network pages. It shows only those; an app's own debug tools go on the app's own debug page, which links to this one |
 | `DebugButton` | A button that opens the debug page. Shows nothing unless debugging is enabled. Placed on the app's settings page, never as a floating button over the main page |
 | Animation speed | A debug setting (0.25x to 2x), saved to disk, that scales every animation duration |
+| `navForwardTransition()`, `navBackTransition()`, `navPredictiveBackTransition()` | The page transition of every app: a slide (new page in from the right, the old one a third of the width to the left; back is the reverse), 300 ms, scaled by the animation speed. Passed to the `NavDisplay`'s `transitionSpec`, `popTransitionSpec` and `predictivePopTransitionSpec`; generic in the scope type, so the library has no navigation dependency. Never a fade |
 | `ProvideDebugSettings` | The one composable that provides every debug setting to the UI as composition locals (`LocalDebugSettings`, `LocalAnimationSpeed`, ...), and the `DebugTheme` the pages are drawn with. An app that shows the debug pages wraps its content in it, whether or not it uses a setting yet |
 | `DebugTheme` | The colours and font family of the library's pages and button, passed by the app to `ProvideDebugSettings`. The library uses no Material and reads no app theme |
 
@@ -56,8 +57,9 @@ pages to the navigation.
 
 ## Releasing
 
-Run **Library Release** (Actions tab) with a version like `0.1.0`. It tests, publishes the
-artifacts to the `gh-pages` branch, and creates the release `common-0.1.0`. Pull requests that
+Run **Library Release** (Actions tab) and choose `patch`, `minor` or `major` ([semver](bump-common.md#versions)). It
+tests, publishes the artifacts to the `gh-pages` branch, and creates the release `common-<version>`; for a
+non-breaking release it then opens the [auto-merge PRs that bump the apps](bump-common.md). Pull requests that
 touch `common/` are checked by **Library CI**. A published version cannot be overwritten.
 
 One-time setup: Settings > Pages > Source "Deploy from a branch", branch `gh-pages`, folder `/ (root)`.

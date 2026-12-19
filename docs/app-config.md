@@ -14,7 +14,6 @@ get an option to differ from it.
 | Branch | `main`. PRs into any other branch are not built |
 | JDK | 17, Temurin |
 | Timezone of the timestamps | `Europe/Amsterdam` |
-| PR comment id | `<repo name, lower case>-app-link` |
 | Library | The shared library ([library.md](library.md)), with `DebugKit.init` called first thing and `Logger` used for logging. The debug pages are optional. An app that makes network calls adds `NetworkLogInterceptor()` to its HTTP client |
 | Workflow files | All callers of [`callers/`](../callers) in `.github/workflows/` ([setup.md](setup.md) documents each) |
 
@@ -35,18 +34,18 @@ app-icon check, no comment) when:
 
 - the PR targets a branch other than `main`. GitHub only lets the caller file filter triggers, so the callers start
   for every PR and the check happens here;
-- **no file the PR changes is an Android source file**: every file is under `docs/` or `.claude/` (the skill), or is a
+- **no file the PR changes is an Android source file**: every file is under `docs/`, `PRs/` (the files of the PR descriptions) or `.claude/` (the skill), or is a
   Markdown file outside a `src/` folder (Markdown under `src/` can be packaged as an asset or raw resource). The APK
   cannot differ. A single other file builds as usual. A renamed file counts at its old path too. `SKIPPED_PATHS` and
   `is_skipped_file` in `scripts/app_config.py` are the rule; to skip more, extend them;
 - **the push that started the run changed only files that CI generates** (`docs/screenshots/`, `README.md`,
-  `app-icon.png`, the README of the screenshot package): that is CI's own commit, which cannot change the APK.
+  `app-icon.png`, the README of the screenshot package, `PRs/`): that is CI's own commit or only the description of the PR, which cannot change the APK.
   `GENERATED_PATHS` in `scripts/app_config.py` is the list. This looks at the push (`github.event.before` to `after`),
   not at the whole PR, so a PR that also changes code skips only these commits. If the push cannot be listed (a
   force-push, say), the run builds. **It is skipped only if the commit before the push was built**
-  ([`scripts/was_built.py`](../scripts/was_built.py) reads the sticky comment of the PR, which names the commit of the latest build and
+  ([`scripts/was_built.py`](../scripts/was_built.py) reads the build block of the description of the PR, which names the commit of the latest build and
   whether it was cancelled): two pushes within seconds (yours, then CI's) can leave the first without a run, and it must not then be
-  skipped for being "under" a generated commit. If the comment cannot be read, the run builds.
+  skipped for being "under" a generated commit. If the description cannot be read, the run builds.
 
 ### Generated files are made for the commit that was built
 

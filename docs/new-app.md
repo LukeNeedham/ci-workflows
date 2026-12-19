@@ -41,7 +41,7 @@ then follow it, and tell the user about anything you skipped and why.
 | Thing | Use |
 |---|---|
 | Language | Kotlin, no Java |
-| Build | Gradle Kotlin DSL, version catalog in `gradle/libs.versions.toml`, Gradle wrapper |
+| Build | Gradle Kotlin DSL, Gradle wrapper, and **every** dependency and plugin in the version catalog `gradle/libs.versions.toml` (used as `libs.…`, never an inline version or `buildSrc`, see [app-conventions.md](app-conventions.md#every-dependency-is-in-the-version-catalog)) |
 | Versions | Match this repo: AGP `8.13.2`, Kotlin `2.2.21`, Gradle `8.14.3` (see `gradle/libs.versions.toml`, `gradle/wrapper/gradle-wrapper.properties`). Bump all three together |
 | `compileSdk` / `targetSdk` | 36 (the shared library needs 36) |
 | `minSdk` | 23 or higher (the shared library needs 23) |
@@ -111,11 +111,10 @@ details. In short, for a new app:
    ([sync.md](sync.md)): the callers are copied by hand only this once, so that the app's first PR has CI.
 3. `ci-workflows` is a public repo, so don't worry about access.
 
-Open a PR: CI first comments with an **AppHub** link (`https://www.lukeneedham.com/apphub/pr/<repo name>/<number>`,
+Open a PR (with any short body: **never write or edit the description by hand**, CI generates it from `PRs/<branch>/pr.json`, which you commit with the `session` link and the `description`, see [pr-description.md](pr-description.md)): CI puts an **AppHub** link at the top of the description (`https://www.lukeneedham.com/apphub/pr/<id>/<number>`,
 the PR's page in the AppHub app, where the build can be downloaded and installed), then builds the debug APK and
-comments with the APK link. The AppHub link depends only on the repo name and the PR number, so **paste it into the
-chat as soon as the PR is open** on a line of its own as `📦 [Open in AppHub](<link>)`, and at the top of the PR
-description, without waiting for the build, and not the APK link. If the build fails, read the log, fix it, push.
+adds the APK link to it. The AppHub link depends only on the app's AppHub id (`apps.json`; written in the app's `CLAUDE.md` block) and the PR number, so **paste it into the
+chat as soon as the PR is open** on a line of its own as `📦 [Open in AppHub](<link>)`, without waiting for the build, and not the APK link. If the build fails, read the log, fix it, push.
 
 ## 4. App icon
 
@@ -174,8 +173,14 @@ Defaults for a normal app. If the user asks for something else, do that instead.
   parameters (repositories, data sources, a small wrapper around the `Context` thing it needs) from Koin
   (`viewModelOf(::XViewModel)`, `koinViewModel()`). Nothing calls `viewModel()` with a factory by hand or an
   `appViewModel { }` helper either.
+- **Always `koinViewModel<XViewModel>()` (`org.koin.compose.viewmodel.koinViewModel`), never the plain androidx `viewModel<XViewModel>()`**
+  (`androidx.lifecycle.viewmodel.compose.viewModel`), `ViewModelProvider`, `by viewModels()` or `hiltViewModel()`. The androidx call
+  builds the ViewModel with a no-arg constructor, which a ViewModel with constructor parameters does not have, so the app **crashes
+  on launch** (it has happened in more than one app). This holds for every place that gets a ViewModel, the page that
+  shows the onboarding or the navigation host included, and an unused `viewModel` import is just as banned: the `koin-view-model` rule of CI fails on it.
 - **Coroutines and Flow** for async work; `viewModelScope` for work tied to a screen.
-- **Networking** (only for apps that make network calls): Ktor + OkHttp, every network model a defensive `XDto` mapped to a
+- **Networking** (only for apps that make network calls; a new app has no Ktor and no `INTERNET` permission, the optional skill
+  `networking-setup` adds them when a feature needs the network): Ktor + OkHttp, every network model a defensive `XDto` mapped to a
   domain model at the edge, and the debug kit network log linked up: all in **[networking.md](networking.md)**.
 - **Layers.** UI (composables + ViewModels) → domain/data (repositories). Keep Android types out of
   the lower layer so it can be unit-tested on the JVM.
@@ -203,7 +208,7 @@ Defaults for a normal app. If the user asks for something else, do that instead.
   `OkHttpClient.Builder()...`), timeouts, cache sizes, file names, keys, a `File` or a `CoroutineScope(...)` built inline, a
   value read from a global (`DebugKit.enabled`), or two factory calls chained. `single { HttpClientFactory.create() }`, not the
   builder inside the lambda. A `File`, a scope or the like that other bindings need is bound under a qualifier constant,
-  `single(named(APK_DIRECTORY)) { AppDirectories.apks(androidContext()) }`, and read back with `get(named(APK_DIRECTORY))`.
+  `single(named(KoinQualifier.apkDirectory)) { AppDirectories.apks(androidContext()) }`, and read back with `get(named(KoinQualifier.apkDirectory))`.
   No other lambdas, branches, literals or comments explaining settings in a module: the comment goes on the factory. The
   factories are plain code, so they stay unit-testable and findable without opening a DI file. Name the module of a
   feature object `bindings` (`object NetworkModule { val bindings = module { ... } }`), not `module`, which would shadow the
@@ -250,8 +255,8 @@ sections you skipped and why. Such an app has no `screenshot` package (no Compos
 - [ ] Every page is an `XPage` + `XPageContent`, named and split as in [pages.md](pages.md); a `screenshot` package with the screenshots worth showing (any number per page, none for some pages, at least one in all), and its `order.txt` ([screenshots.md](screenshots.md)), or, for an app that cannot render previews, `screenshots: manual` and at least one hand-committed screenshot in `docs/screenshots/`
 - [ ] Handwritten `readme.yml` ([readme.md](readme.md)); CI generates `README.md` from it
 - [ ] The app shell as in [app-shell.md](app-shell.md) (`MainActivity` calling only `Root`, `AppNavigation`, an exhaustive `Router`); Compose, Navigation 3, MVVM, Koin for DI, Coil 3 for images, or a stated reason for each departure
-- [ ] Koin for DI, no `AndroidViewModel` anywhere (ViewModels extend `ViewModel` and get dependencies as constructor parameters)
-- [ ] The `conventions` job of the PR passes ([lint.md](lint.md)): it checks the rules of this list that are about the code (Koin, `AndroidViewModel`, names, pages, ViewModels, previews)
+- [ ] Koin for DI, no `AndroidViewModel` anywhere (ViewModels extend `ViewModel` and get dependencies as constructor parameters), and every ViewModel fetched with `koinViewModel()`, never the androidx `viewModel()`
+- [ ] The `conventions` job of the PR passes ([conventions-check.md](conventions-check.md)): it checks the rules of this list that are about the code (Koin, `AndroidViewModel`, `viewModel()`, names, pages, ViewModels, previews, top-level functions)
 - [ ] `KoinModules.kt` contains only `object KoinModules`; qualifier names (if any) are in `object KoinQualifier` (`KoinQualifier.kt`), never string literals; every other object is in its own file
 - [ ] All Koin modules are in the `object KoinModules` (it may delegate to feature objects); `App` starts Koin with `KoinModules.modules`
 - [ ] Koin modules only wire: configuration (builders, timeouts, file names, many arguments) is in a dedicated class or `object` the module calls

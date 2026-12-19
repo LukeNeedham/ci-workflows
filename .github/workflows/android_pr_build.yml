@@ -1,8 +1,8 @@
 name: Android PR Build
 
 # Building block of android_pr.yml: builds an Android APK, publishes it as a pre-release asset and
-# posts/updates a sticky PR comment with the download link, and posts the AppHub link (the PR's page in the
-# AppHub app, https://www.lukeneedham.com/apphub/pr/<repo name>/<number>) once, as a comment of its own.
+# writes the build (and so the download link) into the description of the PR, which pr_description.py generates
+# (docs/pr-description.md), with the AppHub link (the PR's page in the AppHub app, https://www.lukeneedham.com/apphub/pr/<id>/<number>).
 # Call android_pr.yml instead of this file; its config job provides the settings and passes them
 # on, so every input here is required.
 #
@@ -30,10 +30,6 @@ on:
         description: Timezone used for the timestamps
         type: string
         required: true
-      comment-header:
-        description: Sticky comment id
-        type: string
-        required: true
     outputs:
       previews:
         description: 'What became of the previews: rendered, failed (the previews job of android_pr.yml then fails the PR), or skipped (not a pull request)'
@@ -49,56 +45,18 @@ jobs:
       previews: ${{ steps.previews.outcome == 'success' && 'rendered' || (steps.previews.outcome == 'failure' && 'failed' || 'skipped') }}
       screenshots: ${{ steps.shots.outcome == 'success' && 'rendered' || (steps.shots.outcome == 'failure' && 'failed' || 'skipped') }}
     # A newer push to the same PR cancels the running build, so an older build cannot finish last
-    # and overwrite the newer build's comment.
+    # and overwrite the description of the newer build.
     concurrency:
       group: android-pr-build-${{ github.repository }}-${{ github.event.pull_request.number || github.ref }}
       cancel-in-progress: true
     steps:
       - uses: LukeNeedham/ci-workflows/.github/actions/ci-scripts@main
 
-      # The AppHub link depends only on the repo name and the PR number, so it is posted as soon as the job
-      # starts and never changes. only_create leaves an existing comment alone: one comment per PR, however
-      # many pushes and re-runs. Skipped on manual dispatches (no PR to comment on).
-      - name: Post AppHub link on PR
+      # The description of the PR (scripts/pr_description.py) is made from its sources, the check of this job among them: this shows the
+      # build in progress. The finished build is shown by the job `description-final` of android_pr.yml, once this job is done.
+      - name: Show the build in progress in the PR description
         if: github.event_name == 'pull_request'
-        uses: marocchino/sticky-pull-request-comment@v3
-        with:
-          header: apphub-pr-link
-          only_create: true
-          message: |
-            ### 📲 AppHub
-
-            [Open this pull request in AppHub](https://www.lukeneedham.com/apphub/pr/${{ github.event.repository.name }}/${{ github.event.pull_request.number }})
-
-      # Runs first so the PR shows a new build is coming as soon as the job starts. The previous
-      # APK link is kept but flagged as stale. Skipped on manual dispatches (no PR to comment on).
-      - name: Mark previous build as stale
-        id: prev
-        if: github.event_name == 'pull_request'
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-          HEADER: ${{ inputs.comment-header }}
-          TZ_NAME: ${{ inputs.timezone }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        run: >
-          python3 "$CI_SCRIPTS/pr_releases.py" stale
-          --repo "$REPO" --pr "$PR_NUMBER" --header "$HEADER" --timezone "$TZ_NAME" --sha "$HEAD_SHA"
-
-      - name: Post build in progress on PR
-        if: github.event_name == 'pull_request'
-        uses: marocchino/sticky-pull-request-comment@v3
-        with:
-          header: ${{ inputs.comment-header }}
-          message: |
-            ### ⏳ Build in progress
-
-            - **Commit:** [`${{ steps.prev.outputs.short-sha }}`](${{ github.server_url }}/${{ github.repository }}/commit/${{ github.event.pull_request.head.sha }})
-            - **Started:** ${{ steps.prev.outputs.time }}
-            - **Run:** [#${{ github.run_number }}](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }})
-            ${{ steps.prev.outputs.old-url != '' && format('- **Previous APK:** [download]({0}) ⚠️ stale, does not include this commit', steps.prev.outputs.old-url) || '' }}
+        uses: LukeNeedham/ci-workflows/.github/actions/pr-description@main
 
       - uses: actions/checkout@v4
 
@@ -141,19 +99,14 @@ jobs:
           prerelease: true
           draft: false
 
-      # Skipped on manual dispatches, which have no PR to comment on
-      - name: Post APK link on PR
+      # The APK is out: show it at once, without waiting for the previews and the screenshots that come after it. The description is made from
+      # its sources, and the release of this run is one of them (the check of this job has not ended yet, the APK has).
+      - name: Show the APK in the PR description
         if: github.event_name == 'pull_request'
-        uses: marocchino/sticky-pull-request-comment@v3
-        with:
-          header: ${{ inputs.comment-header }}
-          message: |
-            ### ✅ Build succeeded
+        uses: LukeNeedham/ci-workflows/.github/actions/pr-description@main
 
-            - **APK:** 📦 [Download](https://github.com/${{ github.repository }}/releases/download/${{ steps.meta.outputs.tag }}/${{ steps.meta.outputs.apk-name }})
-            - **Commit:** [`${{ steps.prev.outputs.short-sha }}`](${{ github.server_url }}/${{ github.repository }}/commit/${{ github.event.pull_request.head.sha }})
-            - **Built:** ${{ steps.meta.outputs.time }}
-            - **Run:** [#${{ github.run_number }}](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }})
+      # The Android jar of Robolectric stays between runs: Maven Central rate limits the runners (docs/previews.md)
+      - uses: LukeNeedham/ci-workflows/.github/actions/robolectric-cache@main
 
       # The README screenshots, rendered after the APK is out, in the same Gradle run (the debug classes are already
       # built), from the @Preview composables of the app's screenshot package. They are only handed on as an artifact:
@@ -183,7 +136,7 @@ jobs:
           retention-days: 1
 
       # Every @Preview of the app, rendered once more (the build is already done, so it is quick) and uploaded to this
-      # build's release; the PR gets a comment with the previews that differ from the ones of main, which
+      # build's release; the description of the PR gets the previews that differ from the ones of main, which
       # android_main_build.yml renders on each push to main (docs/previews.md). A preview that cannot be rendered does not
       # fail this job (the APK is fine): the previews job of android_pr.yml fails the PR instead.
       - name: Render the previews
@@ -201,31 +154,3 @@ jobs:
           python3 "$CI_SCRIPTS/previews.py" pr --repo "${{ github.repository }}" --pr "${{ github.event.pull_request.number }}"
           --tag "${{ steps.meta.outputs.tag }}" --sha "${{ github.event.pull_request.head.sha }}"
           --base "${{ github.event.pull_request.base.ref }}"
-
-      # Don't leave the comment claiming a build is in progress if the job dies
-      # A run cancelled by a newer push must stay quiet: the newer run owns the comment now.
-      # Only a run cancelled by hand (head commit unchanged) reports "cancelled".
-      - name: Check whether a newer push superseded this run
-        id: superseded
-        if: github.event_name == 'pull_request' && cancelled()
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-          RUN_SHA: ${{ github.event.pull_request.head.sha }}
-        run: python3 "$CI_SCRIPTS/pr_releases.py" superseded --repo "$REPO" --pr "$PR_NUMBER" --sha "$RUN_SHA"
-
-      - name: Post build failed on PR
-        if: github.event_name == 'pull_request' && (failure() || (cancelled() && steps.superseded.outputs.superseded != 'true'))
-        uses: marocchino/sticky-pull-request-comment@v3
-        with:
-          header: ${{ inputs.comment-header }}
-          message: |
-            ### ${{ job.status == 'cancelled' && '🚫 Build cancelled' || '❌ Build failed' }}
-
-            - **Commit:** [`${{ steps.prev.outputs.short-sha }}`](${{ github.server_url }}/${{ github.repository }}/commit/${{ github.event.pull_request.head.sha }})
-            - **Started:** ${{ steps.prev.outputs.time }}
-            - **Run:** [#${{ github.run_number }}](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }})
-            ${{ steps.prev.outputs.old-url != '' && format('- **Previous APK:** [download]({0}) ⚠️ stale, does not include this commit', steps.prev.outputs.old-url) || '' }}
-
