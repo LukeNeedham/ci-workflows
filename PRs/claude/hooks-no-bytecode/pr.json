@@ -1,0 +1,5 @@
+{
+  "type": "llm",
+  "session": "https://claude.ai/code/session_011Hqj25EPdbHzpzVbCFi7Nc",
+  "description": "The hooks no longer leave a `__pycache__` in the app.\n\nA hook imports `checks/`, so Python wrote `.claude/checks/__pycache__/` the first time one ran in an app. Git shows it as an untracked file, and the Stop hook then asks Claude to commit it at the end of every session. Each wrapper in `hooks/` now sets `sys.dont_write_bytecode = True` before it imports `checks`, and a test runs every hook in a copy of the folders and asserts that no `__pycache__` is written (it fails without the line).\n\nFound when the Stop hook flagged the folder in Bar after the checker ran there. Apps get the fix through the sync."
+}
