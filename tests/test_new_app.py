@@ -497,7 +497,7 @@ class RenderedApp(unittest.TestCase):
             "DebugKitSetup.kt", "di/KoinModules.kt",
             "ui/Root.kt", "ui/AppNavigation.kt", "ui/Router.kt", "ui/Route.kt",
             "ui/SettingsPage.kt", "ui/SettingsPageContent.kt", "ui/SettingsViewModel.kt", "ui/SettingsUiState.kt",
-            "ui/theme/AppTheme.kt", "ui/theme/AppThemeValues.kt", "ui/theme/LightAppThemeValues.kt", "ui/theme/DarkAppThemeValues.kt", "ui/theme/ToDebugTheme.kt",
+            "ui/theme/AppTheme.kt", "ui/theme/AppThemeValues.kt", "ui/theme/LightColors.kt", "ui/theme/DarkColors.kt", "ui/theme/ToDebugTheme.kt",
         ):
             self.assertTrue((self.common / relative).is_file(), f"commonMain: {relative}")
         for relative in ("App.kt", "MainActivity.kt"):
@@ -721,6 +721,10 @@ class RenderedApp(unittest.TestCase):
         self.assertIn("fun AppTheme(", theme)
         self.assertIn("val current: AppThemeValues", theme)
         self.assertIn("isSystemInDarkTheme()", theme)
+        # Only the colours differ between light and dark: the typefaces are built once, in AppTheme
+        self.assertIn("colors = if (darkTheme) DarkColors else LightColors", theme)
+        self.assertIn("typefaces = AppThemeValues.Typefaces(", theme)
+        self.assertNotRegex(" ".join(self.ui(f"theme/{x}.kt") for x in ("LightColors", "DarkColors")), r"Typefaces|FontFamily")
         debug_theme = (n.TOOLS / "common/src/commonMain/kotlin/com/lukeneedham/common/ui/DebugTheme.kt").read_text()
         for field in re.findall(r"(?m)^    val (\w+):", debug_theme):
             self.assertRegex(mapping, rf"(?m)^    {field} = [\w.]+,", f"DebugTheme.{field}")

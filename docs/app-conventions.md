@@ -125,7 +125,21 @@ object AppTheme {
   value gets its own place. A colour is read `AppTheme.current.colors.border`.
 - **Typefaces are grouped the same way**: every font family is a field of the nested `AppThemeValues.Typefaces`, read
   `AppTheme.current.typefaces.title`, **named for its use** (`body`, `title`, `poem`), without `font` or `family` in the name. An app with one typeface
-  has `Typefaces` with one field, `body`; add a field when a text gets its own typeface. `AppThemeValues.kt` holds the class with both nested classes; the light and dark instances are in `LightAppThemeValues.kt` and `DarkAppThemeValues.kt`.
+  has `Typefaces` with one field, `body`; add a field when a text gets its own typeface. 
+- **Light and dark: only the colours differ.** `AppThemeValues.kt` holds the class with both nested classes. The colours of each look are an
+  instance of `AppThemeValues.Colors` in a file of its own: `LightColors.kt` (`internal val LightColors = AppThemeValues.Colors(...)`) and
+  `DarkColors.kt`. The typefaces are the same in both, so they are built **once**, in `AppTheme`, never repeated per look:
+
+  ```kotlin
+  val values = AppThemeValues(
+      colors = if (darkTheme) DarkColors else LightColors,
+      typefaces = AppThemeValues.Typefaces(body = FontFamily.Default),
+  )
+  ```
+
+  An app with one look has one colours file (`LightColors.kt` or `DarkColors.kt`) and no `if`. Never a `LightAppThemeValues` and a
+  `DarkAppThemeValues`: they would repeat the typefaces. If an app computes its colours at runtime (a system dynamic scheme, say), `AppTheme` builds
+  the `Colors` itself and there are no colours files.
 - **A colour is named for what it is used for, never for a Material slot.** `background` (behind every page), `card`, `border`,
   `textPrimary`, `textSecondary`, `accent`, `onAccent` (text on the accent), `failed`, `installed`, `stale`: the name says
   where the colour goes, so reading `AppTheme.current.colors.border` says what is drawn. Never `primary`, `onPrimary`, `secondary`, `surface`,
