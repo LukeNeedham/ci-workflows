@@ -3,7 +3,7 @@ import unittest
 from pathlib import Path
 
 import _paths  # noqa: F401
-import check_conventions as c
+from checks import conventions as c
 
 KOIN_MODULES = '''package com.example.app.di
 
@@ -156,10 +156,9 @@ class PreviewRulesTest(unittest.TestCase):
         self.assertEqual(["preview-app-theme"], [v.rule for v in found], "no koin-required for one file")
 
     def test_the_hook_reads_the_file_of_an_edit_and_nothing_else(self):
-        self.assertEqual("/a/B.kt", c.hook_file('{"tool_name": "Edit", "tool_input": {"file_path": "/a/B.kt"}}'))
-        self.assertIsNone(c.hook_file('{"tool_name": "Read", "tool_input": {"file_path": "/a/B.kt"}}'))
-        self.assertIsNone(c.hook_file('{"tool_name": "Edit", "tool_input": {"file_path": "/a/B.md"}}'))
-        self.assertIsNone(c.hook_file("not json"))
+        self.assertEqual("/a/B.kt", c.edited_kotlin_file({"tool_name": "Edit", "tool_input": {"file_path": "/a/B.kt"}}))
+        self.assertIsNone(c.edited_kotlin_file({"tool_name": "Read", "tool_input": {"file_path": "/a/B.kt"}}))
+        self.assertIsNone(c.edited_kotlin_file({"tool_name": "Edit", "tool_input": {"file_path": "/a/B.md"}}))
 
 
 class CheckTest(unittest.TestCase):

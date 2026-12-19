@@ -77,6 +77,8 @@ class SyncApp(unittest.TestCase):
 
         for name in ("require_conventions", "block_generated", "check_pr_json", "check_conventions"):
             self.assertIn(f".claude/hooks/{name}.py", changed)
+        for name in ("conventions", "generated", "pr_json", "skill_read"):
+            self.assertIn(f".claude/checks/{name}.py", changed)
         self.assertIn(".claude/settings.json", changed)
         settings = json.loads((self.dir / ".claude/settings.json").read_text())
         self.assertEqual({"allow": ["Bash(ls)"]}, settings["permissions"])
@@ -86,8 +88,15 @@ class SyncApp(unittest.TestCase):
         self.assertTrue(any("block_generated.py" in c for c in commands("PreToolUse")))
         self.assertTrue(any("check_pr_json.py" in c for c in commands("PreToolUse")))
         self.assertEqual(1, len(commands("Stop")))
-        self.assertTrue(commands("PostToolUse")[0].endswith("check_conventions.py\" --hook"))
+        self.assertTrue(commands("PostToolUse")[0].endswith("check_conventions.py\""))
         self.assertEqual([], s.sync_hooks(self.dir, "kmp"), "a second run changes nothing")
+
+    def test_the_checks_are_mirrored_and_a_stray_file_goes(self):
+        s.sync_hooks(self.dir, "kmp")
+        stray = self.dir / ".claude/checks/old.py"
+        stray.write_text("x")
+        self.assertEqual([".claude/checks/old.py"], s.sync_checks(self.dir))
+        self.assertFalse(stray.exists())
 
     def test_a_website_gets_no_kotlin_checker_and_loses_one_it_had(self):
         s.sync_hooks(self.dir, "kmp")

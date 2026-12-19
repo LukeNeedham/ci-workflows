@@ -1,7 +1,7 @@
 # The conventions check
 
 Every pull request of an app runs the **`conventions`** job of [`android_pr.yml`](../.github/workflows/android_pr.yml). It reads the Kotlin
-code with [`scripts/check_conventions.py`](../scripts/check_conventions.py) and fails the PR with an annotation (file and line) on every line
+code with [`scripts/check_conventions.py`](../scripts/check_conventions.py), which only runs the rules of [`checks/conventions.py`](../checks/conventions.py) and fails the PR with an annotation (file and line) on every line
 that breaks one of the rules below. It builds nothing, so it needs no settings and no setup in the app, and it runs alongside the build.
 To run it on your machine: `python3 scripts/check_conventions.py path/to/app`.
 
@@ -52,6 +52,6 @@ apps before it is merged: the job runs at `@main` in every app, so a rule that t
 
 ## The same rules, as a hook
 
-The checker also runs in Claude Code, as a `PostToolUse` hook of every `kmp` app (`python3 .claude/hooks/check_conventions.py --hook`, wired up by
+The checker also runs in Claude Code, as a `PostToolUse` hook of every `kmp` app (`.claude/hooks/check_conventions.py`, wired up by
 the sync, [sync.md](sync.md)). After an edit of a `.kt` file it checks that one file, with the rules that need nothing else of the app (not
-`koin-required`), and exits 2 with the violations, which Claude Code shows to Claude at once. It is the same code as the job, so the two cannot disagree.
+`koin-required`), and exits 2 with the violations, which Claude Code shows to Claude at once. The hook is a few lines that call `checks/conventions.py`, the code the job runs, so the two cannot disagree.

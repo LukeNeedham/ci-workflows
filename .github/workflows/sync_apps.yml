@@ -15,6 +15,7 @@ on:
     paths:
       - 'skills/**'
       - 'hooks/**'
+      - 'checks/**'
       - 'callers/**'
       - 'apps.json'
       - 'scripts/**'

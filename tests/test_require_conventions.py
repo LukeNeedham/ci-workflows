@@ -1,12 +1,12 @@
-"""Tests for hooks/require_conventions.py. Run: python3 -m unittest discover -s tests"""
+"""Tests for checks/skill_read.py. Run: python3 -m unittest discover -s tests"""
 
 import json
 import sys
 import unittest
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "hooks"))
-import require_conventions as h
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from checks import skill_read as h
 
 SKILL = "lukeneedham-conventions"
 

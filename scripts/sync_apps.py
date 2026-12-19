@@ -160,8 +160,26 @@ def stack_hooks(stack):
         ("hooks/check_pr_json.py", "Stop", None, ""),
     ]
     if stack == "kmp":
-        hooks.append(("scripts/check_conventions.py", "PostToolUse", "Edit|Write|MultiEdit", "--hook"))
+        hooks.append(("hooks/check_conventions.py", "PostToolUse", "Edit|Write|MultiEdit", ""))
     return hooks
+
+
+def sync_checks(app_dir, tools=TOOLS):
+    """Mirrors checks/, the code the hooks and the CI jobs share, into `.claude/checks/` of the app: the hooks run in the app's checkout, so
+    they import it from there. Files that no longer exist here are deleted. Returns the paths that changed."""
+    source, dest, changed = tools / "checks", app_dir / ".claude" / "checks", []
+    wanted = {p.relative_to(source) for p in source.rglob("*.py")}
+    for existing in sorted(p for p in dest.rglob("*") if p.is_file()) if dest.exists() else []:
+        if existing.relative_to(dest) not in wanted:
+            existing.unlink()
+            changed.append(str(existing.relative_to(app_dir)))
+    for relative in sorted(wanted):
+        target, content = dest / relative, (source / relative).read_bytes()
+        if not target.exists() or target.read_bytes() != content:
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(content)
+            changed.append(str(target.relative_to(app_dir)))
+    return changed
 
 
 def hook_command(source, arguments):
@@ -180,6 +198,7 @@ def sync_hooks(app_dir, stack, tools=TOOLS):
             script.parent.mkdir(parents=True, exist_ok=True)
             script.write_bytes(content)
             changed.append(str(script.relative_to(app_dir)))
+    changed += sync_checks(app_dir, tools)
     settings_path = app_dir / ".claude" / "settings.json"
     settings = json.loads(settings_path.read_text()) if settings_path.is_file() else {}
     before = json.dumps(settings, sort_keys=True)
@@ -203,7 +222,7 @@ def sync_hooks(app_dir, stack, tools=TOOLS):
 
 
 # Every script the sync has ever put in .claude/hooks/: an entry that runs one is the sync's, and is replaced
-KNOWN_HOOK_SOURCES = [(f"hooks/{name}",) for name in ("require_conventions.py", "block_generated.py", "check_pr_json.py")] + [("scripts/check_conventions.py",)]
+KNOWN_HOOK_SOURCES = [(f"hooks/{name}",) for name in ("require_conventions.py", "block_generated.py", "check_pr_json.py", "check_conventions.py")]
 
 
 def claude_block(stack, app_id=None):
