@@ -54,4 +54,4 @@ apps before it is merged: the job runs at `@main` in every app, so a rule that t
 
 The checker also runs in Claude Code, as a `PostToolUse` hook of every `kmp` app (`.claude/hooks/check_conventions.py`, wired up by
 the sync, [sync.md](sync.md)). After an edit of a `.kt` file it checks that one file, with the rules that need nothing else of the app (not
-`koin-required`), and exits 2 with the violations, which Claude Code shows to Claude at once. The hook is a few lines that call `checks/conventions.py`, the code the job runs, so the two cannot disagree.
+`koin-required`), and exits 2 with the violations, which Claude Code shows to Claude at once. The hook is a few lines ([hooks-and-checks.md](hooks-and-checks.md)) that call `checks/conventions.py`, the code the job runs, so the two cannot disagree.
