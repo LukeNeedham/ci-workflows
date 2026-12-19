@@ -1,5 +1,6 @@
 """Tests for sync_apps.py. Run: python3 -m unittest discover -s tests"""
 
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -69,6 +70,22 @@ class SyncApp(unittest.TestCase):
         self.assertIn("o/c needs", message)
         self.assertIn("o/d needs", message)
         self.assertNotIn("o/a", message)
+
+    def test_an_app_gets_the_hook_that_blocks_edits_and_keeps_its_own_settings(self):
+        self.write(".claude/settings.json", '{"permissions": {"allow": ["Bash(ls)"]}, "hooks": {"PreToolUse": [{"matcher": "Bash", "hooks": []}]}}')
+        changed = s.sync_hook(self.dir, "kmp")
+
+        self.assertEqual([".claude/hooks/require_conventions.py", ".claude/settings.json"], changed)
+        settings = json.loads((self.dir / ".claude/settings.json").read_text())
+        self.assertEqual({"allow": ["Bash(ls)"]}, settings["permissions"])
+        entries = settings["hooks"]["PreToolUse"]
+        self.assertEqual(["Bash", "Edit|Write|MultiEdit|NotebookEdit"], [e["matcher"] for e in entries])
+        self.assertIn("--skill lukeneedham-conventions --ext .kt,.kts", entries[1]["hooks"][0]["command"])
+        self.assertEqual([], s.sync_hook(self.dir, "kmp"), "a second run changes nothing")
+
+    def test_the_block_tells_claude_to_read_the_conventions_first(self):
+        self.assertIn("read the `lukeneedham-conventions` skill", s.claude_block("kmp"))
+        self.assertIn("read the `next-js-conventions` skill", s.claude_block("next-js"))
 
     def test_a_second_run_changes_nothing(self):
         s.sync_app(self.dir, "kmp")

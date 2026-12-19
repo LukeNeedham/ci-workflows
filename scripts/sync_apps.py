@@ -62,9 +62,11 @@ OBSOLETE_CALLERS = ["check_session_link.yml"]
 STACKS = {
     # Kotlin Multiplatform: an Android app that also builds for iOS and the web. The skill it reads first is
     # lukeneedham-conventions; the others are optional (networking-setup)
-    "kmp": {"skills": ["lukeneedham-conventions", "networking-setup"], "callers": "", "caller_files": CALLERS},
+    "kmp": {"skills": ["lukeneedham-conventions", "networking-setup"], "callers": "", "caller_files": CALLERS,
+            "conventions": "lukeneedham-conventions", "source_ext": ".kt,.kts"},
     # A Next.js website: no Android app, no APK, no Gradle (docs/next-js-app.md)
-    "next-js": {"skills": ["next-js-conventions"], "callers": "next-js", "caller_files": NEXT_JS_CALLERS},
+    "next-js": {"skills": ["next-js-conventions"], "callers": "next-js", "caller_files": NEXT_JS_CALLERS,
+                "conventions": "next-js-conventions", "source_ext": ".ts,.tsx,.css"},
 }
 
 BLOCK_BEGIN = "<!-- ci-workflows:begin (managed by LukeNeedham/ci-workflows, do not edit) -->"
@@ -143,6 +145,38 @@ def sync_callers(app_dir, stack, tools=TOOLS):
     return changed
 
 
+HOOK_NAME = "require_conventions.py"
+
+
+def hook_command(stack):
+    """The command of the PreToolUse hook of [stack]: the script of hooks/ synced into the app, told which skill and files."""
+    config = STACKS[stack]
+    return f'python3 "$CLAUDE_PROJECT_DIR/.claude/hooks/{HOOK_NAME}" --skill {config["conventions"]} --ext {config["source_ext"]}'
+
+
+def sync_hook(app_dir, stack, tools=TOOLS):
+    """Copies hooks/require_conventions.py into the app and makes sure .claude/settings.json runs it before every edit
+    (docs/sync.md). The rest of the app's settings.json is left alone. Returns the paths that changed."""
+    changed = []
+    script = app_dir / ".claude" / "hooks" / HOOK_NAME
+    content = (tools / "hooks" / HOOK_NAME).read_bytes()
+    if not script.exists() or script.read_bytes() != content:
+        script.parent.mkdir(parents=True, exist_ok=True)
+        script.write_bytes(content)
+        changed.append(str(script.relative_to(app_dir)))
+    settings_path = app_dir / ".claude" / "settings.json"
+    settings = json.loads(settings_path.read_text()) if settings_path.is_file() else {}
+    entries = settings.setdefault("hooks", {}).setdefault("PreToolUse", [])
+    wanted = {"matcher": "Edit|Write|MultiEdit|NotebookEdit", "hooks": [{"type": "command", "command": hook_command(stack)}]}
+    # Ours are the entries that run the script: replace them, keep the app's own
+    ours = [e for e in entries if any(HOOK_NAME in h.get("command", "") for h in e.get("hooks", []))]
+    if ours != [wanted]:
+        entries[:] = [e for e in entries if e not in ours] + [wanted]
+        settings_path.write_text(json.dumps(settings, indent=2) + "\n")
+        changed.append(str(settings_path.relative_to(app_dir)))
+    return changed
+
+
 def claude_block(stack, app_id=None):
     """The managed block for [stack]. With the app's AppHub [app_id] (`id` in apps.json) the PR link in it is written out, so
     Claude never has to guess it; without one it names the placeholder `<id>`."""
@@ -161,6 +195,8 @@ def next_js_claude_block():
         f"- This is a website: it has no Android app and no APK. Every PR gets a preview deployment on Vercel, which CI\n"
         f"  checks and links in the PR description. **Always give the user the preview URL when work on this site completes**:\n"
         f"  once CI's description has it, paste it into the chat, as a link on a line of its own.\n"
+        f"- **Before writing or changing any code, read the `next-js-conventions` skill** (invoke it with the Skill tool) and check the task against it, including a wishlist item: if the\n"
+        f"  task conflicts with it, stop and tell the user before building. A hook blocks edits of source files until the skill has been read in the session.\n"
         f"- **Always give the user the AppHub link when work on this site completes.** As soon as a PR is open,\n"
         f"  paste `📦 [Open in AppHub](https://www.lukeneedham.com/apphub/pr/<id>/<PR number>)` into the chat\n"
         f"  on a line of its own, never inside a sentence (CI puts the same link at the top of the PR description).\n"
@@ -192,6 +228,8 @@ def kmp_claude_block():
         f"  `LukeNeedham/ci-workflows` by CI, which keeps one PR titled \"Sync from ci-workflows\" open when they\n"
         f"  differ. Do not edit them here and do not copy them by hand: change them in ci-workflows. The callers\n"
         f"  hold no settings: every app is built the same way (see `docs/app-config.md` there).\n"
+        f"- **Before writing or changing any code, read the `lukeneedham-conventions` skill** (invoke it with the Skill tool) and check the task against it, including a wishlist item: if the\n"
+        f"  task conflicts with it, stop and tell the user before building. A hook blocks edits of source files until the skill has been read in the session.\n"
         f"- **Always give the user the AppHub link when work on this app completes.** As soon as a PR is open,\n"
         f"  paste `📦 [Open in AppHub](https://www.lukeneedham.com/apphub/pr/<id>/<PR number>)` into the chat\n"
         f"  on a line of its own, never inside a sentence (CI puts the same link at the top of the PR description), and\n"
@@ -277,7 +315,7 @@ def sync_wishlist(app_dir):
 def sync_app(app_dir, stack, tools=TOOLS, app_id=None):
     """Applies everything of [stack] to the checkout [app_dir]. Returns the paths that changed. An Android app also
     gets its [app_id] as an asset."""
-    changed = sync_skills(app_dir, stack, tools) + sync_callers(app_dir, stack, tools) + sync_claude_md(app_dir, stack, app_id) + sync_wishlist(app_dir)
+    changed = sync_skills(app_dir, stack, tools) + sync_callers(app_dir, stack, tools) + sync_claude_md(app_dir, stack, app_id) + sync_wishlist(app_dir) + sync_hook(app_dir, stack, tools)
     if app_id and stack == "kmp":
         changed += sync_app_id(app_dir, app_id)
     return changed
