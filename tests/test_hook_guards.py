@@ -67,19 +67,19 @@ class CheckPrJson(unittest.TestCase):
 
     def test_a_push_without_the_file_is_blocked_and_with_it_passes(self):
         self.assertIn("is missing", self.push())
-        self.write({"type": "llm", "session": SESSION + "x", "description": "d"})
+        self.write({"type": "llm", "session": SESSION + "x", "description": "d", "testing": "1. Do it."})
         self.assertIsNone(self.push())
 
     def test_every_field_is_needed(self):
         self.write({"type": "robot", "session": SESSION + "x", "description": "d"})
         self.assertIn("must be one of", self.push())
-        (self.dir / "PRs/claude/fix/pr.json").write_text(json.dumps({"type": "llm", "session": "nope", "description": "d"}))
+        (self.dir / "PRs/claude/fix/pr.json").write_text(json.dumps({"type": "llm", "session": "nope", "description": "d", "testing": "1. Do it."}))
         self.assertIn("not a https://claude.ai/code/session_", self.push())
-        (self.dir / "PRs/claude/fix/pr.json").write_text(json.dumps({"type": "llm", "session": SESSION + "x", "description": " "}))
+        (self.dir / "PRs/claude/fix/pr.json").write_text(json.dumps({"type": "llm", "session": SESSION + "x", "description": " ", "testing": "1. Do it."}))
         self.assertIn("no `description`", self.push())
 
     def test_a_push_that_changes_the_file_of_another_pr_is_blocked(self):
-        self.write({"type": "llm", "session": SESSION + "x", "description": "d"})
+        self.write({"type": "llm", "session": SESSION + "x", "description": "d", "testing": "1. Do it."})
         other = self.dir / "PRs/claude/other/pr.json"
         other.parent.mkdir(parents=True)
         other.write_text("{}")
