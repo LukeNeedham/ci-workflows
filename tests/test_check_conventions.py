@@ -124,6 +124,44 @@ class WiringTest(unittest.TestCase):
         self.assertNotEqual([], c.wiring_problems("val x = 1"))
 
 
+PREVIEW = "package a\n@Preview\n@Composable\nprivate fun Preview() { AppTheme { Page() } }\n"
+
+
+class PreviewRulesTest(unittest.TestCase):
+    def test_a_good_preview_passes_in_a_block_and_in_an_expression_body(self):
+        self.assertEqual([], rules({**GOOD, "app/src/main/java/a/P.kt": PREVIEW}))
+        self.assertEqual([], rules({**GOOD, "app/src/main/java/a/P.kt":
+            "package a\n@Preview\n@Composable\nprivate fun PreviewEmpty() =\n    AppTheme { Page() }\n"}))
+
+    def test_the_name_and_private_are_checked(self):
+        for code in ("fun Preview() { AppTheme {} }", "private fun NavBarPreview() { AppTheme {} }", "private fun previewIt() { AppTheme {} }"):
+            self.assertIn("preview-naming", rules({**GOOD, "app/src/main/java/a/P.kt": f"package a\n@Preview\n@Composable\n{code}\n"}), code)
+
+    def test_a_screenshot_is_named_x_screenshot(self):
+        ok = "package a.screenshot\n@Preview\n@Composable\nprivate fun NotesPageScreenshot() { AppTheme {} }\n"
+        self.assertEqual([], rules({**GOOD, "app/src/debug/java/a/screenshot/NotesPage.kt": ok}))
+        self.assertIn("preview-naming", rules({**GOOD, "app/src/debug/java/a/screenshot/NotesPage.kt": ok.replace("NotesPageScreenshot", "Preview")}))
+
+    def test_a_preview_without_app_theme_fails_and_can_be_suppressed(self):
+        bad = "package a\n@Preview\n@Composable\nprivate fun Preview() { Page() }\n"
+        self.assertIn("preview-app-theme", rules({**GOOD, "app/src/main/java/a/P.kt": bad}))
+        self.assertEqual([], rules({**GOOD, "app/src/main/java/a/P.kt": bad.replace("@Preview", '@Suppress("PreviewAppTheme")\n@Preview')}))
+
+    def test_material_theme_fails(self):
+        self.assertIn("no-material-theme", rules({**GOOD, "app/src/main/java/a/T.kt": "package a\nval c = MaterialTheme.colorScheme.primary\n"}))
+
+    def test_one_file_is_checked_without_the_rules_of_the_whole_app(self):
+        with app({"app/src/main/java/a/P.kt": "package a\n@Preview\n@Composable\nprivate fun Preview() { Page() }\n"}) as folder:
+            found = c.check(folder, only=Path(folder) / "app/src/main/java/a/P.kt")
+        self.assertEqual(["preview-app-theme"], [v.rule for v in found], "no koin-required for one file")
+
+    def test_the_hook_reads_the_file_of_an_edit_and_nothing_else(self):
+        self.assertEqual("/a/B.kt", c.hook_file('{"tool_name": "Edit", "tool_input": {"file_path": "/a/B.kt"}}'))
+        self.assertIsNone(c.hook_file('{"tool_name": "Read", "tool_input": {"file_path": "/a/B.kt"}}'))
+        self.assertIsNone(c.hook_file('{"tool_name": "Edit", "tool_input": {"file_path": "/a/B.md"}}'))
+        self.assertIsNone(c.hook_file("not json"))
+
+
 class CheckTest(unittest.TestCase):
     def test_a_good_app_passes(self):
         self.assertEqual([], rules(GOOD))

@@ -20,6 +20,9 @@ It checks the **code**, not the Gradle files, and skips `build/`, `.gradle/` and
 | `koin-view-model` | The androidx `viewModel()` (its import `androidx.lifecycle.viewmodel.compose.viewModel`), `ViewModelProvider`, `by viewModels()`, `by activityViewModels()` or `hiltViewModel()`, in code and tests: a ViewModel is fetched with `koinViewModel()` only | [new-app.md](new-app.md#6-app-architecture) |
 | `clock-in-composable` | A `@Composable` function, its lambdas included, that reads the clock: `LocalDate.now()` (and `LocalDateTime`, `LocalTime`, `Instant`, `ZonedDateTime`, `OffsetDateTime`, `Year`, `YearMonth`, `MonthDay`), `Clock.System`, `System.currentTimeMillis()` / `nanoTime()`, `SystemClock`, `Calendar.getInstance()`, `Date()`, `TimeSource.Monotonic`, `currentTimeMillis()` | [app-conventions.md](app-conventions.md#clocks-and-randomness-in-composables) |
 | `unseeded-random-in-preview` | A `@Preview` function (`@PreviewLightDark` and the like too) with randomness that is not seeded: `Random.nextInt()`, `Random.Default`, `Random()`, `list.shuffled()` / `random()` with no argument, `UUID.randomUUID()`, `Math.random()`, `SecureRandom`, `ThreadLocalRandom`. `Random(3)` and `list.shuffled(Random(3))` are fine | [app-conventions.md](app-conventions.md#clocks-and-randomness-in-composables) |
+| `preview-naming` | A `@Preview` that is not `private fun Preview()` (`PreviewEmpty`, `PreviewLoading` for more in a file); in the `screenshot` package, not `private fun XScreenshot()`. `@Suppress("PreviewNaming")` exempts one | the skill, Previews |
+| `preview-app-theme` | A `@Preview` whose body does not use `AppTheme`. `@Suppress("PreviewAppTheme")` exempts one | the skill, Pages and screenshots |
+| `no-material-theme` | `MaterialTheme` in code: colours and typefaces come from `AppTheme.current`. `@Suppress("NoMaterialTheme")` exempts one line | the skill, Own `AppTheme` |
 | `acronym-naming` | A name that a file declares (class, object, interface, typealias, function, property, parameter) or a file name with an acronym in capitals: `iOSSDKManager` for `IosSdkManager`, `userID` for `userId` | [app-conventions.md](app-conventions.md#naming) |
 
 ## The acronym rule, in detail
@@ -46,3 +49,9 @@ A clock that the UI needs (a ticking relative time) or randomness that a preview
 The rule goes in the docs it comes from first, then in the script, with a test in
 [`tests/test_check_conventions.py`](../tests/test_check_conventions.py) for what it finds and for what it must leave alone. Run the script on the
 apps before it is merged: the job runs at `@main` in every app, so a rule that the apps break fails all their PRs at once.
+
+## The same rules, as a hook
+
+The checker also runs in Claude Code, as a `PostToolUse` hook of every `kmp` app (`python3 .claude/hooks/check_conventions.py --hook`, wired up by
+the sync, [sync.md](sync.md)). After an edit of a `.kt` file it checks that one file, with the rules that need nothing else of the app (not
+`koin-required`), and exits 2 with the violations, which Claude Code shows to Claude at once. It is the same code as the job, so the two cannot disagree.

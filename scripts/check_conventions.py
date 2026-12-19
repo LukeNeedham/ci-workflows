@@ -24,12 +24,17 @@ there is any. The rules, each in docs/conventions-check.md with the docs it come
 - unseeded-random-in-preview  a `@Preview` function uses randomness that is not seeded (`Random.nextInt()`,
                      `list.shuffled()`, `UUID.randomUUID()`): a seeded `Random(3)` is fine, as the preview then renders the same every time
 
+- preview-naming    a `@Preview` is `private fun Preview()` (`PreviewEmpty`... for more); in the `screenshot` package `private fun XScreenshot()`
+- preview-app-theme  a `@Preview` is wrapped in `AppTheme`
+- no-material-theme  `MaterialTheme` is never read: `AppTheme.current`
+
 A declaration can be exempted from `acronym-naming` with `@Suppress("AcronymNaming")` on its line or the one before, a clock
 read from `clock-in-composable` with `@Suppress("ClockInComposable")` and a random from `unseeded-random-in-preview` with
 `@Suppress("UnseededRandomInPreview")`, in the same place or on the function (say why in a comment).
 Tests are checked for `no-android-view-model`, `koin-view-model` and `acronym-naming` only.
 """
 
+import json
 import os
 import re
 import sys
@@ -396,6 +401,8 @@ def function_bodies(clean, pattern):
                 bodies.append((j, end, match.start()))
             continue
         depth, k = 0, j + 1
+        while k < len(clean) and clean[k] in " \t\n":  # an expression body can start on the next line
+            k += 1
         while k < len(clean) and not (clean[k] == "\n" and depth <= 0):
             depth += (clean[k] in "({[") - (clean[k] in ")}]")
             k += 1
@@ -438,6 +445,33 @@ def clock_and_random_rules(path, raw, clean):
     return found
 
 
+PREVIEW_NAME = re.compile(r"Preview(?:[A-Z]\w*)?")
+SCREENSHOT_NAME = re.compile(r"[A-Z]\w*Screenshot")
+MATERIAL_THEME = re.compile(r"\bMaterialTheme\b")
+
+
+def preview_rules(path, raw, clean):
+    """preview-naming, preview-app-theme and no-material-theme (docs/app-conventions.md, the skill's Previews)."""
+    found, raw_lines = [], raw.splitlines()
+    in_screenshots = "screenshot" in path.parts[:-1]
+    for start, end, declaration in function_bodies(clean, PREVIEW_FUN):
+        header = clean[declaration:start]
+        name = re.search(r"\bfun\s+(?:<[^>]*>\s*)?(?:[\w.]+\.)?(\w+)", header)
+        name = name.group(1) if name else ""
+        line = line_of(clean, declaration)
+        wanted = SCREENSHOT_NAME if in_screenshots else PREVIEW_NAME
+        if (not wanted.fullmatch(name) or not re.search(r"\bprivate\b", header)) and not suppressed(raw_lines, line, "PreviewNaming"):
+            how = "`private fun XScreenshot()`, unique in the package" if in_screenshots else "`private fun Preview()`, and `PreviewEmpty`, `PreviewLoading` for more in a file"
+            found.append(Violation(path, line, "preview-naming", f"the preview `{name}` is named or declared wrongly: it is {how}"))
+        if not re.search(r"\bAppTheme\b", clean[start:end]) and not suppressed(raw_lines, line, "PreviewAppTheme"):
+            found.append(Violation(path, line, "preview-app-theme", f"the preview `{name}` is not wrapped in `AppTheme`: a preview renders the content as the app shows it"))
+    for match in MATERIAL_THEME.finditer(clean):
+        line = line_of(clean, match.start())
+        if not suppressed(raw_lines, line, "NoMaterialTheme"):
+            found.append(Violation(path, line, "no-material-theme", "the app never reads `MaterialTheme`: take colours and typefaces from `AppTheme.current`"))
+    return found
+
+
 # What fetches a ViewModel without Koin. androidx's `viewModel()` and the others build it with a no-arg constructor (or
 # a factory by hand), so a ViewModel that takes constructor parameters crashes the app when its page opens.
 PLAIN_VIEW_MODEL = re.compile(
@@ -457,14 +491,15 @@ def view_model_rule(relative, clean):
             for match in PLAIN_VIEW_MODEL.finditer(clean)]
 
 
-def check(root):
-    """Every violation of the app at [root], as Violations with paths relative to it."""
+def check(root, only=None):
+    """Every violation of the app at [root], as Violations with paths relative to it. With [only], a file of it, just the
+    rules that need nothing else of the app (not `koin-required`)."""
     root = Path(root)
     found, uses_koin, has_modules = [], False, False
-    for path in kotlin_files(root):
+    for path in ([Path(only)] if only else kotlin_files(root)):
         raw = path.read_text(errors="replace")
         clean = sanitize(raw)
-        relative = path.relative_to(root)
+        relative = path.resolve().relative_to(root.resolve()) if only else path.relative_to(root)
         part = []
         if "org.koin" in raw:
             uses_koin = True
@@ -477,17 +512,45 @@ def check(root):
         part += acronym_rule(relative, raw, clean)
         if not is_test(relative):
             part += clock_and_random_rules(relative, raw, clean)
+            part += preview_rules(relative, raw, clean)
             part += file_rules(relative, clean)
             part += koin_rules(relative, clean)
         found += part
-    if not uses_koin:
+    if only:
+        pass
+    elif not uses_koin:
         found.append(Violation(Path("."), 1, "koin-required", "the app does not use Koin: every app does (docs/new-app.md)"))
     elif not has_modules:
         found.append(Violation(Path("."), 1, "koin-required", "no KoinModules.kt: all the Koin modules live in `object KoinModules`"))
     return sorted(found, key=lambda v: (str(v.path), v.line, v.rule))
 
 
+def hook_file(event_text):
+    """The Kotlin file a PostToolUse hook event is about, or None for anything else."""
+    try:
+        event = json.loads(event_text)
+    except ValueError:
+        return None
+    path = str((event.get("tool_input") or {}).get("file_path") or "")
+    return path if event.get("tool_name") in {"Edit", "Write", "MultiEdit"} and path.endswith(".kt") else None
+
+
 def main():
+    if "--hook" in sys.argv:
+        # A Claude Code PostToolUse hook (hooks/ and docs/sync.md): check the file just edited, and tell Claude by exit code 2
+        path = hook_file(sys.stdin.read())
+        if not path or not Path(path).is_file():
+            sys.exit(0)
+        root = os.environ.get("CLAUDE_PROJECT_DIR") or "."
+        try:
+            violations = check(root, only=path)
+        except ValueError:  # a file outside the project
+            sys.exit(0)
+        for v in violations:
+            print(v, file=sys.stderr)
+        if violations:
+            print("These break the conventions of the app (docs/conventions-check.md): fix them now.", file=sys.stderr)
+        sys.exit(2 if violations else 0)
     root = sys.argv[1] if len(sys.argv) > 1 else "."
     violations = check(root)
     on_github = os.environ.get("GITHUB_ACTIONS") == "true"

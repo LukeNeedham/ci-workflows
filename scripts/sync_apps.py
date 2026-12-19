@@ -145,36 +145,65 @@ def sync_callers(app_dir, stack, tools=TOOLS):
     return changed
 
 
-HOOK_NAME = "require_conventions.py"
+# The hooks every app gets (docs/sync.md): (script in hooks/ or scripts/, event, matcher, arguments of the command). The script is
+# copied to .claude/hooks/ and each hook is an entry of .claude/settings.json that the sync owns: it replaces the entries that run these scripts
+EDIT_MATCHER = "Edit|Write|MultiEdit|NotebookEdit"
 
 
-def hook_command(stack):
-    """The command of the PreToolUse hook of [stack]: the script of hooks/ synced into the app, told which skill and files."""
+def stack_hooks(stack):
+    """The hooks of [stack], as (source relative to the repo, event, matcher or None, arguments)."""
     config = STACKS[stack]
-    return f'python3 "$CLAUDE_PROJECT_DIR/.claude/hooks/{HOOK_NAME}" --skill {config["conventions"]} --ext {config["source_ext"]}'
+    hooks = [
+        ("hooks/require_conventions.py", "PreToolUse", EDIT_MATCHER, f'--skill {config["conventions"]} --ext {config["source_ext"]}'),
+        ("hooks/block_generated.py", "PreToolUse", EDIT_MATCHER + "|Bash", ""),
+        ("hooks/check_pr_json.py", "PreToolUse", "Bash", ""),
+        ("hooks/check_pr_json.py", "Stop", None, ""),
+    ]
+    if stack == "kmp":
+        hooks.append(("scripts/check_conventions.py", "PostToolUse", "Edit|Write|MultiEdit", "--hook"))
+    return hooks
 
 
-def sync_hook(app_dir, stack, tools=TOOLS):
-    """Copies hooks/require_conventions.py into the app and makes sure .claude/settings.json runs it before every edit
-    (docs/sync.md). The rest of the app's settings.json is left alone. Returns the paths that changed."""
-    changed = []
-    script = app_dir / ".claude" / "hooks" / HOOK_NAME
-    content = (tools / "hooks" / HOOK_NAME).read_bytes()
-    if not script.exists() or script.read_bytes() != content:
-        script.parent.mkdir(parents=True, exist_ok=True)
-        script.write_bytes(content)
-        changed.append(str(script.relative_to(app_dir)))
+def hook_command(source, arguments):
+    command = f'python3 "$CLAUDE_PROJECT_DIR/.claude/hooks/{Path(source).name}"'
+    return f"{command} {arguments}" if arguments else command
+
+
+def sync_hooks(app_dir, stack, tools=TOOLS):
+    """Copies the scripts of the hooks of [stack] into the app and makes sure .claude/settings.json runs them. The rest of the
+    app's settings.json is left alone. Returns the paths that changed."""
+    changed, hooks = [], stack_hooks(stack)
+    for source in sorted({source for source, *_ in hooks}):
+        script = app_dir / ".claude" / "hooks" / Path(source).name
+        content = (tools / source).read_bytes()
+        if not script.exists() or script.read_bytes() != content:
+            script.parent.mkdir(parents=True, exist_ok=True)
+            script.write_bytes(content)
+            changed.append(str(script.relative_to(app_dir)))
     settings_path = app_dir / ".claude" / "settings.json"
     settings = json.loads(settings_path.read_text()) if settings_path.is_file() else {}
-    entries = settings.setdefault("hooks", {}).setdefault("PreToolUse", [])
-    wanted = {"matcher": "Edit|Write|MultiEdit|NotebookEdit", "hooks": [{"type": "command", "command": hook_command(stack)}]}
-    # Ours are the entries that run the script: replace them, keep the app's own
-    ours = [e for e in entries if any(HOOK_NAME in h.get("command", "") for h in e.get("hooks", []))]
-    if ours != [wanted]:
-        entries[:] = [e for e in entries if e not in ours] + [wanted]
+    before = json.dumps(settings, sort_keys=True)
+    names = [".claude/hooks/" + Path(source).name for source in {source for source, *_ in KNOWN_HOOK_SOURCES}]
+    for event in {event for _, event, *_ in hooks} | {"PreToolUse", "PostToolUse", "Stop"}:
+        entries = settings.setdefault("hooks", {}).setdefault(event, [])
+        entries[:] = [e for e in entries if not any(name in h.get("command", "") for h in e.get("hooks", []) for name in names)]
+        for source, hook_event, matcher, arguments in hooks:
+            if hook_event == event:
+                entry = {"hooks": [{"type": "command", "command": hook_command(source, arguments)}]}
+                entries.append({"matcher": matcher, **entry} if matcher else entry)
+        if not entries:
+            del settings["hooks"][event]
+    if not settings.get("hooks"):
+        settings.pop("hooks", None)
+    if json.dumps(settings, sort_keys=True) != before or not settings_path.is_file():
+        settings_path.parent.mkdir(parents=True, exist_ok=True)
         settings_path.write_text(json.dumps(settings, indent=2) + "\n")
         changed.append(str(settings_path.relative_to(app_dir)))
     return changed
+
+
+# Every script the sync has ever put in .claude/hooks/: an entry that runs one is the sync's, and is replaced
+KNOWN_HOOK_SOURCES = [(f"hooks/{name}",) for name in ("require_conventions.py", "block_generated.py", "check_pr_json.py")] + [("scripts/check_conventions.py",)]
 
 
 def claude_block(stack, app_id=None):
@@ -315,7 +344,7 @@ def sync_wishlist(app_dir):
 def sync_app(app_dir, stack, tools=TOOLS, app_id=None):
     """Applies everything of [stack] to the checkout [app_dir]. Returns the paths that changed. An Android app also
     gets its [app_id] as an asset."""
-    changed = sync_skills(app_dir, stack, tools) + sync_callers(app_dir, stack, tools) + sync_claude_md(app_dir, stack, app_id) + sync_wishlist(app_dir) + sync_hook(app_dir, stack, tools)
+    changed = sync_skills(app_dir, stack, tools) + sync_callers(app_dir, stack, tools) + sync_claude_md(app_dir, stack, app_id) + sync_wishlist(app_dir) + sync_hooks(app_dir, stack, tools)
     if app_id and stack == "kmp":
         changed += sync_app_id(app_dir, app_id)
     return changed

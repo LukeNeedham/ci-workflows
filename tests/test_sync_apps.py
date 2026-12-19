@@ -71,17 +71,30 @@ class SyncApp(unittest.TestCase):
         self.assertIn("o/d needs", message)
         self.assertNotIn("o/a", message)
 
-    def test_an_app_gets_the_hook_that_blocks_edits_and_keeps_its_own_settings(self):
-        self.write(".claude/settings.json", '{"permissions": {"allow": ["Bash(ls)"]}, "hooks": {"PreToolUse": [{"matcher": "Bash", "hooks": []}]}}')
-        changed = s.sync_hook(self.dir, "kmp")
+    def test_an_app_gets_the_hooks_and_keeps_its_own_settings(self):
+        self.write(".claude/settings.json", '{"permissions": {"allow": ["Bash(ls)"]}, "hooks": {"PreToolUse": [{"matcher": "Bash", "hooks": [{"type": "command", "command": "mine.sh"}]}]}}')
+        changed = s.sync_hooks(self.dir, "kmp")
 
-        self.assertEqual([".claude/hooks/require_conventions.py", ".claude/settings.json"], changed)
+        for name in ("require_conventions", "block_generated", "check_pr_json", "check_conventions"):
+            self.assertIn(f".claude/hooks/{name}.py", changed)
+        self.assertIn(".claude/settings.json", changed)
         settings = json.loads((self.dir / ".claude/settings.json").read_text())
         self.assertEqual({"allow": ["Bash(ls)"]}, settings["permissions"])
-        entries = settings["hooks"]["PreToolUse"]
-        self.assertEqual(["Bash", "Edit|Write|MultiEdit|NotebookEdit"], [e["matcher"] for e in entries])
-        self.assertIn("--skill lukeneedham-conventions --ext .kt,.kts", entries[1]["hooks"][0]["command"])
-        self.assertEqual([], s.sync_hook(self.dir, "kmp"), "a second run changes nothing")
+        commands = lambda event: [h["command"] for e in settings["hooks"][event] for h in e["hooks"]]
+        self.assertEqual("mine.sh", commands("PreToolUse")[0], "the app's own hook stays")
+        self.assertTrue(any("--skill lukeneedham-conventions --ext .kt,.kts" in c for c in commands("PreToolUse")))
+        self.assertTrue(any("block_generated.py" in c for c in commands("PreToolUse")))
+        self.assertTrue(any("check_pr_json.py" in c for c in commands("PreToolUse")))
+        self.assertEqual(1, len(commands("Stop")))
+        self.assertTrue(commands("PostToolUse")[0].endswith("check_conventions.py\" --hook"))
+        self.assertEqual([], s.sync_hooks(self.dir, "kmp"), "a second run changes nothing")
+
+    def test_a_website_gets_no_kotlin_checker_and_loses_one_it_had(self):
+        s.sync_hooks(self.dir, "kmp")
+        s.sync_hooks(self.dir, "next-js")
+        settings = json.loads((self.dir / ".claude/settings.json").read_text())
+        self.assertNotIn("PostToolUse", settings["hooks"])
+        self.assertIn("--skill next-js-conventions", json.dumps(settings))
 
     def test_the_block_tells_claude_to_read_the_conventions_first(self):
         self.assertIn("read the `lukeneedham-conventions` skill", s.claude_block("kmp"))
