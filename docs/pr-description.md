@@ -14,11 +14,12 @@ In the app repo, on the PR branch. The branch name is the directory (`claude/fix
 {
   "type": "llm",
   "session": "https://claude.ai/code/session_...",
-  "description": "What this PR does, in Markdown."
+  "description": "What this PR does, in Markdown.",
+  "testing": ["Open the app.", "Tap ...", "Check that ..."]
 }
 ```
 
-All three fields are required (the `type` is [below](#the-type-of-a-pr)). The file is written by the LLM that makes the change, in the same PR; a change written by a human has no type yet, and is not handled for now. The file is read from the pushed commit, so the description is always that of the pushed code.
+All four fields are required for an `llm` PR (the `type` is [below](#the-type-of-a-pr)). **`testing`** is the instructions for a manual tester to check the changes of the PR, **assuming the updated app is already installed**: a list of strings, one per step (where to go, what to do, what they should see), **without numbers**: CI numbers them. AppHub shows each step with a checkbox and remembers it as done **by the exact text of the step**, so a step that is reworded is a new step, unchecked. The LLM writes the steps with the change and, when the change (and so the way to test it) changes, **edits only the steps that are no longer true and keeps every other step word for word**, so that a tester's ticks are not lost for nothing. Steps must be distinct. A PR that nobody needs to test by hand (docs only) has one step saying so. `pr.json` is the single source of these instructions: Claude does not also post them in the chat. The file is written by the LLM that makes the change, in the same PR; a change written by a human has no type yet, and is not handled for now. The file is read from the pushed commit, so the description is always that of the pushed code.
 
 ## One file per PR
 
@@ -30,7 +31,7 @@ PR's description. Take it out with `git rm`.
 ## What CI makes of it
 
 1. The AppHub link, from the app's AppHub id (`apps.json`) and the PR number, at the very top.
-2. The `description`, then the `session` link.
+2. The `description`, then the testing instructions (`testing`), then the `session` link.
 3. The build: in progress, succeeded (with the APK link, which follows from the release tag of the run), failed or cancelled,
    with the commit and the run.
 4. The changed previews (the text of the preview comparison, [previews.md](previews.md)).
@@ -54,6 +55,7 @@ of a block is in a hidden `<!-- name: JSON -->` line inside it, so the wording o
 |---|---|---|
 | `apphub-link` | the AppHub link | |
 | `description` | the `description` of the file | |
+| `testing` | the `testing` steps of the file as a numbered list, under "🧪 How to test" (not for a `ci` PR) | `testing-data`: the list of steps, which AppHub shows with checkboxes |
 | `session` | the `session` link of the file (not for a `ci` PR) | |
 | `pr-type` | the `type` of the file: `llm` or `ci` | |
 | `problem` | what is wrong with the file (instead of the two above) | |
@@ -90,8 +92,16 @@ sources give the same description, whenever and by whichever job:
   nothing but still regenerates the description. It then fails if the file is bad.
 - The **build** job writes the description when it starts (its own check is then in progress, so it shows the build in progress), and
   the job **`description-final`** writes it when the build is done (its check has then ended, so the description shows the build as it
-  ended). No writer passes a state: every writer makes the same text from the same sources, so none of them can undo another.
+  ended). No writer passes a state: every writer makes the same text from the same sources. One source is the commit of the run (its `pr.json`, its
+  screenshots), so **every writer that is not the `description` job of its own push skips when a newer push has replaced its commit** (`skip-if-superseded`: the two
+  writes of the build job, `description-final` and the preview of `web_pr.yml`); otherwise a build that outlives a newer push would put the older commit's `pr.json`
+  (and its problem) back over the newer description, with every check green.
   `previews.py refresh` writes it again for every open PR when `main`'s previews move; `web_pr.yml` writes it again when the preview is ready.
+- **A rule of `pr.json` that changes while a PR is open must turn it red.** Writing the description again never fails (the build goes on), so when `ci-workflows` changed
+  and the file of an open PR was wrong by the new rules, the description said so and every check stayed green: nobody was told. `refresh` therefore reads each open PR's file
+  again (`pr_description.problem_of`) and, if it is wrong, **runs the PR's `description` job again** (`rerun_check`: the job only, through `actions/jobs/<id>/rerun`, and the jobs that need it,
+  such as `automerge`). The job reads the rules at `@main`, fails with the reason as an error annotation, and the PR is red like one that was pushed wrong. A job that has failed already,
+  or a run still going, is left alone. It runs when an app's `main` is built (so the caller `build_main.yml` has `actions: write`); an app whose `main` does not move is checked at its next push.
 - The data of the checks, runs and releases is public: it is read with the token of the job, or without it when that is not allowed.
 - Two jobs can write at once, so `modify` reads the description after its write and, if another job replaced it, makes it again
   from the sources as they are then (five attempts).
@@ -111,7 +121,7 @@ decides which fields the file needs and what is made of it, so nothing is exclud
 
 | `type` | For | Fields | The description |
 |---|---|---|---|
-| `llm` | a change written by an LLM (Claude Code), which writes its own `pr.json` | `session`, `description` | the text and the session link |
+| `llm` | a change written by an LLM (Claude Code), which writes its own `pr.json` | `session`, `description`, `testing` | the text, the testing instructions and the session link |
 | `ci` | a PR of CI itself: the sync of the apps (`sync/ci-workflows`) and the bump of `common` (`bump/common`) | `description` | the text only, no session |
 
 `sync_apps.py` and `bump_common.py` commit the file of their PR themselves (`write_ci_file`, with the text of their PR as the `description`),

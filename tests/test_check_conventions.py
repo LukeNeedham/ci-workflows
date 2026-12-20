@@ -147,6 +147,28 @@ class PreviewRulesTest(unittest.TestCase):
         self.assertIn("preview-app-theme", rules({**GOOD, "app/src/main/java/a/P.kt": bad}))
         self.assertEqual([], rules({**GOOD, "app/src/main/java/a/P.kt": bad.replace("@Preview", '@Suppress("PreviewAppTheme")\n@Preview')}))
 
+    def test_a_private_helper_that_wraps_app_theme_counts_for_the_previews_that_call_it(self):
+        helper = "package a\n@Composable\nprivate fun PreviewContent(state: S) {\n    AppTheme { Page(state) }\n}\n"
+        preview = "@Preview\n@Composable\nprivate fun Preview() {\n    PreviewContent(S())\n}\n"
+        self.assertEqual([], rules({**GOOD, "app/src/main/java/a/P.kt": helper + preview + preview.replace("Preview()", "PreviewEmpty()")}))
+
+    def test_a_helper_that_does_not_count_leaves_the_preview_flagged(self):
+        preview = "@Preview\n@Composable\nprivate fun Preview() {\n    PreviewContent(S())\n}\n"
+        for helper in ("package a\n@Composable\nprivate fun PreviewContent(state: S) {\n    Page(state)\n}\n",  # no AppTheme
+                       "package a\n@Composable\nfun PreviewContent(state: S) {\n    AppTheme { Page(state) }\n}\n",  # not private
+                       "package a\n@Composable\nprivate fun Other(state: S) {\n    AppTheme { Page(state) }\n}\n"):  # not called
+            self.assertIn("preview-app-theme", rules({**GOOD, "app/src/main/java/a/P.kt": helper + preview}), helper)
+        # a helper in another file does not count: one level, in the same file
+        self.assertIn("preview-app-theme", rules({**GOOD, "app/src/main/java/a/H.kt":
+            "package a\n@Composable\nprivate fun PreviewContent(state: S) {\n    AppTheme { Page(state) }\n}\n",
+            "app/src/main/java/a/P.kt": "package a\n" + preview}))
+
+    def test_a_preview_is_not_a_helper_for_another_preview(self):
+        files = {**GOOD, "app/src/main/java/a/P.kt":
+            "package a\n@Preview\n@Composable\nprivate fun Preview() { AppTheme { Page() } }\n"
+            "@Preview\n@Composable\nprivate fun PreviewEmpty() { Preview() }\n"}
+        self.assertIn("preview-app-theme", rules(files))
+
     def test_material_theme_fails(self):
         self.assertIn("no-material-theme", rules({**GOOD, "app/src/main/java/a/T.kt": "package a\nval c = MaterialTheme.colorScheme.primary\n"}))
 

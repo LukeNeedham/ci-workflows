@@ -1,0 +1,10 @@
+{
+  "type": "llm",
+  "session": "https://claude.ai/code/session_011Hqj24of7Nv1ZrmzeAA3bW",
+  "description": "Adds a **`testing`** field to `PRs/<branch>/pr.json`: the steps for a manual tester to check the changes of the PR, assuming the updated app is already installed. It is a list of strings, one per step, so that AppHub can show each with a checkbox and remember it as done by the step's exact text.\n\n- Required for the `llm` type (not for `ci`); `checks/pr_json.py` refuses a file without it, or with steps that are not distinct non-empty strings, in CI and in the push hook.\n- `pr_description.py` renders it as a numbered list in a `testing` block, \"🧪 How to test\", between the description and the session link, with a hidden `testing-data` line of the list for AppHub.\n- The managed `CLAUDE.md` block (`sync_apps.py`), the conventions skills and the docs tell the LLM to write it and, when the change changes, to edit only the steps that changed and keep the others word for word, so testers' ticks are not lost.\n- Tests for the check and the rendering; existing `llm` fixtures now carry `testing`.\n\nExisting open app PRs whose `pr.json` has no `testing` fail the `description` job until the field is added, once an app has synced this change. AppHub's own change (the checklist) is a separate PR.",
+  "testing": [
+    "This PR changes CI tooling, not an app, so there is nothing to install: run `python3 -m unittest discover -s tests` on this branch and check that all tests pass.",
+    "Take the `testing` line out of this `pr.json` and run `python3 -c \"import sys; sys.path.insert(0,'.'); from checks import pr_json; print(pr_json.parse_file(open('PRs/claude/upbeat-noether-2yygiy/pr.json').read(), 'claude/upbeat-noether-2yygiy')[1])\"`: it says `testing` is missing. Put the line back.",
+    "Once this is merged and a new PR description is generated, check that it has a \"🧪 How to test\" section with the steps as a numbered list."
+  ]
+}
