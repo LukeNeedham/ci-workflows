@@ -126,6 +126,15 @@ object AppTheme {
 - **Typefaces are grouped the same way**: every font family is a field of the nested `AppThemeValues.Typefaces`, read
   `AppTheme.current.typefaces.title`, **named for its use** (`body`, `title`, `poem`), without `font` or `family` in the name. An app with one typeface
   has `Typefaces` with one field, `body`; add a field when a text gets its own typeface. 
+- **A group can hold groups, when an app has surfaces that must not affect each other.** Most apps have one surface and `Colors` holds colours
+  directly. An app with a second surface that has to stay independent of the first (a keyboard drawn inside other apps, a widget, a
+  screen on another form factor) gives `Colors` one nested group per surface, **named for the surface**, so that restyling one cannot change
+  the other: `AppThemeValues.Colors.App` and `AppThemeValues.Colors.Keyboard`, read `AppTheme.current.colors.app.border` and
+  `AppTheme.current.colors.keyboard.accent`. The rules above apply to every group: nested classes, colours named for their use (the same name
+  may exist in two groups, each with its own value), and **a `Colors` holds either colours or groups, never both**. `LightColors.kt` and
+  `DarkColors.kt` still hold the colours of the whole look, one instance of `AppThemeValues.Colors` each, with an instance of each group inside
+  (`AppThemeValues.Colors(app = AppThemeValues.Colors.App(...), keyboard = AppThemeValues.Colors.Keyboard(...))`). `Typefaces` can be split the same way. `toDebugTheme()` maps the
+  group of the app's own UI (`colors.app.X`).
 - **Light and dark: only the colours differ.** `AppThemeValues.kt` holds the class with both nested classes. The colours of each look are an
   instance of `AppThemeValues.Colors` in a file of its own: `LightColors.kt` (`internal val LightColors = AppThemeValues.Colors(...)`) and
   `DarkColors.kt`. The typefaces are the same in both, so they are built **once**, in `AppTheme`, never repeated per look:
