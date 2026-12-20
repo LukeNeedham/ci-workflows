@@ -1,0 +1,9 @@
+{
+  "type": "llm",
+  "session": "https://claude.ai/code/session_011Hqj234TYYkr7pnEE7WPzK",
+  "description": "The Theme convention now says what `AppThemeValues.kt` may contain, which the apps follow but nothing wrote down.\n\n- `docs/app-conventions.md` (Theme) and the conventions skill: the file only defines. It holds the data classes of the theme and nothing else (no function, no companion object, no computed property), and it uses nothing from the rest of the app: no import that is not a Compose type, and no reference to another type of its package either, because that needs no import. `Colors` holds colour values only: every field is a `Color` or a nested group of colours, so the class is data. The code that picks or computes a colour (the colours of a button style, a disabled colour from an alpha) is in the code that uses it, and the colours files write every value out.\n- Documentation only: no check enforces these rules yet, and nothing in the apps or the template changes. Every app already follows them, except Android-Dock, whose open PR (#84) removes the last function in a colours class.",
+  "testing": [
+    "This PR changes docs and the skill, not an app, so there is nothing to install: run `python3 -m unittest discover -s tests` on this branch and check that all tests pass.",
+    "Read the Theme section of `docs/app-conventions.md` and check that the new bullet before the light and dark one says that `AppThemeValues.kt` only defines, that it uses no other type of the app (not even one of its package), and that `Colors` holds colour values only."
+  ]
+}
