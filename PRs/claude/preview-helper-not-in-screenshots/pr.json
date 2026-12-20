@@ -1,0 +1,10 @@
+{
+  "type": "llm",
+  "session": "https://claude.ai/code/session_011Hqj24of7Nv1ZrmzeAA3bW",
+  "description": "A private helper that wraps `AppTheme` no longer counts for the `preview-app-theme` check in the `screenshot` package. The helper rule (#116) accepted it there, but the `screenshots` job fails on any top-level helper in that package, because each screenshot must stand alone: the conventions check said the file was fine and CI rejected it.\n\n- `checks/conventions.py`: in a file of the `screenshot` package a preview must use `AppTheme` itself; the message says the helper is for other files.\n- `docs/conventions-check.md`, `docs/app-conventions.md` and the conventions skill say so.\n- A test for the screenshot package.\n\nNo app's result changes: none of them uses a helper in its screenshots.",
+  "testing": [
+    "This PR changes the check and docs, not an app, so there is nothing to install: run `python3 -m unittest discover -s tests` on this branch and check that all tests pass.",
+    "Run `python3 scripts/check_conventions.py` on a checkout with a `private` helper that wraps `AppTheme`, called by a screenshot preview in `src/debug/.../screenshot/`, and check that it reports `preview-app-theme`.",
+    "Run it on a file outside the `screenshot` package with the same helper and check that it reports nothing."
+  ]
+}

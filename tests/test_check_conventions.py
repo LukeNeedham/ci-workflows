@@ -163,6 +163,12 @@ class PreviewRulesTest(unittest.TestCase):
             "package a\n@Composable\nprivate fun PreviewContent(state: S) {\n    AppTheme { Page(state) }\n}\n",
             "app/src/main/java/a/P.kt": "package a\n" + preview}))
 
+    def test_a_helper_does_not_count_in_the_screenshot_package(self):
+        # A screenshot stands alone: a top-level helper there fails the `screenshots` job, so the check does not accept one
+        code = ("package a.screenshot\n@Composable\nprivate fun Content(state: S) {\n    AppTheme { Page(state) }\n}\n"
+                "@Preview\n@Composable\nprivate fun NotesPageScreenshot() {\n    Content(S())\n}\n")
+        self.assertIn("preview-app-theme", rules({**GOOD, "app/src/debug/java/a/screenshot/NotesPage.kt": code}))
+
     def test_a_preview_is_not_a_helper_for_another_preview(self):
         files = {**GOOD, "app/src/main/java/a/P.kt":
             "package a\n@Preview\n@Composable\nprivate fun Preview() { AppTheme { Page() } }\n"
