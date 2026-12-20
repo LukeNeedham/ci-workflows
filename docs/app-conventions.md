@@ -157,8 +157,9 @@ object AppTheme {
   An app with one look has one colours file (`LightColors.kt` or `DarkColors.kt`) and no `if`. Never a `LightAppThemeValues` and a
   `DarkAppThemeValues`: they would repeat the typefaces. If an app computes its colours at runtime (a system dynamic scheme, say), `AppTheme` builds
   the `Colors` itself and there are no colours files.
-- **A colour is named for what it is used for, never for a Material slot.** `background` (behind every page), `card`, `border`,
-  `text.primary`, `text.secondary`, `accent.background`, `accent.text` (text on the accent), `status.failed`, `status.installed`, `status.stale`
+- **A colour is named for what it is used for, never for a Material slot.** There is no fixed list of names: each app has the colours it
+  needs, named for where they go, and they vary from app to app. For example `background` (behind every page), `border`,
+  `text.primary`, `card.background`, `accent.text` (text on the accent), `status.failed`, `status.installed`
   (a colour with no partner stays flat, `text` when it is the only text colour, until a second one makes it a group): the name says
   where the colour goes, so reading `AppTheme.current.colors.border` says what is drawn. Never `primary`, `onPrimary`, `secondary`, `surface`,
   `surfaceVariant`, `onSurface`, `outline`, `error`, `tertiaryContainer` and the like: those say nothing about the use, and tie
