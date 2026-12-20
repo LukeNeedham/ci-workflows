@@ -1,0 +1,10 @@
+{
+  "type": "llm",
+  "session": "https://claude.ai/code/session_011Hqj24of7Nv1ZrmzeAA3bW",
+  "description": "The `preview-app-theme` check accepts a preview that calls a `private` helper of the same file which wraps its content in `AppTheme`, so a file with several previews can wrap once in a `PreviewContent` helper instead of repeating `AppTheme { }` in each preview.\n\n- `checks/conventions.py`: a preview counts as wrapped if its body uses `AppTheme`, or calls a `private` composable of the same file (not a preview) whose body uses `AppTheme`. One level, same file, private only; a public helper, a helper in another file and a preview that calls another preview do not count.\n- `docs/conventions-check.md`, `docs/app-conventions.md` (Previews) and the conventions skill say so.\n- Tests for a wrapped helper, and for the three cases that stay flagged.\n\nLyricTutor's previews used such a helper and were flagged only because the check could not see it; with this change its old code passes (7 violations to 0), and no other app's result changes.",
+  "testing": [
+    "This PR changes the check and docs, not an app, so there is nothing to install: run `python3 -m unittest discover -s tests` on this branch and check that all tests pass.",
+    "Run `python3 scripts/check_conventions.py` on a LyricTutor checkout from before its preview fix (a `private fun PreviewContent` that wraps `AppTheme`, called by every `Preview`) and check that it reports no `preview-app-theme` violation.",
+    "Take a preview that calls a helper without `AppTheme`, or a public one, and check that it is still reported."
+  ]
+}
