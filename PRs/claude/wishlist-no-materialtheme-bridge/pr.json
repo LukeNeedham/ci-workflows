@@ -1,0 +1,8 @@
+{
+  "type": "llm",
+  "session": "https://claude.ai/code/session_011Hqj234TYYkr7pnEE7WPzK",
+  "description": "Adds a wishlist item, `wishlist/no-materialtheme-bridge.md`: the wanted end state is that no app needs a `toMaterial` colour scheme function or a `MaterialTheme` wrapper, so that every Material component sets its own colours. It lists the four apps that still have a bridge (FlagTutor, AppHub, VideoDiary, PoetryBook), says what the wrapper supplies besides colours, and what to change here once the last app is done (a `no-material-theme` rule without a suppression, and the docs and the skill). The same goal has its own wishlist item in each of the four apps (`wishlist/move-away-from-material-defaults.md`). For now the wrapper is tolerated and nothing in the code or the checks changes.",
+  "testing": [
+    "This PR only adds a wishlist file, so there is nothing to install: read `wishlist/no-materialtheme-bridge.md` and check that it says what is wanted and why, and that it names the four apps."
+  ]
+}
