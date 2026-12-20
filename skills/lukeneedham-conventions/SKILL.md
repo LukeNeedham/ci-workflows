@@ -196,7 +196,7 @@ below are enough.
   composable has a preview, and a new composable is written together with its preview** (a changed one gets its preview
   updated); the camera, a video and the like are mocked in it. Exempt: a composable that returns a value, `Root`,
   `AppNavigation`, `Router` and `AppTheme`; one that draws nothing takes a `lint:ignore PRV-7` and a reason; a `private`
-  helper needs none. With several previews in a file, one `private` helper of the file may wrap the content in `AppTheme` and each preview call it, instead of repeating the wrapper.
+  helper needs none. With several previews in a file, one `private` helper of the file may wrap the content in `AppTheme` and each preview call it, instead of repeating the wrapper (not in the `screenshot` package: each screenshot wraps `AppTheme` itself).
 - **Previews:** a preview is a `private fun Preview()` in the file of its composable; with several in a file, the main
   one is `Preview` and the others `Preview` plus a differentiator (`PreviewEmpty`, `PreviewLoading`). (The `screenshot`
   package is the exception: `XScreenshot`, unique across the package.)

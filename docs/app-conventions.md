@@ -202,7 +202,7 @@ job of every PR, [conventions-check.md](conventions-check.md)): a PR that breaks
   (an effect), has none, with a `lint:ignore PRV-7` and its reason; `Root`, `AppNavigation`, `Router` and `AppTheme` of the app
   shell are exempt by name.
   When a file has several previews, one `private` helper of the file may wrap the content in `AppTheme` and each preview call it, instead of
-  repeating the wrapper (the `preview-app-theme` check accepts that: one level, in the same file, `private`).
+  repeating the wrapper (the `preview-app-theme` check accepts that: one level, in the same file, `private`). Not in the `screenshot` package: each screenshot stands alone, so each wraps `AppTheme` itself ([screenshots.md](screenshots.md)).
 - **Every page is an `XPage` and an `XPageContent`**, defined in [pages.md](pages.md): `XPage` holds its own `XViewModel` (one per page, **never shared between pages**) and
   delegates all UI to the stateless, `internal` `XPageContent` (state down, events up), which always has at least one `private` general preview in its file
   (`private fun Preview()`), in the file `XPageContent.kt`; `XPage`, `XViewModel` and `XUiState` each have their own file too. Any README screenshots are separate (a page can have several, or none): a file per page that has some in the
