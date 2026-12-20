@@ -126,6 +126,23 @@ object AppTheme {
 - **Typefaces are grouped the same way**: every font family is a field of the nested `AppThemeValues.Typefaces`, read
   `AppTheme.current.typefaces.title`, **named for its use** (`body`, `title`, `poem`), without `font` or `family` in the name. An app with one typeface
   has `Typefaces` with one field, `body`; add a field when a text gets its own typeface. 
+- **Group colours that belong together, to any depth.** A group is a nested class of `Colors` (or of another group), and grouping is
+  encouraged: as soon as **two** colours share a name prefix or are used for the same component, they go in a group named for it, and a
+  colour that stands alone stays where it is. So `sliderThumb` and `sliderActiveTrack` are `colors.slider.thumb` and `colors.slider.activeTrack`,
+  and a card's fill and its text are `colors.card.background` and `colors.card.text`. There is **no limit to the depth**, and a group sits
+  next to plain colours: nest as deep as makes the read clearer (`colors.app.destination.slider.thumb`), no deeper.
+  - **Name a colour for what it draws**: `background`, `border`, `text`, `icon`; `content` only when one colour draws both. Text with no component
+    around it is the general `text` group, `colors.text.primary` and `colors.text.secondary`. The text of a component is in its group,
+    `colors.card.text`, and `colors.card.text.primary` and `.secondary` when it has two.
+  - **The naming rule above applies in every group**: named for the use, never for a Material slot, and the same name may exist in two groups with
+    its own value in each.
+  - **A surface that must not affect another is a group too.** An app with a second surface that has to stay independent of the first (a keyboard
+    drawn inside other apps, a widget, a screen on another form factor) gives it a group of its own, named for the surface:
+    `AppThemeValues.Colors.App` and `AppThemeValues.Colors.Keyboard`, read `colors.app.border` and `colors.keyboard.accent`. Restyling one then cannot
+    change the other. `toDebugTheme()` maps the group of the app's own UI (`colors.app.X`).
+  - **Light and dark still are one instance of `AppThemeValues.Colors` each**, in `LightColors.kt` and `DarkColors.kt`, with an instance of each group
+    inside it (`AppThemeValues.Colors(app = AppThemeValues.Colors.App(...), keyboard = AppThemeValues.Colors.Keyboard(...))`). `Typefaces` can be
+    grouped the same way.
 - **Light and dark: only the colours differ.** `AppThemeValues.kt` holds the class with both nested classes. The colours of each look are an
   instance of `AppThemeValues.Colors` in a file of its own: `LightColors.kt` (`internal val LightColors = AppThemeValues.Colors(...)`) and
   `DarkColors.kt`. The typefaces are the same in both, so they are built **once**, in `AppTheme`, never repeated per look:
@@ -140,8 +157,10 @@ object AppTheme {
   An app with one look has one colours file (`LightColors.kt` or `DarkColors.kt`) and no `if`. Never a `LightAppThemeValues` and a
   `DarkAppThemeValues`: they would repeat the typefaces. If an app computes its colours at runtime (a system dynamic scheme, say), `AppTheme` builds
   the `Colors` itself and there are no colours files.
-- **A colour is named for what it is used for, never for a Material slot.** `background` (behind every page), `card`, `border`,
-  `textPrimary`, `textSecondary`, `accent`, `onAccent` (text on the accent), `failed`, `installed`, `stale`: the name says
+- **A colour is named for what it is used for, never for a Material slot.** There is no fixed list of names: each app has the colours it
+  needs, named for where they go, and they vary from app to app. For example `background` (behind every page), `border`,
+  `text.primary`, `card.background`, `accent.text` (text on the accent), `status.failed`, `status.installed`
+  (a colour with no partner stays flat, `text` when it is the only text colour, until a second one makes it a group): the name says
   where the colour goes, so reading `AppTheme.current.colors.border` says what is drawn. Never `primary`, `onPrimary`, `secondary`, `surface`,
   `surfaceVariant`, `onSurface`, `outline`, `error`, `tertiaryContainer` and the like: those say nothing about the use, and tie
   the app to a design system it does not use. Add a name when a colour has a **new meaning**, and give a new meaning its own
