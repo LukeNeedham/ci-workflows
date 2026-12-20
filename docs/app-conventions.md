@@ -158,7 +158,8 @@ object AppTheme {
   `DarkAppThemeValues`: they would repeat the typefaces. If an app computes its colours at runtime (a system dynamic scheme, say), `AppTheme` builds
   the `Colors` itself and there are no colours files.
 - **A colour is named for what it is used for, never for a Material slot.** `background` (behind every page), `card`, `border`,
-  `textPrimary`, `textSecondary`, `accent`, `onAccent` (text on the accent), `failed`, `installed`, `stale`: the name says
+  `text.primary`, `text.secondary`, `accent.background`, `accent.text` (text on the accent), `status.failed`, `status.installed`, `status.stale`
+  (a colour with no partner stays flat, `text` when it is the only text colour, until a second one makes it a group): the name says
   where the colour goes, so reading `AppTheme.current.colors.border` says what is drawn. Never `primary`, `onPrimary`, `secondary`, `surface`,
   `surfaceVariant`, `onSurface`, `outline`, `error`, `tertiaryContainer` and the like: those say nothing about the use, and tie
   the app to a design system it does not use. Add a name when a colour has a **new meaning**, and give a new meaning its own
