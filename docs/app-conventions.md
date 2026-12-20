@@ -143,6 +143,15 @@ object AppTheme {
   - **Light and dark still are one instance of `AppThemeValues.Colors` each**, in `LightColors.kt` and `DarkColors.kt`, with an instance of each group
     inside it (`AppThemeValues.Colors(app = AppThemeValues.Colors.App(...), keyboard = AppThemeValues.Colors.Keyboard(...))`). `Typefaces` can be
     grouped the same way.
+- **`AppThemeValues.kt` only defines, and `Colors` holds only colour values.** The file holds the data classes of the theme
+  (`AppThemeValues`, `Colors` and its groups, `Typefaces`) and nothing else: no function, no companion object, no computed
+  property. **It uses nothing from the rest of the app**: no import that is not a Compose type (`Color`, `FontFamily`,
+  `Immutable`), and no reference to another type of its package either (a button style, a page, a view model), which
+  compiles without an import. Every field of `Colors` is a `Color` or a group of colours (a nested data class, with the
+  same rule), so the class is data and can only be read. Whatever picks or computes a colour is in the code that uses it:
+  the composable that maps its own style to the colours of a group, and the colours files that write out every value, a
+  derived one included (`disabledContent = ink.copy(alpha = 0.38f)`). The theme then knows nothing of the app, and the
+  app can change without it.
 - **Light and dark: only the colours differ.** `AppThemeValues.kt` holds the class with both nested classes. The colours of each look are an
   instance of `AppThemeValues.Colors` in a file of its own: `LightColors.kt` (`internal val LightColors = AppThemeValues.Colors(...)`) and
   `DarkColors.kt`. The typefaces are the same in both, so they are built **once**, in `AppTheme`, never repeated per look:
