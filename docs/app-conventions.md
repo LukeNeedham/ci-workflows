@@ -126,15 +126,23 @@ object AppTheme {
 - **Typefaces are grouped the same way**: every font family is a field of the nested `AppThemeValues.Typefaces`, read
   `AppTheme.current.typefaces.title`, **named for its use** (`body`, `title`, `poem`), without `font` or `family` in the name. An app with one typeface
   has `Typefaces` with one field, `body`; add a field when a text gets its own typeface. 
-- **A group can hold groups, when an app has surfaces that must not affect each other.** Most apps have one surface and `Colors` holds colours
-  directly. An app with a second surface that has to stay independent of the first (a keyboard drawn inside other apps, a widget, a
-  screen on another form factor) gives `Colors` one nested group per surface, **named for the surface**, so that restyling one cannot change
-  the other: `AppThemeValues.Colors.App` and `AppThemeValues.Colors.Keyboard`, read `AppTheme.current.colors.app.border` and
-  `AppTheme.current.colors.keyboard.accent`. The rules above apply to every group: nested classes, colours named for their use (the same name
-  may exist in two groups, each with its own value), and **a `Colors` holds either colours or groups, never both**. `LightColors.kt` and
-  `DarkColors.kt` still hold the colours of the whole look, one instance of `AppThemeValues.Colors` each, with an instance of each group inside
-  (`AppThemeValues.Colors(app = AppThemeValues.Colors.App(...), keyboard = AppThemeValues.Colors.Keyboard(...))`). `Typefaces` can be split the same way. `toDebugTheme()` maps the
-  group of the app's own UI (`colors.app.X`).
+- **Group colours that belong together, to any depth.** A group is a nested class of `Colors` (or of another group), and grouping is
+  encouraged: as soon as **two** colours share a name prefix or are used for the same component, they go in a group named for it, and a
+  colour that stands alone stays where it is. So `sliderThumb` and `sliderActiveTrack` are `colors.slider.thumb` and `colors.slider.activeTrack`,
+  and a card's fill and its text are `colors.card.background` and `colors.card.text`. There is **no limit to the depth**, and a group sits
+  next to plain colours: nest as deep as makes the read clearer (`colors.app.destination.slider.thumb`), no deeper.
+  - **Name a colour for what it draws**: `background`, `border`, `text`, `icon`; `content` only when one colour draws both. Text with no component
+    around it is the general `text` group, `colors.text.primary` and `colors.text.secondary`. The text of a component is in its group,
+    `colors.card.text`, and `colors.card.text.primary` and `.secondary` when it has two.
+  - **The naming rule above applies in every group**: named for the use, never for a Material slot, and the same name may exist in two groups with
+    its own value in each.
+  - **A surface that must not affect another is a group too.** An app with a second surface that has to stay independent of the first (a keyboard
+    drawn inside other apps, a widget, a screen on another form factor) gives it a group of its own, named for the surface:
+    `AppThemeValues.Colors.App` and `AppThemeValues.Colors.Keyboard`, read `colors.app.border` and `colors.keyboard.accent`. Restyling one then cannot
+    change the other. `toDebugTheme()` maps the group of the app's own UI (`colors.app.X`).
+  - **Light and dark still are one instance of `AppThemeValues.Colors` each**, in `LightColors.kt` and `DarkColors.kt`, with an instance of each group
+    inside it (`AppThemeValues.Colors(app = AppThemeValues.Colors.App(...), keyboard = AppThemeValues.Colors.Keyboard(...))`). `Typefaces` can be
+    grouped the same way.
 - **Light and dark: only the colours differ.** `AppThemeValues.kt` holds the class with both nested classes. The colours of each look are an
   instance of `AppThemeValues.Colors` in a file of its own: `LightColors.kt` (`internal val LightColors = AppThemeValues.Colors(...)`) and
   `DarkColors.kt`. The typefaces are the same in both, so they are built **once**, in `AppTheme`, never repeated per look:
