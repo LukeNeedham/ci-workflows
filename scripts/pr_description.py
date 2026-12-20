@@ -4,7 +4,7 @@
 The description is generated and nobody edits it by hand: the PR's own text and its Claude Code session link are in the file
 `PRs/<branch>/pr.json` of the PR branch (the branch name is the directory, so `claude/fix` is `PRs/claude/fix/pr.json`):
 
-    {"session": "https://claude.ai/code/session_...", "description": "What this PR does."}
+    {"type": "llm", "session": "https://claude.ai/code/session_...", "description": "What this PR does.", "testing": ["Open ...", "Tap ..."]}
 
 Everything else is made here: the AppHub link (from the app's AppHub id and the PR number), the build (from the checks and releases of
 GitHub: state, commit, run and the APK link, which follows from the release tag of the run), the changed previews and the README
@@ -47,6 +47,7 @@ WEB_START, WEB_END = "<!-- web-preview-link -->", "<!-- /web-preview-link -->"
 APPHUB_START, APPHUB_END = "<!-- apphub-link -->", "<!-- /apphub-link -->"
 TEXT_START, TEXT_END = "<!-- description -->", "<!-- /description -->"
 SESSION_START, SESSION_END = "<!-- session -->", "<!-- /session -->"
+TESTING_START, TESTING_END = "<!-- testing -->", "<!-- /testing -->"
 PROBLEM_START, PROBLEM_END = "<!-- problem -->", "<!-- /problem -->"
 
 
@@ -118,6 +119,9 @@ def render(repo, pr, app_id, data, problem, build, previews=None, screenshots=No
                      f"The file is read again on every push.\n{PROBLEM_END}")
     else:
         parts.append(f"{TEXT_START}\n{data['description']}\n{TEXT_END}")
+        if data.get("testing"):
+            steps = "\n".join(f"{number}. {step}" for number, step in enumerate(data["testing"], 1))
+            parts.append(f"{TESTING_START}\n### 🧪 How to test\n\n{steps}\n\n{data_comment('testing-data', data['testing'])}\n{TESTING_END}")
         if data.get("session"):
             parts.append(f"{SESSION_START}\n{data['session']}\n{SESSION_END}")
         parts.append(f"{TYPE_START}\n{data['type']}\n{TYPE_END}")
@@ -339,6 +343,25 @@ def regenerate(repo, pr, branch, sha):
     from app_id import app_id
     args = argparse.Namespace(repo=repo, pr=str(pr), branch=branch, sha=sha, app_id=app_id(repo), web=False)
     return update(args)
+
+
+def problem_of(repo, branch, sha):
+    """What is wrong with the pr.json of the PR at [sha] (None when it is fine), as `check` would say it, without the files of other PRs."""
+    return parse_file(read_file(repo, branch, sha), branch)[1]
+
+
+def rerun_check(repo, sha):
+    """Runs the `description` job of the PR run at [sha] again, so that its check fails with the problem, now, by the rules that are in force.
+    Nothing else of the run is repeated. A job that has already failed, or a run still going, is left alone: the first is red already, and the second
+    will check by the same rules. Returns whether a job was started."""
+    runs = json.loads(gh("api", f"repos/{repo}/actions/runs?head_sha={sha}&event=pull_request&per_page=20", "--jq", "[.workflow_runs[] | {id, status}]").stdout or "[]")
+    if not runs or runs[0]["status"] != "completed":
+        return False
+    jobs = json.loads(gh("api", f"repos/{repo}/actions/runs/{runs[0]['id']}/jobs?per_page=100", "--jq", "[.jobs[] | {id, name, conclusion}]").stdout or "[]")
+    for job in jobs:
+        if job["name"].split(" / ")[-1] == "description" and job["conclusion"] == "success":
+            return gh("api", "-X", "POST", f"repos/{repo}/actions/jobs/{job['id']}/rerun").returncode == 0
+    return False
 
 
 def changed_files(repo, pr):

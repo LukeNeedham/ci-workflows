@@ -50,7 +50,7 @@ below are enough.
   APK download link. Always write it as its own line, never inside a sentence, as a markdown link that starts with
   the 📦 emoji: `📦 [Open in AppHub](https://www.lukeneedham.com/apphub/pr/<id>/<number>)`. CI puts the same line at the very top of the PR description (generated from `PRs/<branch>/pr.json`,
   `docs/pr-description.md`): **never write or edit the PR description by hand**, it is overwritten on every push and build. Commit
-  `PRs/<branch>/pr.json` (`session` link and `description`) instead.
+  `PRs/<branch>/pr.json` (`session` link, `description` and `testing`: a list of steps, without numbers, for a manual tester, assuming the updated app is installed; when the change changes, edit only the steps that changed and keep the others word for word, because AppHub remembers a tick by the step's exact text) instead.
 - **Claude Code hooks block some edits** (`.claude/hooks/`, synced): an edit of a source file until this skill has been read in the session; of a generated or
   synced file (`README.md`, `docs/screenshots/`, `.claude/`, the callers) and a hand-written PR description; a `git push` without a valid `PRs/<branch>/pr.json`;
   and a `.kt` edit that breaks a rule of the `conventions` job is reported at once. The message says what to do instead: do that, never work around the hook
@@ -188,12 +188,15 @@ below are enough.
 - **All text in `strings.xml`**, none hard-coded (including content descriptions).
 - **Own `AppTheme`**, a hand-made composition local holding colours and typefaces. Never read `MaterialTheme`
   in the app; always `AppTheme.current`. No fixed text-style scale: set font size and line height inline in
-  the composable, take only the typeface from the theme.
+  the composable, take only the typeface from the theme. The theme is one class (`AppThemeValues`) behind one composition
+  local, **grouped**: the colours are in its `colors` (`AppTheme.current.colors.border`, nested class `AppThemeValues.Colors`), the typefaces are in `typefaces` (`AppTheme.current.typefaces.body`, nested class `AppThemeValues.Typefaces`, fields named for their use: `body`, `title`, `poem`; one field when there is one typeface). Only the colours differ between light and dark: `LightColors.kt` / `DarkColors.kt` are instances of `AppThemeValues.Colors`, and the typefaces are built once in `AppTheme` (never a `LightAppThemeValues` and `DarkAppThemeValues`).
+  **Its colours are named for their use** (`card`, `border`, `textPrimary`, `accent`, `failed`), never for a Material slot
+  (`primary`, `onPrimary`, `surface`, `onSurface`, `outline`, `error`): add a name for a new meaning, even if the value repeats another's.
 - **One composable per file with its `@Preview`** (fake `UiState`, wrapped in `AppTheme`). **Every public or `internal`
   composable has a preview, and a new composable is written together with its preview** (a changed one gets its preview
   updated); the camera, a video and the like are mocked in it. Exempt: a composable that returns a value, `Root`,
   `AppNavigation`, `Router` and `AppTheme`; one that draws nothing takes a `lint:ignore PRV-7` and a reason; a `private`
-  helper needs none.
+  helper needs none. With several previews in a file, one `private` helper of the file may wrap the content in `AppTheme` and each preview call it, instead of repeating the wrapper.
 - **Previews:** a preview is a `private fun Preview()` in the file of its composable; with several in a file, the main
   one is `Preview` and the others `Preview` plus a differentiator (`PreviewEmpty`, `PreviewLoading`). (The `screenshot`
   package is the exception: `XScreenshot`, unique across the package.)

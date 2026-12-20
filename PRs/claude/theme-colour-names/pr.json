@@ -1,0 +1,10 @@
+{
+  "type": "llm",
+  "session": "https://claude.ai/code/session_011Hqj24of7Nv1ZrmzeAA3bW",
+  "description": "Writes down that the colours of an app's theme are **named for what they are used for, never for a Material slot**, which the conventions did not say, and brings the new-app template in line.\n\n- `docs/app-conventions.md` (Theme) and the conventions skill: the theme is one class behind one composition local, and a colour is `card`, `border`, `textPrimary`, `accent`, `failed`..., never `primary`, `surface`, `onSurface`, `outline`, `error`. A new meaning gets its own name, even when its value matches another's.\n- The template's `AppThemeValues` used Material slot names; it now has `background`, `card`, `border`, `textPrimary`, `accent`, `onAccent`, `failed`, `warning` (the same colour values), and `toDebugTheme()` translates them to the library's `DebugTheme`, which keeps its slot names because the library has no theme of the app's. `docs/using-the-library.md` shows the same mapping.\n- The new-app test checks that the template has no Material slot name and that the mapping covers every `DebugTheme` field.\n\nApps get the skill change through the sync. Existing apps are not renamed by this PR.",
+  "testing": [
+    "This PR changes docs, the skill and the new-app template, not an app, so there is nothing to install: run `python3 -m unittest discover -s tests` on this branch and check that all tests pass.",
+    "Read the Theme section of `docs/app-conventions.md` and check that it says a colour is named for its use and lists the Material slot names to avoid.",
+    "Create a project from the template with `scripts/new_app.py` (or look at `templates/new-app/.../ui/theme/AppThemeValues.kt.tmpl`) and check that the colours are `background`, `card`, `border`, `textPrimary`, `accent`, `onAccent`, `failed` and `warning`."
+  ]
+}

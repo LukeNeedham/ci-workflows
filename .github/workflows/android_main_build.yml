@@ -9,7 +9,7 @@ name: Android Main Build
 # The two do not depend on each other: a failing preview does not stop the APK from being published, nor the other way round.
 # The run still fails when either failed. A newer push cancels the running build: only the newest main is of interest.
 #
-# Caller: callers/build_main.yml. It needs `contents: write` and `pull-requests: write` and has no settings.
+# Caller: callers/build_main.yml. It needs `contents: write`, `pull-requests: write` and `actions: write` (to run the check of a PR again, docs/pr-description.md) and has no settings.
 
 on:
   # No inputs: every app is built the same way (docs/app-config.md)

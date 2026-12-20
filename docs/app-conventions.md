@@ -125,7 +125,7 @@ descriptions.
 
 Every app has its own `AppTheme`, set up by hand with a composition local. **The app never uses
 `MaterialTheme`**: nothing in the app reads `MaterialTheme.colorScheme`, `.typography` or `.shapes`.
-Everything reads `AppTheme.current` (or whatever the app names its local).
+Everything reads `AppTheme.current` (or whatever the app names its local): a colour is `AppTheme.current.colors.background`, a typeface `AppTheme.current.typefaces.body`.
 
 ```kotlin
 val LocalAppTheme = staticCompositionLocalOf<AppThemeValues> { error("No AppTheme provided") }
@@ -140,7 +140,34 @@ object AppTheme {
 }
 ```
 
-- The theme holds **colours** and **typefaces** (font families). Light and dark are decided here.
+- The theme holds **colours** and **typefaces** (font families), in **one** class (`AppThemeValues`) behind **one** composition
+  local. Light and dark are decided here. **Things are grouped**: every colour sits in `AppThemeValues.colors` (a nested data class,
+  `AppThemeValues.Colors`), never directly in `AppThemeValues`, which holds the groups (`colors`, `typefaces`) so that a new kind of
+  value gets its own place. A colour is read `AppTheme.current.colors.border`.
+- **Typefaces are grouped the same way**: every font family is a field of the nested `AppThemeValues.Typefaces`, read
+  `AppTheme.current.typefaces.title`, **named for its use** (`body`, `title`, `poem`), without `font` or `family` in the name. An app with one typeface
+  has `Typefaces` with one field, `body`; add a field when a text gets its own typeface. 
+- **Light and dark: only the colours differ.** `AppThemeValues.kt` holds the class with both nested classes. The colours of each look are an
+  instance of `AppThemeValues.Colors` in a file of its own: `LightColors.kt` (`internal val LightColors = AppThemeValues.Colors(...)`) and
+  `DarkColors.kt`. The typefaces are the same in both, so they are built **once**, in `AppTheme`, never repeated per look:
+
+  ```kotlin
+  val values = AppThemeValues(
+      colors = if (darkTheme) DarkColors else LightColors,
+      typefaces = AppThemeValues.Typefaces(body = FontFamily.Default),
+  )
+  ```
+
+  An app with one look has one colours file (`LightColors.kt` or `DarkColors.kt`) and no `if`. Never a `LightAppThemeValues` and a
+  `DarkAppThemeValues`: they would repeat the typefaces. If an app computes its colours at runtime (a system dynamic scheme, say), `AppTheme` builds
+  the `Colors` itself and there are no colours files.
+- **A colour is named for what it is used for, never for a Material slot.** `background` (behind every page), `card`, `border`,
+  `textPrimary`, `textSecondary`, `accent`, `onAccent` (text on the accent), `failed`, `installed`, `stale`: the name says
+  where the colour goes, so reading `AppTheme.current.colors.border` says what is drawn. Never `primary`, `onPrimary`, `secondary`, `surface`,
+  `surfaceVariant`, `onSurface`, `outline`, `error`, `tertiaryContainer` and the like: those say nothing about the use, and tie
+  the app to a design system it does not use. Add a name when a colour has a **new meaning**, and give a new meaning its own
+  name even when its value is the same as another's today (light and dark can then differ later). The library's `DebugTheme` does use slot names (it is a
+  library with no theme of the app's): the app translates its own names to them in `toDebugTheme()`, in one place.
 - **No fixed text styles.** Do not define a `titleLarge`-style scale. Each composable sets its own font
   size and line height inline, and takes only the typeface from the theme. Shared styles hide how
   big text really is where you read the code.
@@ -174,6 +201,8 @@ job of every PR, [conventions-check.md](conventions-check.md)): a PR that breaks
   cannot render fails in CI's renders as it would in an IDE. Only a composable that returns a value, or that draws nothing
   (an effect), has none, with a `lint:ignore PRV-7` and its reason; `Root`, `AppNavigation`, `Router` and `AppTheme` of the app
   shell are exempt by name.
+  When a file has several previews, one `private` helper of the file may wrap the content in `AppTheme` and each preview call it, instead of
+  repeating the wrapper (the `preview-app-theme` check accepts that: one level, in the same file, `private`).
 - **Every page is an `XPage` and an `XPageContent`**, defined in [pages.md](pages.md): `XPage` holds its own `XViewModel` (one per page, **never shared between pages**) and
   delegates all UI to the stateless, `internal` `XPageContent` (state down, events up), which always has at least one `private` general preview in its file
   (`private fun Preview()`), in the file `XPageContent.kt`; `XPage`, `XViewModel` and `XUiState` each have their own file too. Any README screenshots are separate (a page can have several, or none): a file per page that has some in the
