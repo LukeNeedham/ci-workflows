@@ -200,7 +200,7 @@ below are enough.
 - **Previews:** a preview is a `private fun Preview()` in the file of its composable; with several in a file, the main
   one is `Preview` and the others `Preview` plus a differentiator (`PreviewEmpty`, `PreviewLoading`). (The `screenshot`
   package is the exception: `XScreenshot`, unique across the package.)
-- **One-off events** go through a `Channel` exposed as a `Flow` (`receiveAsFlow()`), never in `UiState`.
+- **One-off events** go through a `private` `Channel(Channel.BUFFERED)` exposed as a `Flow` (`receiveAsFlow()`), never in `UiState`: buffered so an event sent while the UI is not collecting waits for it; sent with `send` from a coroutine (`trySend` only where you cannot suspend).
 - **Touch targets** at least 48dp by 48dp for anything clickable: `Modifier.minimumInteractiveComponentSize()`.
 - **Release builds are minified** (`isMinifyEnabled = true`, `isShrinkResources = true`) with keep rules.
 

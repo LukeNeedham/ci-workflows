@@ -80,6 +80,7 @@ shows, and each can be silenced where it really is the exception, with a reason 
 | `VM-5` | A ViewModel holds no other ViewModel: none in its constructor, properties or body (`get<OtherViewModel>()`). A base class in its supertypes is not holding |
 | `VM-6` | A concrete ViewModel (a class with a ViewModel supertype that is not `abstract` or `sealed`) is named `XViewModel` and has an `XPage` in its package |
 | `VM-7` | A ViewModel declares no `SharedFlow` or `MutableSharedFlow`: a one-off event goes through a `Channel` exposed with `receiveAsFlow()` ([app-conventions.md](app-conventions.md#one-off-events)) |
+| `VM-8` | A `Channel` in a ViewModel is buffered (`Channel(Channel.BUFFERED)`, not `Channel()`) and `private`: the UI gets only `receiveAsFlow()` ([app-conventions.md](app-conventions.md#one-off-events)) |
 
 **Only an `XPage` requests a ViewModel**, so `Root` (the root composable, which is not a page) does not. A state-driven `Root`
 holds a `RootCoordinator` instead: a plain class, registered with `single { }` and obtained with `koinInject()`

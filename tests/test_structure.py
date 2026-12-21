@@ -398,6 +398,28 @@ class ViewModelTest(unittest.TestCase):
                                                   "private val events = MutableSharedFlow<String>()")
         assert_rule(self, lint_app({"HomeViewModel.kt": text}), "VM-7", "MutableSharedFlow")
 
+    def test_vm8_a_channel_has_a_buffer(self):
+        for args in ("", "Channel.RENDEZVOUS", "0", "capacity = 0"):
+            text = CLEAN["HomeViewModel.kt"].replace("Channel<String>(Channel.BUFFERED)", f"Channel<String>({args})")
+            assert_rule(self, lint_app({"HomeViewModel.kt": text}), "VM-8", "no buffer")
+
+    def test_vm8_a_buffered_channel_is_fine(self):
+        for args in ("Channel.BUFFERED", "Channel.UNLIMITED", "Channel.CONFLATED", "capacity = 8", "16"):
+            text = CLEAN["HomeViewModel.kt"].replace("Channel.BUFFERED", args)
+            self.assertEqual(lint_app({"HomeViewModel.kt": text}), [], args)
+
+    def test_vm8_a_channel_is_private(self):
+        for mods in ("", "internal ", "val x = 1\n    "):
+            text = CLEAN["HomeViewModel.kt"].replace("private val events", f"{mods}val events")
+            if mods.startswith("val"):
+                continue
+            assert_rule(self, lint_app({"HomeViewModel.kt": text}), "VM-8", "exposes a `Channel`")
+
+    def test_vm8_a_channel_typed_public_property_is_not_allowed(self):
+        text = CLEAN["HomeViewModel.kt"].replace("private val events = Channel<String>(Channel.BUFFERED)",
+                                                  "val events: Channel<String> = Channel(Channel.BUFFERED)")
+        assert_rule(self, lint_app({"HomeViewModel.kt": text}), "VM-8", "exposes a `Channel`")
+
 
 class UiStateTest(unittest.TestCase):
     def test_ui1_a_state_needs_its_page(self):

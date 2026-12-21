@@ -1,4 +1,4 @@
-"""VM-1..7 and UI-1..3: only a page requests its own ViewModel, and what a ViewModel and a UiState may hold."""
+"""VM-1..8 and UI-1..3: only a page requests its own ViewModel, and what a ViewModel and a UiState may hold."""
 
 import re
 from collections import defaultdict
@@ -14,6 +14,7 @@ RULES = {
     "VM-5": "A ViewModel holds no other ViewModel",
     "VM-6": "A ViewModel is named XViewModel and belongs to an XPage in its package",
     "VM-7": "A ViewModel declares no SharedFlow: one-off events go through a Channel",
+    "VM-8": "A ViewModel's Channel is buffered and private: it is exposed only as receiveAsFlow()",
     "UI-1": "An XUiState belongs to an XPage in its package",
     "UI-2": "An XUiState is immutable",
     "UI-3": "An XUiState holds no Flow or Channel",
@@ -31,6 +32,9 @@ OWNER_WORDS = re.compile(r"Owner|Entry|Activity|activity|NavGraph|BackStack|back
 OWNER_STANDALONE = re.compile(r"\bviewModelStoreOwner\s*=|\bLocalViewModelStoreOwner\b|\bownerProducer\b")
 DEFINITION = re.compile(r"(?<![\w.])(single|singleOf|factory|factoryOf|scoped|scopedOf)\b")
 DECLARED_TYPE = re.compile(r":\s*([\w.]+)\s*(?:=|by)\s*$")
+CHANNEL_CALL = re.compile(r"\bChannel\s*(?:<[^()]*>)?\s*\(([^()]*)\)")
+CHANNEL_PROPERTY = re.compile(r"(?m)^[ \t]*((?:\w+[ \t]+)*)va[lr][ \t]+(\w+)[^=\n]*?(?::[^=\n]*\bChannel\b[^=\n]*|=[ \t]*Channel\b)")
+UNBUFFERED = re.compile(r"^\s*(?:(?:capacity\s*=\s*)?(?:Channel\.)?RENDEZVOUS|(?:capacity\s*=\s*)?0)?\s*$")
 FUN_BEFORE = re.compile(r"\bfun\s*(?:<[^>]*>\s*)?(?:[\w.<>?]+\.)?$")
 
 
@@ -129,6 +133,16 @@ def check_viewmodels(ctx):
                 ctx.add(f, k.line_of(f.clean, d.keyword + m.start()), "VM-7",
                          f"`{d.name}` uses `{m.group()}`: a one-off event goes through a `Channel` exposed with "
                          f"`receiveAsFlow()`, so it is never lost or doubled", d.first_line)
+            for m in CHANNEL_CALL.finditer(d.text):
+                if UNBUFFERED.match(m.group(1)):
+                    ctx.add(f, k.line_of(f.clean, d.keyword + m.start()), "VM-8",
+                             f"`{d.name}` makes a `Channel` with no buffer: use `Channel(Channel.BUFFERED)`, so an event "
+                             f"sent while the UI is not collecting waits for it instead of blocking the sender", d.first_line)
+            for m in CHANNEL_PROPERTY.finditer(d.text):
+                if "private" not in m.group(1).split():
+                    ctx.add(f, k.line_of(f.clean, d.keyword + m.start()), "VM-8",
+                             f"`{d.name}.{m.group(2)}` exposes a `Channel`: keep it `private` and expose "
+                             f"`{m.group(2)}.receiveAsFlow()`, so the UI can only collect it", d.first_line)
             if d.mods & {"abstract", "sealed"} or d.kind != "class":
                 continue
             if re.search(r"(Page|Screen)ViewModel$", d.name):

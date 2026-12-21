@@ -233,6 +233,12 @@ through a `Channel` the ViewModel exposes as a `Flow` (`Channel<Event>(Channel.B
 `receiveAsFlow()`), collected once in the composable. Never put an event in `UiState`, and never use a
 `SharedFlow` for it: an event with no collector, or two collectors, is lost or doubled.
 
+The channel is **buffered** because the UI may not be collecting when the event fires (a rotation, the app in the
+background): the buffer holds it until the UI collects again, and it is delivered once. An unbuffered `Channel()` makes
+`send` wait for a collector. Keep the `Channel` `private` and expose only `receiveAsFlow()`. **Send with `send(...)`
+from a coroutine** (`viewModelScope.launch`): it suspends if the buffer is ever full and never drops the event. Use
+`trySend(...)` only where you cannot suspend (a plain callback), since it drops the event when the buffer is full.
+
 ## Touch targets
 
 Everything clickable is **at least 48dp high and 48dp wide**, whatever it looks like. Use
