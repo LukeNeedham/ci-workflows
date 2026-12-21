@@ -12,13 +12,15 @@ repos**:
 
 ## The stack
 
-**The caller says what kind of project it is**, with the input `stack`, which is required and has no default (the same two
+**The caller says what kind of project it is**, with the input `stack`, which is required and has no default (the same four
 values as in [`apps.json`](../apps.json), [sync.md](sync.md#appsjson)):
 
 | `stack` | What the first commit holds | Left to do |
 |---|---|---|
 | `kmp` | The first sync and the Android app below | The Claude GitHub App |
+| `webview` | The first sync of the stack (`webview-conventions`, the four callers with the pull request caller of [`callers/webview/`](../callers/webview), the `CLAUDE.md` block) and the one-activity app of [`templates/webview/`](../templates/webview) (the Gradle wrapper, the debug keystore, the latest shared library, `WebAppConfig`, `App`, `MainActivity` with the library's `AdBlockingWebViewClient`, a placeholder icon and a `readme.yml` to fill in): no Compose, no shell ([webview-app.md](webview-app.md)). The scaffold is not built by CI until its first project's PR | The Claude GitHub App |
 | `next-js` | The first sync of the stack (`next-js-conventions`, `web_pr.yml`, the `CLAUDE.md` block) and the minimal site of [`templates/next-js/`](../templates/next-js) with a `yarn.lock` made on the spot ([next-js-app.md](next-js-app.md)): no Android app, no Gradle, no shared library. **Then the site is set up on Vercel** (the project, connected to the repo, and previews without a login: [next-js-app.md](next-js-app.md#vercel-setup)) | The Claude GitHub App. And the Vercel setup, if this repo has no `VERCEL_TOKEN` |
+| `web-toy` | The first sync of the stack (`web-toy-conventions`, `web_pr.yml` of [`callers/web-toy/`](../callers/web-toy), the `CLAUDE.md` block) and the bare page of [`templates/web-toy/`](../templates/web-toy) with a `yarn.lock`: no lint, tests, theme or `readme.yml` ([web-toy-app.md](web-toy-app.md)). **Then the site is set up on Vercel**, as for `next-js` | The Claude GitHub App. And the Vercel setup, if this repo has no `VERCEL_TOKEN` |
 
 A dispatch without a valid `stack` fails at once with the values it takes, so an old caller cannot create the wrong kind of
 project. The stack is also written into the project's entry in `apps.json`. The rest of this page is the `kmp` app unless it says otherwise.
@@ -120,7 +122,7 @@ and a name that is taken (a repo, or an entry of `apps.json`), unless *resume* i
 |---|---|---|
 | `SYNC_TOKEN` | The first commit, the secret, and the line of `apps.json` | The token of [sync.md](sync.md#the-token-one-time-setup): Contents, Workflows and Secrets on **All repositories**, which covers a repo made later; Contents on this repo. **It is not given the power to create repos** |
 | `GENERATED_COMMIT_TOKEN` | Handed on to the new app | Already there for the sync |
-| `VERCEL_TOKEN`, `VERCEL_TEAM_ID` | *Optional, `next-js` only.* Setting the website up on Vercel | [next-js-app.md](next-js-app.md#vercel-setup). Without the token the step is skipped and said so in the run summary |
+| `VERCEL_TOKEN`, `VERCEL_TEAM_ID` | *Optional, `next-js` and `web-toy` only.* Setting the website up on Vercel | [next-js-app.md](next-js-app.md#vercel-setup). Without the token the step is skipped and said so in the run summary |
 | `NEW_APP_TOKEN` | *Optional.* Creating the repo from the workflow | Only for running the workflow by hand without making the repo first. Left out, the workflow needs the repo to exist. A token that can create repos is better kept off this repo: a caller that makes the repo itself does not need it |
 
 **Outside this repo**, the caller has two tokens:

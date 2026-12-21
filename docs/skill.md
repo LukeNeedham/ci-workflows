@@ -21,7 +21,9 @@ Add the app to [`apps.json`](../apps.json) and run *Sync Apps*: the first PR add
 ## The skill of another stack
 
 A project of the `next-js` stack ([next-js-app.md](next-js-app.md)) gets [`next-js-conventions`](../skills/next-js-conventions/SKILL.md)
-and not the one above: the Android and Kotlin conventions do not apply to it. Which skills a stack gets is `STACKS` in
+and not the one above: the Android and Kotlin conventions do not apply to it. A `webview` wrapper ([webview-app.md](webview-app.md)) gets
+[`webview-conventions`](../skills/webview-conventions/SKILL.md) and a `web-toy` ([web-toy-app.md](web-toy-app.md)) gets
+[`web-toy-conventions`](../skills/web-toy-conventions/SKILL.md), for the same reason. Which skills a stack gets is `STACKS` in
 [`sync_apps.py`](../scripts/sync_apps.py).
 
 ## Optional skills

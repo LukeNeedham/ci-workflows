@@ -193,15 +193,17 @@ class SyncApp(unittest.TestCase):
         self.assertEqual(sorted(p.name for p in (TOOLS / "callers/next-js").glob("*.yml")), sorted(s.NEXT_JS_CALLERS))
 
     def test_every_stack_names_skills_and_callers_that_exist(self):
-        self.assertEqual(["kmp", "next-js"], sorted(s.STACKS))
+        self.assertEqual(["kmp", "next-js", "web-toy", "webview"], sorted(s.STACKS))
         for stack, config in s.STACKS.items():
             self.assertTrue(s.skill_names(stack), stack)
             for name in config["caller_files"]:
-                self.assertTrue((s.callers_dir(stack) / name).is_file(), (stack, name))
+                self.assertTrue(s.caller_source(stack, name).is_file(), (stack, name))
 
     def test_a_skill_belongs_to_the_stacks_that_list_it(self):
         self.assertEqual(["lukeneedham-conventions", "networking-setup"], s.skill_names("kmp"))
         self.assertEqual(["next-js-conventions"], s.skill_names("next-js"))
+        self.assertEqual(["webview-conventions"], s.skill_names("webview"))
+        self.assertEqual(["web-toy-conventions"], s.skill_names("web-toy"))
 
     def test_there_is_no_default_stack(self):
         for entry in ({"repo": "o/a"}, {"repo": "o/a", "stack": None}, {"repo": "o/a", "stack": "react"}, {"repo": "o/a", "stack": "KMP"}):
@@ -230,6 +232,8 @@ class SyncApp(unittest.TestCase):
     def test_the_pull_request_names_the_standard_of_the_stack(self):
         self.assertIn("docs/next-js-app.md", s.pr_body(["CLAUDE.md"], "next-js"))
         self.assertIn("docs/app-config.md", s.pr_body(["CLAUDE.md"], "kmp"))
+        self.assertIn("docs/webview-app.md", s.pr_body(["CLAUDE.md"], "webview"))
+        self.assertIn("docs/web-toy-app.md", s.pr_body(["CLAUDE.md"], "web-toy"))
 
     def test_the_old_copy_it_by_hand_line_becomes_the_block(self):
         self.write("CLAUDE.md", """# Instructions for Claude
@@ -379,3 +383,75 @@ class PrLinkId(unittest.TestCase):
             self.assertIn("apphub/pr/my-app/<PR number>", s.claude_block(stack, "my-app"), stack)
             self.assertNotIn("<id>", s.claude_block(stack, "my-app"), stack)
             self.assertIn("apphub/pr/<id>/<PR number>", s.claude_block(stack), stack)
+
+
+class NewStacks(unittest.TestCase):
+    """The `webview` wrapper and the `web-toy` (docs/webview-app.md, docs/web-toy-app.md)."""
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.dir = Path(self._tmp.name)
+        self.addCleanup(self._tmp.cleanup)
+
+    def hooks(self, stack):
+        s.sync_hooks(self.dir, stack)
+        return json.dumps(json.loads((self.dir / ".claude/settings.json").read_text()), sort_keys=True)
+
+    def test_a_wrapper_gets_the_four_android_callers_and_its_own_pull_request_one(self):
+        changed = s.sync_app(self.dir, "webview", app_id="my-wrapper")
+
+        self.assertEqual(sorted(s.CALLERS), sorted(p.name for p in (self.dir / ".github/workflows").iterdir()))
+        self.assertEqual((TOOLS / "callers/webview/trigger_on_pull_request.yml").read_bytes(),
+                         (self.dir / ".github/workflows/trigger_on_pull_request.yml").read_bytes())
+        for name in ("build_main.yml", "delete_prereleases.yml", "release.yml"):
+            self.assertEqual((TOOLS / "callers" / name).read_bytes(), (self.dir / ".github/workflows" / name).read_bytes(), name)
+        self.assertIn("stack: webview", (self.dir / ".github/workflows/trigger_on_pull_request.yml").read_text())
+        self.assertIn("stack: kmp", (TOOLS / "callers/trigger_on_pull_request.yml").read_text(), "every caller says its stack: there is no default")
+        self.assertEqual(["webview-conventions"], sorted(p.name for p in (self.dir / ".claude/skills").iterdir()))
+        self.assertIn("app/src/main/assets/apphub-id.txt", changed, "an Android app gets its AppHub id")
+        self.assertEqual([], s.sync_app(self.dir, "webview", app_id="my-wrapper"), "a second run changes nothing")
+
+    def test_a_wrapper_reads_its_skill_first_and_has_no_kotlin_conventions_check(self):
+        text = self.hooks("webview")
+        self.assertIn("--skill webview-conventions --ext .kt,.kts", text)
+        self.assertNotIn("PostToolUse", text)
+        self.assertNotIn("check_conventions.py", text)
+
+    def test_a_toy_gets_one_caller_no_conventions_hook_and_may_edit_its_readme(self):
+        s.sync_app(self.dir, "web-toy", app_id="my-toy")
+
+        self.assertEqual(["web_pr.yml"], sorted(p.name for p in (self.dir / ".github/workflows").iterdir()))
+        self.assertIn("web_toy_pr.yml", (self.dir / ".github/workflows/web_pr.yml").read_text())
+        self.assertFalse(list(self.dir.rglob("apphub-id.txt")), "a website has no asset to put it in")
+        text = self.hooks("web-toy")
+        self.assertNotIn("require_conventions.py", text)
+        self.assertIn("block_generated.py\\\" --hand-written-readme", text)
+        self.assertEqual([], s.sync_app(self.dir, "web-toy", app_id="my-toy"), "a second run changes nothing")
+
+    def test_a_toy_loses_the_conventions_hook_it_had_as_a_website(self):
+        s.sync_hooks(self.dir, "next-js")
+        self.assertIn("require_conventions.py", (self.dir / ".claude/settings.json").read_text())
+        s.sync_hooks(self.dir, "web-toy")
+        self.assertNotIn("require_conventions.py", (self.dir / ".claude/settings.json").read_text())
+
+    def test_the_blocks_say_what_each_kind_of_project_is(self):
+        wrapper, toy = s.claude_block("webview", "krillion-wrapper"), s.claude_block("web-toy", "mum-oslo")
+        self.assertIn("read the `webview-conventions` skill", wrapper)
+        self.assertIn("apphub/pr/krillion-wrapper/<PR number>", wrapper)
+        self.assertIn("screenshots: manual", wrapper)
+        self.assertIn("no architecture to follow", toy)
+        self.assertIn("preview URL", toy)
+        self.assertNotIn("read the `", toy, "nothing makes a toy read its skill first")
+        self.assertNotIn("generated by CI from `readme.yml`", toy)
+        for block in (wrapper, toy):
+            self.assertIn("NEVER edit the PR description by hand", block)
+            self.assertTrue(block.startswith(s.BLOCK_BEGIN) and block.endswith(s.BLOCK_END + "\n"))
+
+    def test_a_toy_has_no_readme_to_report_on_and_a_wrapper_has_one(self):
+        self.assertEqual("", s.readme_note(self.dir, "web-toy"))
+        self.assertEqual("readme.yml is missing", s.readme_note(self.dir, "webview"))
+
+    def test_the_wrapper_caller_and_the_toy_caller_are_marked_as_copies(self):
+        for path in ("callers/webview/trigger_on_pull_request.yml", "callers/web-toy/web_pr.yml"):
+            first = (TOOLS / path).read_text().splitlines()[0]
+            self.assertEqual(f"# Copied from LukeNeedham/ci-workflows ({path}). Do not edit it here: change it there.", first)

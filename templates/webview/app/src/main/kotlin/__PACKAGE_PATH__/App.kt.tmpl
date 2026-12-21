@@ -1,0 +1,13 @@
+package __PACKAGE__
+
+import android.app.Application
+import com.lukeneedham.common.DebugKit
+import com.lukeneedham.common.DebugKitConfig
+
+class App : Application() {
+    override fun onCreate() {
+        super.onCreate()
+        // First, so that the logger and the crash handler are there for everything after it
+        DebugKit.init(DebugKitConfig(enabled = BuildConfig.DEBUG))
+    }
+}

@@ -3,6 +3,11 @@
 The checklist for starting a new Android app. **Read this whole page before creating a project**,
 then follow it, and tell the user about anything you skipped and why.
 
+> **Which kind of project is it?** This page is the standard for an app with screens (`kmp`). Two kinds of project have a standard of
+> their own, and most of this page does not apply to them: an Android app that is **one `WebView` around one web page** is
+> [webview-app.md](webview-app.md) (`webview`), and a **cheap, disposable web app** is [web-toy-app.md](web-toy-app.md) (`web-toy`). A real
+> website is [next-js-app.md](next-js-app.md) (`next-js`). Ask the user when the request does not say.
+
 - [Before you write code](#before-you-write-code)
 - [1. The project](#1-the-project)
 - [2. Debug keystore](#2-debug-keystore)
@@ -239,6 +244,8 @@ The debug pages are optional. An app that shows them puts the library's `DebugBu
 floating button on the main page); see [A settings page](using-the-library.md#a-settings-page).
 
 ## Apps that are not Compose
+
+> **A thin wrapper around a web page is its own stack, `webview`**: read [webview-app.md](webview-app.md) instead of this page, as most of it does not apply. What follows is for the apps of the `kmp` stack that are small.
 
 Some apps are too small for the above, such as the Krillion web-game wrapper: one `WebView` in one
 activity. Still do steps 1 to 5 (project, **debug keystore**, **CI workflows**, **app icon**, **README**) and the **shared
