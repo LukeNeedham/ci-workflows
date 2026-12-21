@@ -42,7 +42,6 @@ from checks.pr_json import AUTOMERGE_TYPES, GENERATED_LINE, SESSION_LINK, TYPES,
 BUILD_START, BUILD_END = "<!-- build -->", "<!-- /build -->"
 PREVIEWS_START, PREVIEWS_END = "<!-- previews-diff -->", "<!-- /previews-diff -->"
 SHOTS_START, SHOTS_END = "<!-- screenshots -->", "<!-- /screenshots -->"
-ICON_START, ICON_END = "<!-- app-icon -->", "<!-- /app-icon -->"
 WEB_START, WEB_END = "<!-- web-preview-link -->", "<!-- /web-preview-link -->"
 # What AppHub reads is between markers or in a hidden `<!-- name: JSON -->` of its own, never scraped from the text a person reads
 APPHUB_START, APPHUB_END = "<!-- apphub-link -->", "<!-- /apphub-link -->"
@@ -108,8 +107,8 @@ def build_section(state, sha, repo, run_url=None, run_number=None, time=None, ap
     return "\n".join(lines)
 
 
-def render(repo, pr, app_id, data, problem, build, previews=None, screenshots=None, website=None, icon=None):
-    """The whole description. Either [data] or [problem] is set; [build], [previews], [icon], [screenshots] and [website] are
+def render(repo, pr, app_id, data, problem, build, previews=None, screenshots=None, website=None):
+    """The whole description. Either [data] or [problem] is set; [build], [previews], [screenshots] and [website] are
     markdown blocks (with their markers) or None."""
     parts = []
     if app_id:
@@ -126,7 +125,7 @@ def render(repo, pr, app_id, data, problem, build, previews=None, screenshots=No
         if data.get("session"):
             parts.append(f"{SESSION_START}\n{data['session']}\n{SESSION_END}")
         parts.append(f"{TYPE_START}\n{data['type']}\n{TYPE_END}")
-    for section in (build, website, previews, icon, screenshots):
+    for section in (build, website, previews, screenshots):
         if section:
             parts.append(section.strip())
     return "\n\n".join(parts) + "\n"
@@ -143,19 +142,13 @@ def screenshots_section(repo, sha, names):
     return "\n".join(lines)
 
 
-def icon_section(repo, before, after):
-    """The app icon of main next to the one of the PR, as images. [before] and [after] are the commits to show them at ([before]
-    None: main has no icon yet). The block is for a PR that changes app-icon.png, so a caller gives both only when they differ."""
-    cell = lambda sha: f"<img src=\"https://github.com/{repo}/raw/{sha}/app-icon.png\" width=\"96\" alt=\"app icon\">"  # noqa: E731
-    if before:
-        lines = ["| Before (main) | After (this PR) |", "|:---:|:---:|", f"| {cell(before)} | {cell(after)} |"]
-    else:
-        lines = ["| New |", "|:---:|", f"| {cell(after)} |"]
-    return "\n".join([ICON_START, "### 🖼️ App icon", "", *lines, ICON_END])
+def icon_url(repo, sha):
+    return f"https://github.com/{repo}/raw/{sha}/app-icon.png"
 
 
-def icon_block(repo, sha, base_branch="main"):
-    """The icon comparison of the PR at [sha] against [base_branch], or None when app-icon.png is the same (or the PR has none)."""
+def icon_change(repo, sha, base_branch="main"):
+    """How app-icon.png of the PR at [sha] differs from the one of [base_branch]: `{"kind": "new" | "modified", "before": url or None,
+    "after": url}`, or None when it is the same (or the PR has none). The images are those of the two commits."""
     def blob(ref):
         result = gh("api", f"repos/{repo}/contents/app-icon.png?ref={ref}", "--jq", ".sha")
         return result.stdout.strip() if result.returncode == 0 and result.stdout.strip() else None
@@ -168,7 +161,31 @@ def icon_block(repo, sha, base_branch="main"):
     before = blob(base_sha) if base_sha else None
     if before == after:
         return None
-    return icon_section(repo, base_sha if before else None, sha)
+    return {"kind": "modified" if before else "new", "before": icon_url(repo, base_sha) if before else None, "after": icon_url(repo, sha)}
+
+
+ICON_NAME = "App icon"
+PREVIEWS_DATA = re.compile(r"<!-- previews-data: (.*?) -->")
+
+
+def with_icon(previews, change):
+    """The `previews-diff` block [previews] (None when the build has none) with the icon change [change] among its changes, the first one:
+    in the text, and in the `previews-data` AppHub reads, so that AppHub shows it in the same component as a changed preview. [change] None
+    leaves the block as it is."""
+    if not change:
+        return previews
+    if previews is None:
+        previews = f"{PREVIEWS_START}\n## 🖼️ Preview changes\n{PREVIEWS_END}"
+    images = " ".join(f'<img src="{url}" width="96" alt="{ICON_NAME}">' for url in (change["before"], change["after"]) if url)
+    caption = ICON_NAME + (" (main → this PR)" if change["before"] else "")
+    entry = {"name": ICON_NAME, "kind": change["kind"], "before": change["before"], "after": change["after"]}
+    found = PREVIEWS_DATA.search(previews)
+    entries = json.loads(found.group(1)) if found else []
+    data = data_comment("previews-data", [entry] + entries)
+    visible = f"### {ICON_NAME}\n\n**{caption}**\n\n{images}\n"
+    if found:
+        return previews[:found.start()] + visible + "\n" + data + previews[found.end():]
+    return previews.replace(PREVIEWS_END, visible + "\n" + data + "\n" + PREVIEWS_END)
 
 
 def website_section(text):
@@ -337,7 +354,7 @@ def description_of(args, get=None):
     """The whole description, made from the file, the checks, the releases, the deployments and the commit: nothing of the
     description that is there now is used, so it is the same whoever writes it and whenever."""
     data, problem = parse_file(read_file(args.repo, args.branch, args.sha), args.branch)
-    build = previews = website = icon = None
+    build = previews = website = None
     if args.web:
         website = website_block(args.repo, args.sha)
     elif args.app_id:
@@ -346,8 +363,8 @@ def description_of(args, get=None):
             build = build_section(info["state"], info["sha"], args.repo, info["run_url"], info["run_number"], info["time"],
                                   info["apk_url"], info["old_apk"])
             previews = previews_block(args.repo, info["tag"])
-        icon = icon_block(args.repo, args.sha)
-    return render(args.repo, args.pr, args.app_id, data, problem, build, previews=previews, website=website, icon=icon,
+        previews = with_icon(previews, icon_change(args.repo, args.sha))
+    return render(args.repo, args.pr, args.app_id, data, problem, build, previews=previews, website=website,
                   screenshots=(screenshots_section(args.repo, args.sha, read_screenshots(args.repo, args.sha))
                                if args.app_id else None)), problem
 
