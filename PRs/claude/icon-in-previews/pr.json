@@ -1,0 +1,10 @@
+{
+  "type": "llm",
+  "session": "https://claude.ai/code/session_011Hqj23H54oSXrMc4dm2b9A",
+  "description": "A changed app icon is now a change of the `previews-diff` block, so AppHub shows it in the same component as a changed preview (side by side, full screen on click, swipe between).\n\nThe separate \"App icon\" block of #125 is gone. `pr_description.icon_change` compares `app-icon.png` at the PR's commit with the one on `main` (by git blob); when they differ, `with_icon` puts an \"App icon\" entry first among the changes of the `previews-diff` block, in its text and in the `previews-data` AppHub reads (`kind` modified or new, `before` and `after` the images at the two commits). It works for an app with no previews at all (a WebView wrapper): the block is made for the icon alone.\n\n- Tests in `tests/test_pr_description.py` (`IconTest`); `docs/pr-description.md` and `docs/app-icon.md` say so.\n- AppHub needs no change if it renders every `previews-data` entry the same way; the first PR with an icon change (TigersGym#3) is the check.",
+  "testing": [
+    "Run `python3 -m unittest discover -s tests` from the repo root: all tests pass, including `IconTest`.",
+    "Push to an app PR whose launcher icon changed (e.g. TigersGym#3): its description's `previews-diff` block has an \"App icon\" entry with the icon of `main` and the PR's.",
+    "Open that PR in AppHub: the icon change is in the changed previews, side by side; click it to open it full screen and swipe between before and after."
+  ]
+}

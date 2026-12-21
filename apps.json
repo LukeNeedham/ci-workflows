@@ -4,7 +4,7 @@
   {"name": "VideoDiary", "repo": "LukeNeedham/VideoDiary", "id": "videodiary", "stack": "kmp"},
   {"name": "PoetryBook", "repo": "LukeNeedham/PoetryBook", "id": "poetrybook", "stack": "kmp"},
   {"name": "Stickerboard", "repo": "LukeNeedham/Stickerboard", "id": "stickerboard", "stack": "kmp"},
-  {"name": "Krillion wrapper", "repo": "LukeNeedham/krillion-wrapper", "id": "krillion-wrapper", "stack": "kmp"},
+  {"name": "Krillion wrapper", "repo": "LukeNeedham/krillion-wrapper", "id": "krillion-wrapper", "stack": "webview"},
   {"name": "AppHub", "repo": "LukeNeedham/AppHub", "id": "apphub", "stack": "kmp"},
   {"name": "Patchwork", "repo": "LukeNeedham/Patchwork", "id": "patchwork", "stack": "kmp"},
   {"name": "LT Companion", "repo": "LukeNeedham/LT-Companion", "id": "lt-companion", "stack": "kmp"},
@@ -12,5 +12,7 @@
   {"name": "Snake", "repo": "LukeNeedham/Snake", "id": "snake", "stack": "kmp"},
   {"name": "PersonalWebsite", "repo": "LukeNeedham/PersonalWebsite", "id": "personalwebsite", "stack": "next-js", "productionUrl": "https://lukeneedham.com"},
   {"name": "MatthewPersonalWebsite", "repo": "LukeNeedham/MatthewPersonalWebsite", "id": "matthewpersonalwebsite", "stack": "next-js", "productionUrl": "https://matthewjneedham.com"},
-  {"name": "Bar", "repo": "LukeNeedham/Bar", "id": "bar", "stack": "kmp"}
+  {"name": "Bar", "repo": "LukeNeedham/Bar", "id": "bar", "stack": "kmp"},
+  {"name": "mum-oslo", "repo": "LukeNeedham/mum-oslo", "id": "mum-oslo", "stack": "web-toy"},
+  {"name": "TigersGym", "repo": "LukeNeedham/TigersGym", "id": "tigersgym", "stack": "webview"}
 ]

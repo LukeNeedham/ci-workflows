@@ -81,6 +81,8 @@ with the app's first `readme.yml`; CI never writes it.
 
 ## Websites
 
+A WebView wrapper (stack `webview`, [webview-app.md](webview-app.md)) is an Android app, so its README is the one above, with `screenshots: manual` and a screenshot of the page committed in `docs/screenshots/`. A web toy ([web-toy-app.md](web-toy-app.md)) has no `readme.yml` and no generated README.
+
 A website (stack `next-js`, [next-js-app.md](next-js-app.md)) is generated the same way, with the same script (`--stack next-js`), but
 its format is its own and smaller: [`readme-template-web.yml`](readme-template-web.yml) is the skeleton. The `readme` job of
 [`web_pr.yml`](../.github/workflows/web_pr.yml) runs the same composite action, and a site with no `readme.yml` only gets a warning.

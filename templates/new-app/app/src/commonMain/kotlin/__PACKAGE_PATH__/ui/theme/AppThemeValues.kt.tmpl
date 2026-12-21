@@ -14,9 +14,9 @@ data class AppThemeValues(
     val typefaces: Typefaces,
 ) {
     /**
-     * Every colour the app uses, read as `AppTheme.current.colors`. A colour is named for what it is used for (`card`, `border`,
-     * `textPrimary`, `accent`, `failed`), never for a Material slot (`surface`, `outline`, `onSurface`, `primary`, `error`):
-     * add a name when a colour has a new meaning.
+     * Every colour the app uses, read as `AppTheme.current.colors`. A colour is named for what it is used for (`card`, `border`, `text`,
+     * `accent.background`, `status.failed`), never for a Material slot (`surface`, `outline`, `onSurface`, `primary`, `error`): add a name
+     * when a colour has a new meaning, and put two colours that belong together in a group (`accent.background` and `accent.text`).
      */
     @Immutable
     data class Colors(
@@ -26,17 +26,27 @@ data class AppThemeValues(
         val card: Color,
         /** Outlines of cards and buttons, and dividers. */
         val border: Color,
-        /** The text on the [background] and on a [card]. */
-        val textPrimary: Color,
-        /** The brand colour: selected things and the main button. */
-        val accent: Color,
-        /** Text and icons on the [accent]. */
-        val onAccent: Color,
-        /** Broken, and error text. */
-        val failed: Color,
-        /** Needs attention, but nothing is broken. */
-        val warning: Color,
-    )
+        /** The text on the [background] and on a [card]. A second text colour would make this a group, `text.primary` and `text.secondary`. */
+        val text: Color,
+        val accent: Accent,
+        val status: Status,
+    ) {
+        @Immutable
+        data class Accent(
+            /** The brand colour: selected things and the main button. */
+            val background: Color,
+            /** Text and icons on the [Accent.background]. */
+            val text: Color,
+        )
+
+        @Immutable
+        data class Status(
+            /** Broken, and error text. */
+            val failed: Color,
+            /** Needs attention, but nothing is broken. */
+            val warning: Color,
+        )
+    }
 
     /**
      * Every typeface the app uses, read as `AppTheme.current.typefaces`. A typeface is named for what it is used for (`body`, `title`, `poem`),

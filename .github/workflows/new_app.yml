@@ -1,8 +1,8 @@
 name: New App
 
-# Creates a new project repo and sets it up for its stack (kmp: an Android app; next-js: a website): the repo (with a README,
+# Creates a new project repo and sets it up for its stack (kmp: an Android app; webview: an Android app that wraps a web page; next-js: a website; web-toy: a disposable web app): the repo (with a README,
 # so that `main` exists), its first commit (the first sync and a project that builds, from templates/new-app or
-# templates/next-js), the secret GENERATED_COMMIT_TOKEN, and the entry in apps.json with the stack. Started by hand (*Actions
+# templates/webview, templates/next-js or templates/web-toy), the secret GENERATED_COMMIT_TOKEN, and the entry in apps.json with the stack. Started by hand (*Actions
 # -> New App -> Run workflow*) or by a program that calls the dispatch API. The logic is scripts/new_app.py; setup is
 # docs/create-app.md. The caller makes the repo itself, with a token of its own, and runs this with resume on, so no secret of
 # this repo can create repos; NEW_APP_TOKEN is optional, for creating it from here.
@@ -20,7 +20,7 @@ on:
       stack:
         description: What the project is built with, which decides how it is set up. There is no default
         type: choice
-        options: [kmp, next-js]
+        options: [kmp, webview, next-js, web-toy]
         required: true
       private:
         description: Create a private repo (the default is public). Only used when the workflow creates the repo itself
@@ -44,7 +44,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # The Node of the engines of a next-js project, and yarn, which make its yarn.lock
+      # The Node of the engines of a next-js or web-toy project, and yarn, which make its yarn.lock
       - uses: actions/setup-node@v4
         with:
           node-version: 24
@@ -56,7 +56,7 @@ jobs:
           NEW_APP_TOKEN: ${{ secrets.NEW_APP_TOKEN }}
           SYNC_TOKEN: ${{ secrets.SYNC_TOKEN }}
           GENERATED_COMMIT_TOKEN: ${{ secrets.GENERATED_COMMIT_TOKEN }}
-          # Only for stack next-js: sets the website up on Vercel. Optional: without it that step is skipped and said so
+          # Only for the stacks next-js and web-toy: sets the website up on Vercel. Optional: without it that step is skipped and said so
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
           VERCEL_TEAM_ID: ${{ secrets.VERCEL_TEAM_ID }}
           APP_NAME: ${{ inputs.name }}

@@ -2,7 +2,10 @@
 
 - **Starting a new app or project**: before creating anything, read
   [`docs/new-app.md`](docs/new-app.md) and follow it. It covers the project setup, the committed debug
-  keystore, the CI workflows and the standard architecture.
+  keystore, the CI workflows and the standard architecture. **It is for the `kmp` stack**; the other kinds of project have a page
+  of their own, which you read instead: an Android app that is only a `WebView` around a web page is [`docs/webview-app.md`](docs/webview-app.md)
+  (`webview`), a disposable web app is [`docs/web-toy-app.md`](docs/web-toy-app.md) (`web-toy`), a real website is
+  [`docs/next-js-app.md`](docs/next-js-app.md) (`next-js`). Ask which kind it is if the request does not say.
 - This repo is the shared home for the CI workflows and the `common` library. Docs live in `docs/`.
 - **"All consuming apps"** means the apps in [`apps.json`](apps.json) ([`docs/consuming-apps.md`](docs/consuming-apps.md)). Any
   project that starts consuming this repo (workflows, library or skill) must be added to that file, with its `stack`

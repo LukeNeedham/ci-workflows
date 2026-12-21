@@ -1,0 +1,81 @@
+name: Web Toy PR
+
+# Reusable workflow: the whole PR flow of a web toy (docs/web-toy-app.md), which is only the preview. A toy is disposable and has
+# no architecture, so nothing is linted, tested or built here: Vercel builds it (its own GitHub integration) and deploys a preview
+# of every push, and this finds that preview, checks that it opens without a login and puts it in the description of the PR, which
+# AppHub reads the URL from. A build that Vercel cannot make fails its deployment, and so the PR.
+#
+# Caller: callers/web-toy/web_pr.yml. It has no settings: every toy is handled the same way.
+
+on:
+  workflow_call:
+    secrets:
+      # A token of the owner, to merge the sync PR with, so that the checks of the merged commit run (docs/sync.md).
+      GENERATED_COMMIT_TOKEN:
+        required: false
+
+jobs:
+  # Vercel deploys the preview itself, so there is no token here: this waits for the deployment that Vercel reports to GitHub for
+  # the commit, and fails the job when the preview asks for a login or the deployment failed (scripts/web_preview.py).
+  preview:
+    if: github.event_name == 'pull_request' && github.base_ref == 'main' && github.event.action != 'edited'
+    runs-on: ubuntu-latest
+    concurrency:
+      group: web-toy-pr-preview-${{ github.repository }}-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
+    permissions:
+      contents: read
+      deployments: read
+      pull-requests: write
+    steps:
+      - uses: LukeNeedham/ci-workflows/.github/actions/ci-scripts@main
+
+      - name: Wait for the Vercel preview
+        id: preview
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+        run: python3 "$CI_SCRIPTS/web_preview.py" --repo "$REPO" --pr "$PR" --sha "$SHA" --body-file "$RUNNER_TEMP/preview.md"
+
+      # The description of the PR, generated from PRs/<branch>/pr.json (docs/pr-description.md), with the preview in it
+      - name: Show the preview in the PR description
+        if: ${{ !cancelled() && steps.preview.outputs.comment == 'true' }}
+        uses: LukeNeedham/ci-workflows/.github/actions/pr-description@main
+        with:
+          web: 'true'
+          skip-if-superseded: 'true'
+
+  # Fails, with the reason, when PRs/<branch>/pr.json is missing or wrong (the description then says what is wrong)
+  description:
+    if: github.event_name == 'pull_request' && github.event.pull_request.state == 'open'
+    runs-on: ubuntu-latest
+    concurrency:
+      group: pr-description-${{ github.repository }}-${{ github.event.pull_request.number }}
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: LukeNeedham/ci-workflows/.github/actions/pr-description@main
+        with:
+          web: 'true'
+          check: 'true'
+
+  # Merges the PR that sync_apps.yml opens (its PRs/<branch>/pr.json says "automerge": true) once both jobs have passed, like
+  # web_pr.yml does (docs/sync.md#merging-the-prs). It uses the owner's token: a merge made with the workflow token starts no workflow.
+  automerge:
+    needs: [preview, description]
+    if: >-
+      ${{ !cancelled()
+      && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled')
+      && github.event_name == 'pull_request' && github.base_ref == 'main' && github.event.action != 'edited'
+      && github.event.pull_request.head.repo.full_name == github.repository }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: LukeNeedham/ci-workflows/.github/actions/automerge@main
+        with:
+          token: ${{ secrets.GENERATED_COMMIT_TOKEN }}

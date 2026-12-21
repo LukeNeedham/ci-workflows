@@ -142,6 +142,52 @@ def screenshots_section(repo, sha, names):
     return "\n".join(lines)
 
 
+def icon_url(repo, sha):
+    return f"https://github.com/{repo}/raw/{sha}/app-icon.png"
+
+
+def icon_change(repo, sha, base_branch="main"):
+    """How app-icon.png of the PR at [sha] differs from the one of [base_branch]: `{"kind": "new" | "modified", "before": url or None,
+    "after": url}`, or None when it is the same (or the PR has none). The images are those of the two commits."""
+    def blob(ref):
+        result = gh("api", f"repos/{repo}/contents/app-icon.png?ref={ref}", "--jq", ".sha")
+        return result.stdout.strip() if result.returncode == 0 and result.stdout.strip() else None
+
+    after = blob(sha)
+    if after is None:
+        return None
+    base = gh("api", f"repos/{repo}/commits/{base_branch}", "--jq", ".sha")
+    base_sha = base.stdout.strip() if base.returncode == 0 else ""
+    before = blob(base_sha) if base_sha else None
+    if before == after:
+        return None
+    return {"kind": "modified" if before else "new", "before": icon_url(repo, base_sha) if before else None, "after": icon_url(repo, sha)}
+
+
+ICON_NAME = "App icon"
+PREVIEWS_DATA = re.compile(r"<!-- previews-data: (.*?) -->")
+
+
+def with_icon(previews, change):
+    """The `previews-diff` block [previews] (None when the build has none) with the icon change [change] among its changes, the first one:
+    in the text, and in the `previews-data` AppHub reads, so that AppHub shows it in the same component as a changed preview. [change] None
+    leaves the block as it is."""
+    if not change:
+        return previews
+    if previews is None:
+        previews = f"{PREVIEWS_START}\n## 🖼️ Preview changes\n{PREVIEWS_END}"
+    images = " ".join(f'<img src="{url}" width="96" alt="{ICON_NAME}">' for url in (change["before"], change["after"]) if url)
+    caption = ICON_NAME + (" (main → this PR)" if change["before"] else "")
+    entry = {"name": ICON_NAME, "kind": change["kind"], "before": change["before"], "after": change["after"]}
+    found = PREVIEWS_DATA.search(previews)
+    entries = json.loads(found.group(1)) if found else []
+    data = data_comment("previews-data", [entry] + entries)
+    visible = f"### {ICON_NAME}\n\n**{caption}**\n\n{images}\n"
+    if found:
+        return previews[:found.start()] + visible + "\n" + data + previews[found.end():]
+    return previews.replace(PREVIEWS_END, visible + "\n" + data + "\n" + PREVIEWS_END)
+
+
 def website_section(text):
     """The preview of a website (the text web_preview.py writes), as a block of the description."""
     return f"{WEB_START}\n{text.strip()}\n{WEB_END}"
@@ -317,6 +363,7 @@ def description_of(args, get=None):
             build = build_section(info["state"], info["sha"], args.repo, info["run_url"], info["run_number"], info["time"],
                                   info["apk_url"], info["old_apk"])
             previews = previews_block(args.repo, info["tag"])
+        previews = with_icon(previews, icon_change(args.repo, args.sha))
     return render(args.repo, args.pr, args.app_id, data, problem, build, previews=previews, website=website,
                   screenshots=(screenshots_section(args.repo, args.sha, read_screenshots(args.repo, args.sha))
                                if args.app_id else None)), problem

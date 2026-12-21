@@ -11,13 +11,14 @@ What it does, in this order (see docs/create-app.md):
      in `commonMain`; `App`, `MainActivity` and the manifest in `androidMain`). The push starts the main build, which is the
      first check that the template still builds
   3. writes the Actions secret GENERATED_COMMIT_TOKEN into the repo
-  3b. a next-js website only: sets it up on Vercel (vercel_setup.py): the project, connected to the repo, and Deployment Protection
+  3b. a next-js or web-toy website only: sets it up on Vercel (vercel_setup.py): the project, connected to the repo, and Deployment Protection
      off for previews. Skipped, and said so, when there is no VERCEL_TOKEN
   4. adds the app to apps.json of this repo, with a commit to `main`. This is last, so that the sync it starts finds
      the app up to date and opens no PR
 
 What step 2 pushes depends on the --stack (docs/create-app.md): `kmp` is the Android app above; `next-js` is the first sync of that
-stack and a minimal Next.js website (templates/next-js, with yarn.lock made on the spot).
+stack and a minimal Next.js website (templates/next-js, with yarn.lock made on the spot); `webview` is the first sync and a one-activity
+WebView app (templates/webview, docs/webview-app.md); `web-toy` is the first sync and a bare Next.js page (templates/web-toy, docs/web-toy-app.md).
 
 Every step can be repeated: with --resume an existing repo is carried on with, and a step that is done is skipped.
 
@@ -31,6 +32,8 @@ Needs PyYAML, PyNaCl (for the secret) and keytool (any JDK). Environment variabl
 
     python3 scripts/new_app.py LyricTutor --stack kmp        create the app LukeNeedham/LyricTutor
     python3 scripts/new_app.py MySite --stack next-js        create a Next.js website
+    python3 scripts/new_app.py MyWrapper --stack webview     create an Android app that wraps a web page
+    python3 scripts/new_app.py MyToy --stack web-toy         create a disposable web app
     python3 scripts/new_app.py LyricTutor --stack kmp --private  as a private repo
     python3 scripts/new_app.py LyricTutor --stack kmp --resume   carry on with a repo that exists
     python3 scripts/new_app.py LyricTutor --stack kmp --dry-run  only check the name and show what would be done
@@ -64,7 +67,12 @@ PACKAGE_PREFIX = "com.lukeneedham"
 COMMIT_MESSAGE = "Set up the app from ci-workflows"
 
 # The app of a new project: files with the tokens below, in the paths and in the text. `.tmpl` is taken off the name
-TEMPLATE_DIRS = {"kmp": ("templates", "new-app"), "next-js": ("templates", "next-js")}
+TEMPLATE_DIRS = {"kmp": ("templates", "new-app"), "next-js": ("templates", "next-js"), "webview": ("templates", "webview"),
+                 "web-toy": ("templates", "web-toy")}
+# The stacks that are a website on Vercel: they get the same yarn.lock and the same Vercel setup (docs/next-js-app.md)
+VERCEL_STACKS = ("next-js", "web-toy")
+# The stacks that are an Android app, which have the shared library from their first commit
+ANDROID_STACKS = ("kmp", "webview")
 TEMPLATE_SUFFIX = ".tmpl"
 TOKEN_RE = re.compile(r"__[A-Z][A-Z_]*__")
 COMMON_TAG_RE = re.compile(r"^common-(\d+)\.(\d+)\.(\d+)$")
@@ -186,12 +194,12 @@ def template_values(name, common_version, tools=TOOLS):
         "__AGP__": version("agp"),
         "__KOTLIN__": version("kotlin"),
         "__COMPOSE_PLUGIN__": version("compose-plugin"),
-        "__COMMON_VERSION__": common_version,
+        "__COMMON_VERSION__": common_version or "",  # only an Android app has the shared library
     }
 
 
 def next_js_template_values(name):
-    """What each token of templates/next-js stands for: the name, and the name as an npm package (lower case, no underscores)."""
+    """What each token of templates/next-js and templates/web-toy stands for: the name, and the name as an npm package (lower case, no underscores)."""
     return {"__APP_NAME__": name, "__PACKAGE_NAME__": name.lower().replace("_", "-")}
 
 
@@ -236,9 +244,9 @@ def make_debug_keystore(path):
     )
 
 
-def scaffold(app_dir, name, common_version, tools=TOOLS, keystore=make_debug_keystore, year=None):
+def scaffold(app_dir, name, common_version, tools=TOOLS, keystore=make_debug_keystore, year=None, stack="kmp"):
     """A new app that builds: the Gradle wrapper, `settings.gradle.kts`, `.gitignore`, `LICENSE`, `app/debug.keystore`, and
-    the app of templates/new-app, on version [common_version] of the shared library. Nothing that is already there is
+    the app of templates/new-app (or templates/webview, for a `webview` wrapper), on version [common_version] of the shared library. Nothing that is already there is
     touched. Returns the paths written."""
     changed = []
     for relative in WRAPPER_FILES:
@@ -252,7 +260,7 @@ def scaffold(app_dir, name, common_version, tools=TOOLS, keystore=make_debug_key
     if not (app_dir / "app" / "debug.keystore").exists():
         keystore(app_dir / "app" / "debug.keystore")
         changed.append("app/debug.keystore")
-    render_templates(app_dir, template_values(name, common_version, tools), changed, "kmp", tools)
+    render_templates(app_dir, template_values(name, common_version, tools), changed, stack, tools)
     return changed
 
 
@@ -270,22 +278,24 @@ def is_github_readme_stub(text, name):
     return 1 <= len(lines) <= 2 and lines[0] == f"# {name}"
 
 
-def scaffold_next_js(app_dir, name, tools=TOOLS, year=None, install=install_dependencies):
+def scaffold_next_js(app_dir, name, tools=TOOLS, year=None, install=install_dependencies, stack="next-js"):
     """A new Next.js website that builds: `.gitignore`, `LICENSE`, the files of templates/next-js (with `readme.yml`) and `yarn.lock`,
     and the `README.md` that CI would render from `readme.yml`. Nothing that is already there is touched, except the stub README
-    that GitHub made with the repo, which the generated one replaces. Returns the paths written."""
+    that GitHub made with the repo, which the generated one replaces. A web toy (`stack` `web-toy`) is the same without the
+    `readme.yml` and the generated README: it keeps the stub README of GitHub. Returns the paths written."""
     changed = []
     readme = app_dir / "README.md"
-    if readme.is_file() and is_github_readme_stub(readme.read_text(), name):
+    toy = stack == "web-toy"
+    if not toy and readme.is_file() and is_github_readme_stub(readme.read_text(), name):
         readme.unlink()
     write_new(app_dir, ".gitignore", NEXT_JS_GITIGNORE, changed)
     write_new(app_dir, "LICENSE", f"Copyright (c) {year or date.today().year} Luke Needham. All rights reserved.\n", changed)
-    render_templates(app_dir, next_js_template_values(name), changed, "next-js", tools)
+    render_templates(app_dir, next_js_template_values(name), changed, stack, tools)
     if not (app_dir / "yarn.lock").exists():
         install(app_dir)
         changed.append("yarn.lock")
     # The README is written here too, so that the first PR already has it (CI renders the same one, and the next ones when readme.yml changes)
-    if not readme.exists():
+    if not toy and not readme.exists():
         generate_readme.write(app_dir, f"{OWNER}/{name}", "next-js")  # not in apps.json yet, so no production link until it has a productionUrl
         changed.append("README.md")
     return changed
@@ -293,11 +303,11 @@ def scaffold_next_js(app_dir, name, tools=TOOLS, year=None, install=install_depe
 
 def set_up_app(app_dir, name, common_version, stack, tools=TOOLS, keystore=make_debug_keystore, install=install_dependencies):
     """The first sync and the scaffold of [stack], applied to the checkout [app_dir]. Returns the paths that changed.
-    [common_version] is the shared library's, which only a kmp app has."""
+    [common_version] is the shared library's, which only an Android app has."""
     synced = sync_apps.sync_app(app_dir, stack, tools)
-    if stack == "next-js":
-        return synced + scaffold_next_js(app_dir, name, tools, install=install)
-    return synced + scaffold(app_dir, name, common_version, tools, keystore)
+    if stack in VERCEL_STACKS:
+        return synced + scaffold_next_js(app_dir, name, tools, install=install, stack=stack)
+    return synced + scaffold(app_dir, name, common_version, tools, keystore, stack=stack)
 
 
 # ---------------------------------------------------------------------------------------------------
@@ -322,7 +332,7 @@ def repo_exists(call, repo):
         raise
 
 
-DESCRIPTIONS = {"kmp": "an Android app", "next-js": "a website"}
+DESCRIPTIONS = {"kmp": "an Android app", "next-js": "a website", "webview": "an Android app that wraps a web page", "web-toy": "a web toy"}
 
 
 def create_repo(call, name, private, stack, resume=False, owner=OWNER):
@@ -421,9 +431,9 @@ def create_app(name, stack, private=False, resume=False, create_token=None, sync
         raise
     lines.append(f"repo https://github.com/{repo} ({'private' if private else 'public'})")
 
-    # Only a kmp app uses the shared library
+    # An Android app (kmp or webview) uses the shared library
     common_version = None
-    if stack == "kmp":
+    if stack in ANDROID_STACKS:
         common_version = fetch_common_version(make_caller(sync_token))
         lines.append(f"shared library common {common_version}")
 
@@ -439,7 +449,7 @@ def create_app(name, stack, private=False, resume=False, create_token=None, sync
     secret = sync_apps.sync_secret({"repo": repo}, sync_token, commit_token, dry_run=False)
     lines.append(f"secret {sync_apps.COMMIT_TOKEN_SECRET} " + ("set" if secret else "not set (no token for it)"))
 
-    if stack == "next-js":
+    if stack in VERCEL_STACKS:
         lines += set_up_vercel(repo, name, vercel_token, vercel_team, make_vercel_call)
 
     added = register_app(make_caller(sync_token), name, repo, stack)
@@ -462,7 +472,7 @@ def set_up_vercel(repo, name, token, team, make_call=vercel_setup.make_call):
 
 def next_steps(name, stack, vercel_done=False):
     """What is left for the user, as a Markdown list for the run summary."""
-    if stack == "next-js":
+    if stack in VERCEL_STACKS:
         by_hand = (
             "" if vercel_done else
             f"- **Connect the repo to a project on Vercel** (https://vercel.com/new), and in the project's settings turn **Deployment "
@@ -491,7 +501,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("name", help="the name of the project and of its repo")
     parser.add_argument("--stack", required=True, choices=list(sync_apps.STACKS),
-                        help="what the project is built with: kmp (an Android app) or next-js (a website). Required: there is no default")
+                        help="what the project is built with: kmp (an Android app), webview (an Android app wrapping a web page), next-js (a website) or web-toy (a disposable web app). Required: there is no default")
     parser.add_argument("--private", action="store_true", help="create a private repo (default: public)")
     parser.add_argument("--resume", action="store_true", help="carry on with a repo that already exists")
     parser.add_argument("--dry-run", action="store_true", help="check the name and say what would be done; change nothing")
@@ -505,7 +515,7 @@ def main():
 
     if args.dry_run:
         print(f"Would create {'private' if args.private else 'public'} {args.stack} repo {OWNER}/{args.name}"
-              f"{' (package ' + package_name(args.name) + ')' if args.stack == 'kmp' else ''}, "
+              f"{' (package ' + package_name(args.name) + ')' if args.stack in ('kmp', 'webview') else ''}, "
               f"push the first commit to {DEFAULT_BRANCH}, set {sync_apps.COMMIT_TOKEN_SECRET} and add the app to {APPS_FILE}")
         return
 

@@ -60,7 +60,7 @@ of a block is in a hidden `<!-- name: JSON -->` line inside it, so the wording o
 | `pr-type` | the `type` of the file: `llm` or `ci` | |
 | `problem` | what is wrong with the file (instead of the two above) | |
 | `build` | the build: in progress, succeeded, failed, cancelled | `build-data`: `state`, `commit`, `apk`, `run`, `time`, `previousApk` |
-| `previews-diff` | the preview comparison | `previews-data`: a list of `name`, `kind` (new, modified, removed), `before`, `after` |
+| `previews-diff` | the preview comparison, with the app icon ("App icon") as a change of its own when `app-icon.png` differs from `main`'s | `previews-data`: a list of `name`, `kind` (new, modified, removed), `before`, `after` |
 | `screenshots` | the README screenshots | |
 | `web-preview-link` | a website's preview | `web-data`: `state` (ready, needs-login, not-ready), `url`, `vercel` |
 
@@ -84,7 +84,7 @@ sources give the same description, whenever and by whichever job:
 | AppHub link | `apps.json` (the id) and the PR number |
 | screenshots | `docs/screenshots/` at the pushed commit |
 | build | the check run `<caller job> / build / build` of the newest commit of the PR that was built (a commit that was not built shows the build before it); its run gives the number and attempt, hence the release tag, hence the APK of that release. A build that is not finished is in progress; the previous APK is the newest older build release of the branch |
-| previews | the manifest of that build's release, against the manifest of `previews-main` |
+| previews | the manifest of that build's release, against the manifest of `previews-main`; and `app-icon.png` at the pushed commit, against the one on `main` (compared by git blob) |
 | website | the deployments of Vercel for the commit |
 
 - The **`description` job** runs on every push, built or not, one at a time per PR (`concurrency`, no cancelling). `PRs/` is
@@ -135,7 +135,7 @@ One composite action, [`.github/actions/pr-description`](../.github/actions/pr-d
 fails when `pr.json` is wrong; the session link is part of that check, and only for the type `llm`). It is called by the job `description`
 (every push and edit) and `description-final` (once the build is done) of `android_pr.yml`, by two steps of `android_pr_build.yml`
 (the build started, the APK out), and by the jobs `preview` and `description` of `web_pr.yml`. There is no separate workflow for the
-session link: `session_link_check.yml` only stays, doing nothing, for the apps that have not yet synced the removal of their caller.
+session link.
 
 ## ci-workflows itself
 

@@ -1000,9 +1000,129 @@ class NextJsFirstCommit(unittest.TestCase):
         self.assertEqual([], sync_apps.sync_app(self.dir, "next-js"))
 
 
+class WebViewScaffold(unittest.TestCase):
+    """The wrapper of templates/webview. Its real check is the first PR build of the first project made from it (there is no Gradle
+    here), so this keeps its rules: the files, the tokens, the one place for the URL, and nothing of the kmp architecture."""
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.dir = Path(self._tmp.name)
+        self.addCleanup(self._tmp.cleanup)
+        self.changed = n.scaffold(self.dir, "Krill_Wrap", COMMON, keystore=fake_keystore, year=2026, stack="webview")
+        self.package = self.dir / "app/src/main/kotlin/com/lukeneedham/krillwrap"
+
+    def text(self, relative):
+        return (self.dir / relative).read_text()
+
+    def test_it_is_an_android_app_that_builds_with_the_standard_project_files(self):
+        for relative in ("gradlew", "settings.gradle.kts", "build.gradle.kts", "gradle/libs.versions.toml", "gradle.properties", ".gitignore",
+                         "LICENSE", "app/build.gradle.kts", "app/debug.keystore", "app/src/main/AndroidManifest.xml", "readme.yml",
+                         "app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml", "app/src/main/res/xml/network_security_config.xml"):
+            self.assertTrue((self.dir / relative).is_file(), relative)
+            self.assertIn(relative, self.changed)
+        self.assertIn('namespace = "com.lukeneedham.krillwrap"', self.text("app/build.gradle.kts"))
+        self.assertIn('storeFile = file("debug.keystore")', self.text("app/build.gradle.kts"))
+        self.assertIn("agp = ", self.text("gradle/libs.versions.toml"))
+
+    def test_it_is_one_activity_with_one_place_for_the_url_and_no_architecture(self):
+        self.assertEqual(["App.kt", "MainActivity.kt", "WebAppConfig.kt"], sorted(p.name for p in self.package.iterdir()))
+        self.assertIn("const val URL = ", (self.package / "WebAppConfig.kt").read_text())
+        everything = "\n".join(p.read_text() for p in self.dir.rglob("*") if p.suffix in (".kt", ".kts", ".toml", ".xml"))
+        for absent in ("koin", "navigation3", "ViewModel", "AppTheme", "screenshot", "kotlinMultiplatform"):
+            self.assertNotIn(absent.lower(), everything.lower(), absent)
+
+    def test_it_uses_the_shared_library_for_the_logger_and_the_ad_blocking_client(self):
+        self.assertIn(f'common = "{COMMON}"', self.text("gradle/libs.versions.toml"))
+        self.assertIn("implementation(libs.common)", self.text("app/build.gradle.kts"))
+        self.assertIn("buildConfig = true", self.text("app/build.gradle.kts"))
+        self.assertIn('android:name=".App"', self.text("app/src/main/AndroidManifest.xml"))
+        self.assertIn("DebugKit.init(DebugKitConfig(enabled = BuildConfig.DEBUG))", (self.package / "App.kt").read_text())
+        main = (self.package / "MainActivity.kt").read_text()
+        self.assertIn("WebViewHost(", main)
+        self.assertIn("setContent { WebViewScreen(host) }", main)
+        self.assertIn("alias(libs.plugins.composeCompiler)", self.text("app/build.gradle.kts"))
+        self.assertIn("implementation(libs.androidx.activity.compose)", self.text("app/build.gradle.kts"))
+        self.assertIn("siteUrl = WebAppConfig.URL", main)
+        self.assertIn("siteCss = WebAppConfig.SITE_CSS", main)
+        self.assertIn("debug = BuildConfig.DEBUG", main)
+        # The settings, the client and the retry screen are the library's: the activity builds no WebView of its own
+        for own in ("WebView(", "settings.", "WebViewClient"):
+            self.assertNotIn(own, main, own)
+        strings = self.text("app/src/main/res/values/strings.xml")
+        for name in ("error_title", "error_retry"):
+            self.assertIn(f'name="{name}"', strings)
+        self.assertIn("maven(\"https://lukeneedham.github.io/ci-workflows/maven\")", self.text("settings.gradle.kts"))
+
+    def test_the_page_is_https_only_and_only_the_site_stays_in_the_app(self):
+        self.assertIn('cleartextTrafficPermitted="false"', self.text("app/src/main/res/xml/network_security_config.xml"))
+        self.assertIn("android.permission.INTERNET", self.text("app/src/main/AndroidManifest.xml"))
+
+    def test_the_readme_asks_for_a_screenshot_by_hand_and_names_the_app(self):
+        self.assertIn("screenshots: manual", self.text("readme.yml"))
+        self.assertIn('name: "Krill_Wrap"', self.text("readme.yml"))
+        self.assertIn('<string name="app_name">Krill_Wrap</string>', self.text("app/src/main/res/values/strings.xml"))
+
+    def test_a_first_commit_is_in_line_with_the_sync_so_the_next_sync_opens_no_pr(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            changed = n.set_up_app(folder, "Krill_Wrap", COMMON, "webview", keystore=fake_keystore)
+            self.assertIn(".claude/skills/webview-conventions/SKILL.md", changed)
+            self.assertIn(".github/workflows/trigger_on_pull_request.yml", changed)
+            self.assertIn("app/src/main/kotlin/com/lukeneedham/krillwrap/MainActivity.kt", changed)
+            self.assertNotIn("package.json", changed)
+            self.assertEqual([], sync_apps.sync_app(folder, "webview"))
+
+
+class WebToyScaffold(unittest.TestCase):
+    """The toy of templates/web-toy: a bare Next.js page, with nothing of a maintained website."""
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.dir = Path(self._tmp.name)
+        self.addCleanup(self._tmp.cleanup)
+        self.changed = n.set_up_app(self.dir, "My_Toy", None, "web-toy", install=lambda d: (d / "yarn.lock").write_text(""))
+
+    def test_it_is_a_page_that_builds_on_vercel_and_has_the_sync_of_its_stack(self):
+        for relative in ("package.json", "tsconfig.json", "next.config.ts", "yarn.lock", "src/app/page.tsx", "src/app/layout.tsx", ".gitignore", "LICENSE",
+                         ".claude/skills/web-toy-conventions/SKILL.md", ".github/workflows/web_pr.yml"):
+            self.assertTrue((self.dir / relative).is_file(), relative)
+            self.assertIn(relative, self.changed)
+        self.assertEqual("my-toy", json.loads((self.dir / "package.json").read_text())["name"])
+        self.assertEqual("24.x", json.loads((self.dir / "package.json").read_text())["engines"]["node"])
+        self.assertIn("<h1>My_Toy</h1>", (self.dir / "src/app/page.tsx").read_text())
+
+    def test_it_has_none_of_what_a_maintained_website_has(self):
+        for left_out in ("eslint.config.ts", ".prettierrc.json", ".prettierignore", "vitest.config.mts", "readme.yml", "src/domain", "src/presentation",
+                         "settings.gradle.kts", "app"):
+            self.assertFalse((self.dir / left_out).exists(), left_out)
+        scripts = json.loads((self.dir / "package.json").read_text())["scripts"]
+        self.assertEqual({"dev", "build", "start"}, set(scripts), "no lint, typecheck or test: CI would run them")
+        self.assertEqual(["web_pr.yml"], sorted(p.name for p in (self.dir / ".github/workflows").iterdir()))
+
+    def test_the_readme_that_github_made_is_left_alone_as_nothing_generates_one(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            (folder / "README.md").write_text("# MyToy\nMyToy, a web toy")
+            changed = n.set_up_app(folder, "MyToy", None, "web-toy", install=lambda d: (d / "yarn.lock").write_text(""))
+            self.assertNotIn("README.md", changed)
+            self.assertEqual("# MyToy\nMyToy, a web toy", (folder / "README.md").read_text())
+
+    def test_the_first_commit_is_in_line_with_the_sync(self):
+        self.assertEqual([], sync_apps.sync_app(self.dir, "web-toy"))
+
+    def test_a_toy_is_set_up_on_vercel_like_a_website_and_a_wrapper_is_not(self):
+        self.assertEqual(("next-js", "web-toy"), n.VERCEL_STACKS)
+        self.assertIn("web-toy", n.DESCRIPTIONS)
+        self.assertIn("webview", n.DESCRIPTIONS)
+        text = n.next_steps("MyToy", "web-toy")
+        self.assertIn("Deployment", text)
+        self.assertNotIn("Deployment", n.next_steps("MyWrapper", "webview"))
+
+
 class Stack(unittest.TestCase):
     def test_there_is_no_default_and_only_a_stack_the_sync_knows_is_taken(self):
-        self.assertEqual("next-js", n.check_stack("next-js"))
+        for good in ("kmp", "webview", "next-js", "web-toy"):
+            self.assertEqual(good, n.check_stack(good))
         for bad in (None, "", "react", "KMP", "next"):
             with self.assertRaises(ValueError, msg=bad):
                 n.check_stack(bad)

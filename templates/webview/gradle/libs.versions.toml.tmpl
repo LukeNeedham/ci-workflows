@@ -1,0 +1,22 @@
+[versions]
+agp = "__AGP__"
+kotlin = "__KOTLIN__"
+coreKtx = "1.16.0"
+activity = "1.13.0"
+compose-plugin = "__COMPOSE_PLUGIN__" # the shared library is built on it
+# The shared library: the logger, the crash handler, the debug pages and the WebView of a wrapper. This entry is the only place its version lives: ci-workflows bumps it by auto-merge PRs
+common = "__COMMON_VERSION__"
+
+[libraries]
+common = { module = "com.lukeneedham:common", version.ref = "common" }
+androidx-core-ktx = { module = "androidx.core:core-ktx", version.ref = "coreKtx" }
+androidx-activity-ktx = { module = "androidx.activity:activity-ktx", version.ref = "activity" }
+androidx-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "activity" }
+compose-runtime = { module = "org.jetbrains.compose.runtime:runtime", version.ref = "compose-plugin" }
+compose-foundation = { module = "org.jetbrains.compose.foundation:foundation", version.ref = "compose-plugin" }
+compose-ui = { module = "org.jetbrains.compose.ui:ui", version.ref = "compose-plugin" }
+
+[plugins]
+androidApplication = { id = "com.android.application", version.ref = "agp" }
+composeCompiler = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
+kotlinAndroid = { id = "org.jetbrains.kotlin.android", version.ref = "kotlin" }

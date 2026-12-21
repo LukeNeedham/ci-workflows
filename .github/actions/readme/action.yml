@@ -6,9 +6,8 @@ description: >
 
 inputs:
   stack:
-    description: 'What the project is built with: kmp (an Android app) or next-js (a website, with its own layout)'
-    required: false
-    default: kmp
+    description: 'What the project is built with: kmp (an Android app), webview (an Android app that wraps a web page, the same README) or next-js (a website, with its own layout)'
+    required: true
   token:
     description: 'The token to push the generated files with; empty: the workflow token. See checkout-pr-branch'
     required: false
