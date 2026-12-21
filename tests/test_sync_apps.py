@@ -406,7 +406,7 @@ class NewStacks(unittest.TestCase):
         for name in ("build_main.yml", "delete_prereleases.yml", "release.yml"):
             self.assertEqual((TOOLS / "callers" / name).read_bytes(), (self.dir / ".github/workflows" / name).read_bytes(), name)
         self.assertIn("stack: webview", (self.dir / ".github/workflows/trigger_on_pull_request.yml").read_text())
-        self.assertNotIn("stack:", (TOOLS / "callers/trigger_on_pull_request.yml").read_text(), "a kmp app sets nothing: the default is kmp")
+        self.assertIn("stack: kmp", (TOOLS / "callers/trigger_on_pull_request.yml").read_text(), "every caller says its stack: there is no default")
         self.assertEqual(["webview-conventions"], sorted(p.name for p in (self.dir / ".claude/skills").iterdir()))
         self.assertIn("app/src/main/assets/apphub-id.txt", changed, "an Android app gets its AppHub id")
         self.assertEqual([], s.sync_app(self.dir, "webview", app_id="my-wrapper"), "a second run changes nothing")

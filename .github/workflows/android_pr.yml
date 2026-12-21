@@ -8,15 +8,15 @@ name: Android PR
 # Caller: callers/trigger_on_pull_request.yml. It has no settings: every app is built the same way.
 
 on:
-  # Every app is built the same way (docs/app-config.md): the one input is the kind of app, which the caller of each stack has fixed
+  # Every app is built the same way (docs/app-config.md): the one input is the stack, which the caller of each stack sets and which
+  # has no default, as everywhere else (docs/sync.md#appsjson)
   workflow_call:
     inputs:
-      # `kmp` (the default) or `webview`, a thin wrapper around a web page (docs/webview-app.md): it has no architecture to check,
-      # so the conventions job does not run for it
+      # `kmp`, or `webview`: a thin wrapper around a web page (docs/webview-app.md), which has no architecture to check, so the
+      # conventions job does not run for it
       stack:
-        required: false
+        required: true
         type: string
-        default: kmp
     secrets:
       # A token of the owner, to push the generated files with, so that the checks run on that commit (docs/app-config.md).
       # Optional: without it the workflow token pushes, and the checks of the new commit wait for approval.
