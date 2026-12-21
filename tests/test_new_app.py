@@ -1028,7 +1028,7 @@ class WebViewScaffold(unittest.TestCase):
         self.assertEqual(["App.kt", "MainActivity.kt", "WebAppConfig.kt"], sorted(p.name for p in self.package.iterdir()))
         self.assertIn("const val URL = ", (self.package / "WebAppConfig.kt").read_text())
         everything = "\n".join(p.read_text() for p in self.dir.rglob("*") if p.suffix in (".kt", ".kts", ".toml", ".xml"))
-        for absent in ("koin", "compose", "navigation3", "ViewModel", "AppTheme", "screenshot", "kotlinMultiplatform"):
+        for absent in ("koin", "navigation3", "ViewModel", "AppTheme", "screenshot", "kotlinMultiplatform"):
             self.assertNotIn(absent.lower(), everything.lower(), absent)
 
     def test_it_uses_the_shared_library_for_the_logger_and_the_ad_blocking_client(self):
@@ -1038,7 +1038,19 @@ class WebViewScaffold(unittest.TestCase):
         self.assertIn('android:name=".App"', self.text("app/src/main/AndroidManifest.xml"))
         self.assertIn("DebugKit.init(DebugKitConfig(enabled = BuildConfig.DEBUG))", (self.package / "App.kt").read_text())
         main = (self.package / "MainActivity.kt").read_text()
-        self.assertIn("AdBlockingWebViewClient(this@MainActivity, WebAppConfig.URL, WebAppConfig.SITE_CSS)", main)
+        self.assertIn("WebViewHost(", main)
+        self.assertIn("setContent { WebViewScreen(host) }", main)
+        self.assertIn("alias(libs.plugins.composeCompiler)", self.text("app/build.gradle.kts"))
+        self.assertIn("implementation(libs.androidx.activity.compose)", self.text("app/build.gradle.kts"))
+        self.assertIn("siteUrl = WebAppConfig.URL", main)
+        self.assertIn("siteCss = WebAppConfig.SITE_CSS", main)
+        self.assertIn("debug = BuildConfig.DEBUG", main)
+        # The settings, the client and the retry screen are the library's: the activity builds no WebView of its own
+        for own in ("WebView(", "settings.", "WebViewClient"):
+            self.assertNotIn(own, main, own)
+        strings = self.text("app/src/main/res/values/strings.xml")
+        for name in ("error_title", "error_retry"):
+            self.assertIn(f'name="{name}"', strings)
         self.assertIn("maven(\"https://lukeneedham.github.io/ci-workflows/maven\")", self.text("settings.gradle.kts"))
 
     def test_the_page_is_https_only_and_only_the_site_stays_in_the_app(self):

@@ -20,9 +20,9 @@ Nothing is configured per project: every `webview` project follows the standard 
 **If the wish is something the web page can do, it belongs in the web page.** A wrapper that grows screens of its own is not a
 wrapper any more: move it to the `kmp` stack, which is a change of `apps.json` and of its code, not a flag.
 
-The Krillion wrapper has more than the standard (a settings sheet with the debug pages of the library, a page inspector, the
-CSS of its own ad slots). Those are **its own**: a wrapper may add Compose or Koin when it really needs them, and then follows
-[app-conventions.md](app-conventions.md) for what it added. The conventions check does not run on it either way.
+A wrapper has **Compose for one reason**: the library's debug pages (logs, crashes, network) are Compose, and `WebViewScreen` draws them over
+the page in debug builds. The app itself writes no Compose. Koin, navigation and a theme are not in it: a wrapper may add them when it really
+needs them, and then follows [app-conventions.md](app-conventions.md) for what it added. The conventions check does not run on it either way.
 
 ## What a project has to be
 
@@ -49,24 +49,40 @@ The scaffold is three small files; this is the whole standard.
 app/src/main/kotlin/com/lukeneedham/<name>/
   WebAppConfig.kt    the URL and the few settings: the one place that makes the app this page's
   App.kt             DebugKit.init, first, so the logger and the crash handler are there
-  MainActivity.kt    the WebView, full screen: insets, back, saved state, pause and resume
+  MainActivity.kt    a WebViewHost, full screen: insets, back, saved state, pause and resume
 ```
 
 - **`WebAppConfig`** is a Kotlin `object` of `const val`s: `URL`, the settings (`KEEP_SCREEN_ON`) and `SITE_CSS` (the CSS rules of this site for
   the ad blocker, empty at first). The host is taken from the URL, never written twice. Orientation, and other things Android wants in the
   manifest, are manifest attributes.
-- **`AdBlockingWebViewClient`** is the `WebViewClient` of **every wrapper**, and it is the shared library's, not the app's
-  ([`common/.../webview/`](../common/src/androidMain/kotlin/com/lukeneedham/common/webview)). It keeps the pages of the URL's host (and
+- **`WebViewHost`** is the `WebView` of **every wrapper**, and it is the shared library's, not the app's
+  ([`common/.../webview/`](../common/src/androidMain/kotlin/com/lukeneedham/common/webview)). It makes the `WebView` with the standard settings
+  (`applyAppSettings`: scripts, DOM storage, audio without a tap, no file access, no zoom), gives it the `AdBlockingWebViewClient`, puts a
+  retry screen over it when the page does not load (the app passes the two strings and the colours), keeps the cookies (flushed on pause),
+  handles Back (`handleBack`: the inspector, then the page's history), and keeps the activity out of the `WebView` (a `MutableContextWrapper`:
+  `attach` and `detach`). It reports its `state` (`errorShown`, `canGoBack`, `inspectorOpen`) to `onStateChanged`, for an app that draws more
+  than the page. In a debug build (`debug = true`) it also has the Eruda inspector (`toggleInspector`, fetched when first used, so no app carries
+  its 450 KB), `LayoutReport` (`showLayoutReport`) and Chrome's remote debugging. `view` is what the app draws.
+- **`WebViewScreen`** is the screen of **every wrapper**, also the library's: `setContent { WebViewScreen(host) }`. It draws `host.view` clear of the
+  system bars and the keyboard, follows the activity's lifecycle and Back (the sheet, the debug pages, the inspector, then the page's history,
+  then the app), and, **only when the host is made with `debug = true`**, a small gear over the page. The gear opens a sheet with the
+  library's debug pages (`DebugPage` and the logs, crashes and network pages, drawn over the page, which keeps running under them), the
+  inspector and the layout report. Release builds draw the page and nothing else. The debug pages take the app's colours as `theme`
+  (a `DebugTheme`); `layoutSelectors` and `layoutScript` add a site's own values to the layout report; `gearModifier` moves the gear where
+  the page has nothing.
+- **`AdBlockingWebViewClient`** is its `WebViewClient`. It keeps the pages of the URL's host (and
   its subdomains), over https, in the app; opens every other link in the browser; answers requests to known ad hosts with nothing
   (`AdBlocker.isAdHost`); injects the script that hides the usual ad containers and any empty bar left at the bottom where an ad slot was
   (`AdBlocker.hideAdsScript(siteCss)`); and reports page started and finished, a failed main frame (logged) and the history for Back. A wrapper
   does not copy it or the host list: **a new ad network is added once, in the library**, and every wrapper gets it with the next `common`
   bump. What is specific to one site (the selectors of its own ad slots, a layout that reserves room for them) is its `SITE_CSS`.
-- **No architecture**: `MainActivity` builds the `WebView` itself. There is no ViewModel because there is no state of the app's own;
+- **No architecture**: `MainActivity` makes the `WebViewHost` and gives it to `WebViewScreen`. There is no ViewModel because there is no state of the app's own;
   the page's state is the page's, saved and restored by the `WebView` across a rotation (`configChanges` keep the page alive, too).
+  An app that grows its own screens keeps the host in a ViewModel, so that the page keeps running under them, and draws it with
+  `WebViewScreen` or `AndroidView(host.view)`.
 - **Strings** are in `strings.xml`, the window has the page's background colour (no white flash), and the page is drawn edge to edge
   with the system bars as padding.
-- **No offline or error page.** A wrapper shows what the `WebView` shows. A page that needs one adds it in itself.
+- **The error page is the host's**: "could not be loaded" and a Retry button, in the colours and strings the app passes. A wrapper adds no offline page.
 
 ## What the sync gives it
 
@@ -109,7 +125,8 @@ of that PR, and fix the template here when it fails.
 
 To bring an **existing** wrapper (Krillion): change its `stack` in [`apps.json`](../apps.json) to `webview` and run *Sync Apps*. Its
 sync PR swaps the skill and the callers; the code stays the project's own, until it is moved onto the library's client: delete its own
-`AdBlocker` and `WebViewClient` and use `AdBlockingWebViewClient(context, URL, siteCss)`, with the selectors of its own slots as `siteCss`.
+`AdBlocker`, `WebViewClient`, WebView settings, retry handling and inspector, and use `WebViewHost` (or, if it must make the `WebView` itself,
+`applyAppSettings` and `AdBlockingWebViewClient`), with the selectors of its own slots as `siteCss`.
 That needs a `common` version that has the client (the first release after it was added).
 
 ## Changing the standard

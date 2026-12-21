@@ -9,7 +9,7 @@ is the pattern and how it works. The README side is [readme.md](readme.md).
 not migrated red; its migration PR adds the `readme.yml`, the package and the `LICENSE` together.) A missing `screenshot` package, an empty one (no
 Kotlin files), one without an `order.txt` or without a `@Preview`, and an app with no screenshot at all each fail the
 `screenshots` job, with a message that says what is missing. The only exception is an app that cannot render previews,
-such as the Krillion WebView wrapper (no Compose, so no `@Preview`). It opts out in its `readme.yml` with
+such as the Krillion WebView wrapper (it writes no Compose of its own, so no `@Preview`). It opts out in its `readme.yml` with
 **`screenshots: manual`**, has no `screenshot` folder, and commits at least one screenshot into `docs/screenshots/` by
 hand; CI leaves those alone. `screenshots: manual` together with a `screenshot` package fails the job, so an app is one
 or the other. There is no other value: `manual` is the only thing the option can be.
