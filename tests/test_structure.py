@@ -818,7 +818,8 @@ class SeverityTest(unittest.TestCase):
     def test_the_command_line_prints_a_warning_and_passes(self):
         with tempfile.TemporaryDirectory() as tmp:
             self.app(tmp)
-            result = subprocess.run([sys.executable, str(self.ROOT / "scripts" / "check_conventions.py"), tmp], capture_output=True, text=True)
+            env = {"PATH": "/usr/bin:/bin"}  # not GITHUB_ACTIONS, which these tests inherit when CI runs them
+            result = subprocess.run([sys.executable, str(self.ROOT / "scripts" / "check_conventions.py"), tmp], capture_output=True, text=True, env=env)
         self.assertEqual(0, result.returncode, result.stdout + result.stderr)
         self.assertIn("warning [UI-2]", result.stdout)
         self.assertIn("0 violation(s) and 1 warning(s)", result.stdout)
