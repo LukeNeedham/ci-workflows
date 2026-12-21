@@ -1008,7 +1008,7 @@ class WebViewScaffold(unittest.TestCase):
         self._tmp = tempfile.TemporaryDirectory()
         self.dir = Path(self._tmp.name)
         self.addCleanup(self._tmp.cleanup)
-        self.changed = n.scaffold(self.dir, "Krill_Wrap", None, keystore=fake_keystore, year=2026, stack="webview")
+        self.changed = n.scaffold(self.dir, "Krill_Wrap", COMMON, keystore=fake_keystore, year=2026, stack="webview")
         self.package = self.dir / "app/src/main/kotlin/com/lukeneedham/krillwrap"
 
     def text(self, relative):
@@ -1025,15 +1025,24 @@ class WebViewScaffold(unittest.TestCase):
         self.assertIn("agp = ", self.text("gradle/libs.versions.toml"))
 
     def test_it_is_one_activity_with_one_place_for_the_url_and_no_architecture(self):
-        self.assertEqual(["MainActivity.kt", "WebAppClient.kt", "WebAppConfig.kt"], sorted(p.name for p in self.package.iterdir()))
+        self.assertEqual(["App.kt", "MainActivity.kt", "WebAppConfig.kt"], sorted(p.name for p in self.package.iterdir()))
         self.assertIn("const val URL = ", (self.package / "WebAppConfig.kt").read_text())
         everything = "\n".join(p.read_text() for p in self.dir.rglob("*") if p.suffix in (".kt", ".kts", ".toml", ".xml"))
-        for absent in ("koin", "compose", "navigation3", "ViewModel", "AppTheme", "screenshot", "libs.common", "kotlinMultiplatform"):
+        for absent in ("koin", "compose", "navigation3", "ViewModel", "AppTheme", "screenshot", "kotlinMultiplatform"):
             self.assertNotIn(absent.lower(), everything.lower(), absent)
+
+    def test_it_uses_the_shared_library_for_the_logger_and_the_ad_blocking_client(self):
+        self.assertIn(f'common = "{COMMON}"', self.text("gradle/libs.versions.toml"))
+        self.assertIn("implementation(libs.common)", self.text("app/build.gradle.kts"))
+        self.assertIn("buildConfig = true", self.text("app/build.gradle.kts"))
+        self.assertIn('android:name=".App"', self.text("app/src/main/AndroidManifest.xml"))
+        self.assertIn("DebugKit.init(DebugKitConfig(enabled = BuildConfig.DEBUG))", (self.package / "App.kt").read_text())
+        main = (self.package / "MainActivity.kt").read_text()
+        self.assertIn("AdBlockingWebViewClient(this@MainActivity, WebAppConfig.URL, WebAppConfig.SITE_CSS)", main)
+        self.assertIn("maven(\"https://lukeneedham.github.io/ci-workflows/maven\")", self.text("settings.gradle.kts"))
 
     def test_the_page_is_https_only_and_only_the_site_stays_in_the_app(self):
         self.assertIn('cleartextTrafficPermitted="false"', self.text("app/src/main/res/xml/network_security_config.xml"))
-        self.assertIn('scheme == "https"', (self.package / "WebAppClient.kt").read_text())
         self.assertIn("android.permission.INTERNET", self.text("app/src/main/AndroidManifest.xml"))
 
     def test_the_readme_asks_for_a_screenshot_by_hand_and_names_the_app(self):
@@ -1044,7 +1053,7 @@ class WebViewScaffold(unittest.TestCase):
     def test_a_first_commit_is_in_line_with_the_sync_so_the_next_sync_opens_no_pr(self):
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp)
-            changed = n.set_up_app(folder, "Krill_Wrap", None, "webview", keystore=fake_keystore)
+            changed = n.set_up_app(folder, "Krill_Wrap", COMMON, "webview", keystore=fake_keystore)
             self.assertIn(".claude/skills/webview-conventions/SKILL.md", changed)
             self.assertIn(".github/workflows/trigger_on_pull_request.yml", changed)
             self.assertIn("app/src/main/kotlin/com/lukeneedham/krillwrap/MainActivity.kt", changed)

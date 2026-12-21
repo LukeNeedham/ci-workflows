@@ -17,13 +17,17 @@ The long guide is `docs/webview-app.md` in that repo. If you can reach GitHub, r
 - Do not add features, screens or architecture. If the wish is something the web page can do, it belongs **in the web page**, not here.
 - **The general conventions of the other apps do not apply**: no `XPage`/`XPageContent`, no Navigation 3, no MVVM, no Koin, no Compose
   theme, no screenshot package, no `Route`/`Root`/`Router` shell, no conventions check. One `MainActivity` hosts the `WebView`.
-  Add Compose, Koin or the shared library only when the wrapper really needs them (the Krillion wrapper has a settings sheet and
+  Add Compose or Koin only when the wrapper really needs them (the Krillion wrapper has a settings sheet and
   the debug pages, so it has them); then follow `docs/app-conventions.md` for what you add.
 
 ## The code
-- `WebAppConfig` is the one place for what makes the app *this* page: `URL` (https only; the host is taken from it) and the few
-  settings (`KEEP_SCREEN_ON`). Orientation and the like are manifest attributes.
-- `WebAppClient` keeps the pages of the URL's host (and subdomains), over https, in the app, and opens every other link in the browser.
+- `WebAppConfig` is the one place for what makes the app *this* page: `URL` (https only; the host is taken from it), the few
+  settings (`KEEP_SCREEN_ON`) and `SITE_CSS`. Orientation and the like are manifest attributes.
+- **`AdBlockingWebViewClient` from the shared library (`common`, package `com.lukeneedham.common.webview`) is the `WebViewClient` of every
+  wrapper**: it keeps the URL's host (and subdomains), over https, in the app, opens other links in the browser, blocks ad hosts and hides
+  ad containers. **Never copy or rewrite an ad blocker in the app**: a new ad host or a rule every site needs goes into the library
+  (`common/src/androidMain/.../webview/AdBlocker.kt` in ci-workflows), and the app only has `WebAppConfig.SITE_CSS` for the CSS of its own
+  ad slots. `App` calls `DebugKit.init(...)` first; log with `Logger`.
 - Back goes back in the page's history, then leaves the app. The state of the page is saved across rotation (`configChanges`).
 - Cookies and DOM storage stay between launches, so the page's saves survive. Cleartext traffic is off (`network_security_config.xml`).
 - Strings are in `strings.xml`. A launcher icon is an **adaptive icon** (`mipmap-anydpi-v26`): CI renders `app-icon.png` from it

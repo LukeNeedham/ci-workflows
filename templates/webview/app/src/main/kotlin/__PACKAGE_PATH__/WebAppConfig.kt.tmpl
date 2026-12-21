@@ -7,4 +7,10 @@ object WebAppConfig {
 
     /** Whether the screen stays on while the app is open, for a page that is played or watched rather than read. */
     const val KEEP_SCREEN_ON = false
+
+    /**
+     * CSS rules of this site for the shared ad blocker: the selectors of its own ad slots, or a layout fix where the page reserves room for
+     * them, as plain CSS (`".ad-slot{display:none !important}"`). Empty until the site has ads the shared blocker does not know.
+     */
+    const val SITE_CSS = ""
 }

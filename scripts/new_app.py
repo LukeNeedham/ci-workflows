@@ -71,6 +71,8 @@ TEMPLATE_DIRS = {"kmp": ("templates", "new-app"), "next-js": ("templates", "next
                  "web-toy": ("templates", "web-toy")}
 # The stacks that are a website on Vercel: they get the same yarn.lock and the same Vercel setup (docs/next-js-app.md)
 VERCEL_STACKS = ("next-js", "web-toy")
+# The stacks that are an Android app, which have the shared library from their first commit
+ANDROID_STACKS = ("kmp", "webview")
 TEMPLATE_SUFFIX = ".tmpl"
 TOKEN_RE = re.compile(r"__[A-Z][A-Z_]*__")
 COMMON_TAG_RE = re.compile(r"^common-(\d+)\.(\d+)\.(\d+)$")
@@ -192,7 +194,7 @@ def template_values(name, common_version, tools=TOOLS):
         "__AGP__": version("agp"),
         "__KOTLIN__": version("kotlin"),
         "__COMPOSE_PLUGIN__": version("compose-plugin"),
-        "__COMMON_VERSION__": common_version or "",  # only a kmp app has the shared library
+        "__COMMON_VERSION__": common_version or "",  # only an Android app has the shared library
     }
 
 
@@ -244,7 +246,7 @@ def make_debug_keystore(path):
 
 def scaffold(app_dir, name, common_version, tools=TOOLS, keystore=make_debug_keystore, year=None, stack="kmp"):
     """A new app that builds: the Gradle wrapper, `settings.gradle.kts`, `.gitignore`, `LICENSE`, `app/debug.keystore`, and
-    the app of templates/new-app (or templates/webview, for a `webview` wrapper, which has no shared library), on version [common_version] of the shared library. Nothing that is already there is
+    the app of templates/new-app (or templates/webview, for a `webview` wrapper), on version [common_version] of the shared library. Nothing that is already there is
     touched. Returns the paths written."""
     changed = []
     for relative in WRAPPER_FILES:
@@ -301,7 +303,7 @@ def scaffold_next_js(app_dir, name, tools=TOOLS, year=None, install=install_depe
 
 def set_up_app(app_dir, name, common_version, stack, tools=TOOLS, keystore=make_debug_keystore, install=install_dependencies):
     """The first sync and the scaffold of [stack], applied to the checkout [app_dir]. Returns the paths that changed.
-    [common_version] is the shared library's, which only a kmp app has."""
+    [common_version] is the shared library's, which only an Android app has."""
     synced = sync_apps.sync_app(app_dir, stack, tools)
     if stack in VERCEL_STACKS:
         return synced + scaffold_next_js(app_dir, name, tools, install=install, stack=stack)
@@ -429,9 +431,9 @@ def create_app(name, stack, private=False, resume=False, create_token=None, sync
         raise
     lines.append(f"repo https://github.com/{repo} ({'private' if private else 'public'})")
 
-    # Only a kmp app uses the shared library
+    # An Android app (kmp or webview) uses the shared library
     common_version = None
-    if stack == "kmp":
+    if stack in ANDROID_STACKS:
         common_version = fetch_common_version(make_caller(sync_token))
         lines.append(f"shared library common {common_version}")
 

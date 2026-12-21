@@ -9,6 +9,7 @@ import androidx.activity.OnBackPressedCallback
 import androidx.activity.enableEdgeToEdge
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import com.lukeneedham.common.webview.AdBlockingWebViewClient
 
 /** One WebView, full screen, showing [WebAppConfig.URL]. Back goes back in the page's history, then leaves the app. */
 class MainActivity : ComponentActivity() {
@@ -23,7 +24,8 @@ class MainActivity : ComponentActivity() {
         webView = WebView(this).apply {
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true // the page's saves; cookies and storage stay between launches
-            webViewClient = WebAppClient(this@MainActivity)
+            // Keeps the site in the app, opens other links in the browser and blocks ads: the setup of every wrapper
+            webViewClient = AdBlockingWebViewClient(this@MainActivity, WebAppConfig.URL, WebAppConfig.SITE_CSS)
         }
         setContentView(webView)
         ViewCompat.setOnApplyWindowInsetsListener(webView) { view, insets ->

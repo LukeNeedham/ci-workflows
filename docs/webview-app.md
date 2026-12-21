@@ -14,14 +14,14 @@ Nothing is configured per project: every `webview` project follows the standard 
 | | A WebView wrapper |
 |---|---|
 | Is | One `MainActivity` with a full-screen `WebView` that loads one https URL; its links to the same site stay in the app, others open in the browser; back goes back in the page; the page's cookies and saves stay between launches |
-| Has | The debug keystore, the PR build with the APK and AppHub link, releases, the adaptive icon (and the generated `app-icon.png`), a generated README with a screenshot, the wishlist, the Claude skill |
-| Does not have | `XPage` / `XPageContent`, Navigation 3, MVVM, Koin, Coil, a Compose theme, the `Root` / `AppNavigation` / `Router` shell, a screenshot package or rendered previews, the conventions check, the shared library |
+| Has | The shared library (the logger, the crash handler and the **ad-blocking `WebViewClient`**), the debug keystore, the PR build with the APK and AppHub link, releases, the adaptive icon (and the generated `app-icon.png`), a generated README with a screenshot, the wishlist, the Claude skill |
+| Does not have | `XPage` / `XPageContent`, Navigation 3, MVVM, Koin, Coil, a Compose theme, the `Root` / `AppNavigation` / `Router` shell, a screenshot package or rendered previews, the conventions check |
 
 **If the wish is something the web page can do, it belongs in the web page.** A wrapper that grows screens of its own is not a
 wrapper any more: move it to the `kmp` stack, which is a change of `apps.json` and of its code, not a flag.
 
-The Krillion wrapper has more than the standard (a settings sheet, the debug pages of the shared library, an ad blocker, a page
-inspector). Those are **its own**: a wrapper may add Compose, Koin or the library when it really needs them, and then follows
+The Krillion wrapper has more than the standard (a settings sheet with the debug pages of the library, a page inspector, the
+CSS of its own ad slots). Those are **its own**: a wrapper may add Compose or Koin when it really needs them, and then follows
 [app-conventions.md](app-conventions.md) for what it added. The conventions check does not run on it either way.
 
 ## What a project has to be
@@ -43,17 +43,25 @@ viewport, `deviceScaleFactor` 2) and commit it as `docs/screenshots/01-Home.png`
 
 ## The code
 
-The scaffold is four small files; this is the whole standard.
+The scaffold is three small files; this is the whole standard.
 
 ```
 app/src/main/kotlin/com/lukeneedham/<name>/
   WebAppConfig.kt    the URL and the few settings: the one place that makes the app this page's
-  WebAppClient.kt    stays on the site's host over https, hands every other link to the browser
+  App.kt             DebugKit.init, first, so the logger and the crash handler are there
   MainActivity.kt    the WebView, full screen: insets, back, saved state, pause and resume
 ```
 
-- **`WebAppConfig`** is a Kotlin `object` of `const val`s: `URL` and the settings (`KEEP_SCREEN_ON`). The host is taken from the URL, never
-  written twice. Orientation, and other things Android wants in the manifest, are manifest attributes.
+- **`WebAppConfig`** is a Kotlin `object` of `const val`s: `URL`, the settings (`KEEP_SCREEN_ON`) and `SITE_CSS` (the CSS rules of this site for
+  the ad blocker, empty at first). The host is taken from the URL, never written twice. Orientation, and other things Android wants in the
+  manifest, are manifest attributes.
+- **`AdBlockingWebViewClient`** is the `WebViewClient` of **every wrapper**, and it is the shared library's, not the app's
+  ([`common/.../webview/`](../common/src/androidMain/kotlin/com/lukeneedham/common/webview)). It keeps the pages of the URL's host (and
+  its subdomains), over https, in the app; opens every other link in the browser; answers requests to known ad hosts with nothing
+  (`AdBlocker.isAdHost`); injects the script that hides the usual ad containers and any empty bar left at the bottom where an ad slot was
+  (`AdBlocker.hideAdsScript(siteCss)`); and reports page started and finished, a failed main frame (logged) and the history for Back. A wrapper
+  does not copy it or the host list: **a new ad network is added once, in the library**, and every wrapper gets it with the next `common`
+  bump. What is specific to one site (the selectors of its own ad slots, a layout that reserves room for them) is its `SITE_CSS`.
 - **No architecture**: `MainActivity` builds the `WebView` itself. There is no ViewModel because there is no state of the app's own;
   the page's state is the page's, saved and restored by the `WebView` across a rotation (`configChanges` keep the page alive, too).
 - **Strings** are in `strings.xml`, the window has the page's background colour (no white flash), and the page is drawn edge to edge
@@ -79,15 +87,17 @@ generated from `PRs/<branch>/pr.json`, and the auto-merge of the sync PR. The sc
 
 ## The shared library
 
-Optional. A wrapper that wants the debug pages or the logger adds `common` as [using-the-library.md](using-the-library.md) says, and
-[bump-common.md](bump-common.md) then keeps it current like in a `kmp` app (an app without the dependency is skipped, not an error).
-The scaffold does not have it: the debug keystore, the logger and the crash pages are more than a frame around a page needs.
+**Every wrapper uses it**, for the ad-blocking client above and for the logger and crash handler (`App` calls `DebugKit.init` first, as in
+[using-the-library.md](using-the-library.md)). The scaffold has the dependency in the version catalog and the repository in
+`settings.gradle.kts`, and [bump-common.md](bump-common.md) keeps it current by auto-merge PRs like in a `kmp` app. The debug pages
+(`DebugButton`, logs, crashes) are optional, as in every app: a wrapper that wants them adds a Compose settings screen of its own, as the
+Krillion wrapper has.
 
 ## A new project
 
 From *Actions → New App → Run workflow* with `stack` set to `webview`
 (or AppHub's New project, once it offers the stack; [create-app.md](create-app.md)): it makes the repo, pushes the first commit (the sync of this stack and
-[`templates/webview/`](../templates/webview): the Gradle wrapper, the debug keystore, `WebAppConfig`, the client, the activity, the
+[`templates/webview/`](../templates/webview): the Gradle wrapper, the debug keystore, the latest `common`, `WebAppConfig`, `App`, the activity, the
 manifest, a placeholder icon, a `readme.yml` to fill in) and adds the entry to `apps.json`. What is left is the session on the repo:
 
 1. Set `WebAppConfig.URL` (and the settings), the name in `strings.xml`, the icon, and write `readme.yml`.
@@ -98,7 +108,9 @@ The scaffold has **not been built by CI before its first project**: the first wr
 of that PR, and fix the template here when it fails.
 
 To bring an **existing** wrapper (Krillion): change its `stack` in [`apps.json`](../apps.json) to `webview` and run *Sync Apps*. Its
-sync PR swaps the skill and the callers; the code stays the project's own.
+sync PR swaps the skill and the callers; the code stays the project's own, until it is moved onto the library's client: delete its own
+`AdBlocker` and `WebViewClient` and use `AdBlockingWebViewClient(context, URL, siteCss)`, with the selectors of its own slots as `siteCss`.
+That needs a `common` version that has the client (the first release after it was added).
 
 ## Changing the standard
 

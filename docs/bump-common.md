@@ -23,7 +23,7 @@ is on `0.x`.
 [`scripts/bump_common.py`](../scripts/bump_common.py). The version is **never an input**: it is always the newest
 published release of `common` (the highest `common-X.Y.Z` tag), after a release and by hand alike, so a run can never bump
 an app to an older version than the one that exists. After a release it first waits (up to 15 minutes) until GitHub Pages serves
-the artifacts, so that the PRs are not built before the library can be resolved. For each `kmp` app of `apps.json` it:
+the artifacts, so that the PRs are not built before the library can be resolved. For each `kmp` or `webview` app of `apps.json` it:
 
 1. Reads the version of `common` the app uses: the `common` entry under `[versions]` of `gradle/libs.versions.toml`,
    the one place every app keeps it ([app-conventions.md](app-conventions.md#the-version-of-common)). An app that keeps

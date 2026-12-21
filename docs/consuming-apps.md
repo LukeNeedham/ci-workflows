@@ -1,7 +1,7 @@
 # Consuming apps
 
 Every project that consumes this repo: the shared **workflows**, the **library** (`common/`) and the Claude **skill**.
-A `kmp` app uses all three; a `webview` wrapper uses the workflows and the skill, and the library only if it wants it; a `next-js` or `web-toy` project uses the workflows and the skill, not the library. **When the user says "all consuming apps" or "all my apps", these
+A `kmp` app uses all three; a `webview` wrapper uses all three (the library for its ad-blocking `WebViewClient`); a `next-js` or `web-toy` project uses the workflows and the skill, not the library. **When the user says "all consuming apps" or "all my apps", these
 are meant**, and "update all consuming apps to the latest library version" is every app in the list.
 
 **The list is [`apps.json`](../apps.json)**, which the [sync](sync.md) also reads: one entry per project, its `name`, its
@@ -32,6 +32,6 @@ in the same change, or tell the user to**: add its entry to `apps.json`, with it
 ## "Update all consuming apps to the latest library version"
 
 A non-breaking release (`patch` or `minor`, from `1.0.0`) already updated the apps, by auto-merge PRs ([bump-common.md](bump-common.md)):
-check that they merged, and do the rest only for the apps that did not, or for a **major** release. For each `kmp` app in `apps.json` (a `next-js` or `web-toy` project has no `common`, and a `webview` wrapper has it only when it asked for it), on a branch, set `common` in `gradle/libs.versions.toml` to the latest
+check that they merged, and do the rest only for the apps that did not, or for a **major** release. For each `kmp` app in `apps.json` (a `next-js` or `web-toy` project has no `common`), on a branch, set `common` in `gradle/libs.versions.toml` to the latest
 `common-<version>` release of this repo (see [library.md](library.md#releasing)), make any change the
 release notes need, and open a PR. Paste each PR's AppHub link into the chat as soon as the PR is open.

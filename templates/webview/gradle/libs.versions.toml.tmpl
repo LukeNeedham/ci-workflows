@@ -3,8 +3,11 @@ agp = "__AGP__"
 kotlin = "__KOTLIN__"
 coreKtx = "1.16.0"
 activity = "1.13.0"
+# The shared library: the logger, the crash handler and the ad-blocking WebViewClient. This entry is the only place its version lives: ci-workflows bumps it by auto-merge PRs
+common = "__COMMON_VERSION__"
 
 [libraries]
+common = { module = "com.lukeneedham:common", version.ref = "common" }
 androidx-core-ktx = { module = "androidx.core:core-ktx", version.ref = "coreKtx" }
 androidx-activity-ktx = { module = "androidx.activity:activity-ktx", version.ref = "activity" }
 

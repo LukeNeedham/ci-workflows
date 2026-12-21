@@ -38,7 +38,7 @@ from sync_apps import api, git, load_apps
 
 # A fixed title, like the branch: a newer release updates the PR that is open instead of opening another
 PR_TITLE = "Bump common"
-# The stacks that can use the library: a kmp app always does, a WebView wrapper only when it has the dependency (docs/webview-app.md)
+# The stacks that use the library: a kmp app and a WebView wrapper (docs/webview-app.md)
 LIBRARY_STACKS = ("kmp", "webview")
 VERSION = r"[0-9]+\.[0-9]+\.[0-9]+"
 # The version catalog of an app: `common = "0.12.0"` under [versions], used by `version.ref = "common"`
@@ -144,7 +144,7 @@ def bump_remote(app, version, token, dry_run, work, force=False):
     git(work, "clone", "--quiet", "--depth", "1", f"{base}/{repo}.git", str(checkout), token=token)
     found = find_version(checkout)
     if not found and app.get("stack") == "webview":
-        return f"{repo}: does not use common (it is optional in a WebView wrapper)"
+        return f"{repo}: does not use common yet, so there is nothing to bump (a WebView wrapper made before the library was part of the standard)"
     if not found:
         return f"{repo}: NEEDS A PERSON, {CATALOG} has no `common` entry (docs/app-conventions.md)"
     versions = {v for _, v in found}
