@@ -1,6 +1,10 @@
+import json
+import subprocess
+import sys
 import tempfile
 import textwrap
 import unittest
+from unittest import mock
 from pathlib import Path
 
 import _paths  # noqa: F401
@@ -783,3 +787,75 @@ class TopLevelFunctionTest(unittest.TestCase):
 
     def test_lint_ignore_with_a_reason_silences_it(self):
         self.assertEqual([], self.found("// lint:ignore TOP-1: the platform looks this up by name\nfun entryPoint() {}\n"))
+
+
+class SeverityTest(unittest.TestCase):
+    """A structure rule only warns until it is in ERRORS (checks/structure/severity.py): the command line and the hook do not fail on a warning."""
+
+    ROOT = Path(__file__).resolve().parent.parent
+
+    def app(self, tmp):
+        files = {**{UI + n: t for n, t in CLEAN.items()}, **KOIN}
+        files[UI + "HomeUiState.kt"] = "package com.x.ui\n\ndata class HomeUiState(var title: String)\n"  # UI-2
+        for path, text in files.items():
+            target = Path(tmp) / path
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(textwrap.dedent(text).lstrip("\n"))
+        return Path(tmp) / UI / "HomeUiState.kt"
+
+    def test_a_structure_rule_is_a_warning_by_default(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.app(tmp)
+            found = conventions.check(tmp)
+        self.assertEqual([("UI-2", "warning", False)], [(v.rule, v.severity, v.is_error) for v in found])
+
+    def test_a_rule_in_errors_is_an_error(self):
+        with tempfile.TemporaryDirectory() as tmp, mock.patch("checks.structure.severity.ERRORS", frozenset({"UI-2"})):
+            self.app(tmp)
+            found = conventions.check(tmp)
+        self.assertEqual([("UI-2", "error", True)], [(v.rule, v.severity, v.is_error) for v in found])
+
+    def test_the_command_line_prints_a_warning_and_passes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.app(tmp)
+            result = subprocess.run([sys.executable, str(self.ROOT / "scripts" / "check_conventions.py"), tmp], capture_output=True, text=True)
+        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+        self.assertIn("warning [UI-2]", result.stdout)
+        self.assertIn("0 violation(s) and 1 warning(s)", result.stdout)
+
+    def test_the_command_line_fails_on_an_error_and_annotates_a_warning_on_github(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.app(tmp)
+            (Path(tmp) / UI / "Extra.kt").write_text("package com.x.ui\n\nclass Extra : AndroidViewModel(app)\n")  # no-android-view-model
+            env = {"PATH": "/usr/bin:/bin", "GITHUB_ACTIONS": "true"}
+            result = subprocess.run([sys.executable, str(self.ROOT / "scripts" / "check_conventions.py"), tmp], capture_output=True, text=True, env=env)
+        self.assertEqual(1, result.returncode, result.stdout + result.stderr)
+        self.assertIn("::error file=", result.stdout)
+        self.assertIn("::warning file=", result.stdout)
+        self.assertIn(",title=UI-2::", result.stdout)
+
+    def run_hook(self, tmp, edited):
+        event = {"tool_name": "Edit", "tool_input": {"file_path": str(edited)}}
+        env = {"PATH": "/usr/bin:/bin", "CLAUDE_PROJECT_DIR": str(tmp)}
+        return subprocess.run([sys.executable, str(self.ROOT / "hooks" / "check_conventions.py")], input=json.dumps(event),
+                              capture_output=True, text=True, env=env)
+
+    def test_the_hook_tells_claude_about_a_warning_without_blocking(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            result = self.run_hook(tmp, self.app(tmp))
+        self.assertEqual(0, result.returncode, result.stderr)
+        context = json.loads(result.stdout)["hookSpecificOutput"]
+        self.assertEqual("PostToolUse", context["hookEventName"])
+        self.assertIn("warning [UI-2]", context["additionalContext"])
+
+    def test_the_hook_blocks_on_an_error(self):
+        with tempfile.TemporaryDirectory() as tmp, mock.patch("checks.structure.severity.ERRORS", frozenset({"UI-2"})):
+            edited = self.app(tmp)
+            event = {"tool_name": "Edit", "tool_input": {"file_path": str(edited)}}
+            import io, os
+            from hooks import check_conventions as hook
+            with mock.patch.dict(os.environ, {"CLAUDE_PROJECT_DIR": tmp}), mock.patch("sys.stdin", io.StringIO(json.dumps(event))), \
+                    mock.patch("sys.stderr", new_callable=io.StringIO) as err:
+                code = hook.main()
+        self.assertEqual(2, code)
+        self.assertIn("[UI-2]", err.getvalue())

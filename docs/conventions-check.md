@@ -52,6 +52,15 @@ and the hook run them together with the rules above, and the hook shows only the
 shows, and each can be silenced where it really is the exception, with a reason (below). The name, `private` and `AppTheme` of a preview are the rules `preview-naming` and
 `preview-app-theme` above, and `AndroidViewModel` is `no-android-view-model`.
 
+### Errors and warnings
+
+**A structure rule is a warning until it is promoted to an error.** A warning is shown on the PR as an annotation (and to Claude, after an edit, by the hook)
+but does not fail the `conventions` job or block the edit. An error fails the job. The rules of the sections above are always errors; the structure rules are
+warnings except those in `ERRORS` in [`checks/structure/severity.py`](../checks/structure/severity.py). The job runs at `@main` in every app, so a rule is
+added to `ERRORS` only once every app that follows the standard has no violation of it: a one-line change, after the apps are fixed. Today none is promoted:
+the defect-catching rules (`VM-*`, `UI-*`, `SHEET-*`, `SHOT-*`) are next, once the few violations in the apps are fixed, and the convention rules
+(`PAGE-*`, `PRV-*`, `CMP-1`, `TOP-1`) follow as the apps are migrated.
+
 ### Top-level functions
 
 | Id | Rule |
@@ -169,7 +178,7 @@ the declaration (or its first annotation) down to the line the violation is repo
 
 [`checks/structure/`](../checks/structure/), one module for each group of ids on a shared base (`scan.py`, the Kotlin scanner, and `model.py`, the files of the app, `Violation`
 and the `lint:ignore` comments), each with a `RULES` dict (id and one line) and a `check(ctx)`: `toplevel.py`, `pages.py`, `viewmodels.py`, `sheets.py`, `previews.py`,
-`screenshots.py` (which also has the helpers that the scripts of CI read the screenshot package with). A new group is a new module, added to `checks()` in `model.py`.
+`screenshots.py` (which also has the helpers that the scripts of CI read the screenshot package with), and `severity.py` (which rules are errors). A new group is a new module, added to `checks()` in `model.py`.
 Tests: [`tests/test_structure.py`](../tests/test_structure.py). A test fails if the ids here and in the `RULES` differ.
 
 ## Changing a rule
@@ -182,4 +191,4 @@ apps before it is merged: the job runs at `@main` in every app, so a rule that t
 
 The checker also runs in Claude Code, as a `PostToolUse` hook of every `kmp` app (`.claude/hooks/check_conventions.py`, wired up by
 the sync, [sync.md](sync.md)). After an edit of a `.kt` file it checks that one file, with the rules that need nothing else of the app (not
-`koin-required`), and exits 2 with the violations, which Claude Code shows to Claude at once. The hook is a few lines ([hooks-and-checks.md](hooks-and-checks.md)) that call `checks/conventions.py`, the code the job runs, so the two cannot disagree.
+`koin-required`), and exits 2 with the errors, which Claude Code shows to Claude at once; a warning is passed to Claude as context and does not block. The hook is a few lines ([hooks-and-checks.md](hooks-and-checks.md)) that call `checks/conventions.py`, the code the job runs, so the two cannot disagree.
