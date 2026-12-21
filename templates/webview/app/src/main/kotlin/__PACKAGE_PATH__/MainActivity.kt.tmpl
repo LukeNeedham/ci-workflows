@@ -1,34 +1,36 @@
 package __PACKAGE__
 
-import android.annotation.SuppressLint
 import android.os.Bundle
 import android.view.WindowManager
-import android.webkit.WebView
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.enableEdgeToEdge
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
-import com.lukeneedham.common.webview.AdBlockingWebViewClient
+import com.lukeneedham.common.webview.WebViewHost
 
-/** One WebView, full screen, showing [WebAppConfig.URL]. Back goes back in the page's history, then leaves the app. */
+/** One [WebViewHost], full screen, showing [WebAppConfig.URL]. Back goes back in the page's history, then leaves the app. */
 class MainActivity : ComponentActivity() {
-    private lateinit var webView: WebView
+    private lateinit var host: WebViewHost
 
-    @SuppressLint("SetJavaScriptEnabled") // the page is the app: it needs its scripts
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         if (WebAppConfig.KEEP_SCREEN_ON) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 
-        webView = WebView(this).apply {
-            settings.javaScriptEnabled = true
-            settings.domStorageEnabled = true // the page's saves; cookies and storage stay between launches
-            // Keeps the site in the app, opens other links in the browser and blocks ads: the setup of every wrapper
-            webViewClient = AdBlockingWebViewClient(this@MainActivity, WebAppConfig.URL, WebAppConfig.SITE_CSS)
-        }
-        setContentView(webView)
-        ViewCompat.setOnApplyWindowInsetsListener(webView) { view, insets ->
+        // The host is the setup of every wrapper: settings, ad blocking, links, retry screen, cookies
+        host = WebViewHost(
+            application = application,
+            siteUrl = WebAppConfig.URL,
+            siteCss = WebAppConfig.SITE_CSS,
+            backgroundColor = getColor(R.color.background),
+            errorTitle = getString(R.string.error_title),
+            retryLabel = getString(R.string.error_retry),
+            debug = BuildConfig.DEBUG,
+        )
+        host.attach(this)
+        setContentView(host.view)
+        ViewCompat.setOnApplyWindowInsetsListener(host.view) { view, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
             view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
             insets
@@ -36,35 +38,34 @@ class MainActivity : ComponentActivity() {
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
-                if (webView.canGoBack()) {
-                    webView.goBack()
-                } else {
+                if (!host.handleBack()) {
                     isEnabled = false
                     onBackPressedDispatcher.onBackPressed()
                 }
             }
         })
 
-        if (savedInstanceState != null) webView.restoreState(savedInstanceState) else webView.loadUrl(WebAppConfig.URL)
+        host.start(savedInstanceState)
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
-        webView.saveState(outState)
+        host.saveState(outState)
     }
 
     override fun onResume() {
         super.onResume()
-        webView.onResume()
+        host.onResume()
     }
 
     override fun onPause() {
-        webView.onPause()
+        host.onPause()
         super.onPause()
     }
 
     override fun onDestroy() {
-        webView.destroy()
+        host.detach()
+        host.destroy()
         super.onDestroy()
     }
 }

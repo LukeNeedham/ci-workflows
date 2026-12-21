@@ -23,7 +23,9 @@ The long guide is `docs/webview-app.md` in that repo. If you can reach GitHub, r
 ## The code
 - `WebAppConfig` is the one place for what makes the app *this* page: `URL` (https only; the host is taken from it), the few
   settings (`KEEP_SCREEN_ON`) and `SITE_CSS`. Orientation and the like are manifest attributes.
-- **`AdBlockingWebViewClient` from the shared library (`common`, package `com.lukeneedham.common.webview`) is the `WebViewClient` of every
+- **`WebViewHost` from the shared library (`com.lukeneedham.common.webview`) is the `WebView` of every wrapper**: standard settings, retry
+  screen, cookies, Back and the debug inspector. Never rewrite those in the app; an app that draws more than the page keeps the host in a ViewModel.
+- **`AdBlockingWebViewClient`, which it uses, (`common`, package `com.lukeneedham.common.webview`) is the `WebViewClient` of every
   wrapper**: it keeps the URL's host (and subdomains), over https, in the app, opens other links in the browser, blocks ad hosts and hides
   ad containers. **Never copy or rewrite an ad blocker in the app**: a new ad host or a rule every site needs goes into the library
   (`common/src/androidMain/.../webview/AdBlocker.kt` in ci-workflows), and the app only has `WebAppConfig.SITE_CSS` for the CSS of its own
