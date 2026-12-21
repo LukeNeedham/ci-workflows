@@ -141,13 +141,6 @@ class SyncApp(unittest.TestCase):
             self.assertTrue((self.dir / ".github/workflows" / name).is_file(), name)
         self.assertEqual(sorted(p.name for p in (TOOLS / "callers").glob("*.yml")), sorted(s.CALLERS))
 
-    def test_a_caller_that_is_retired_is_deleted_from_the_app(self):
-        old = self.dir / ".github/workflows/check_session_link.yml"
-        old.parent.mkdir(parents=True, exist_ok=True)
-        old.write_text("old")
-        self.assertIn(".github/workflows/check_session_link.yml", s.sync_callers(self.dir, "kmp"))
-        self.assertFalse(old.exists())
-
     def test_the_skill_is_mirrored_and_stray_files_go(self):
         self.write(".claude/skills/lukeneedham-conventions/SKILL.md", "old")
         self.write(".claude/skills/lukeneedham-conventions/stray.md", "x")

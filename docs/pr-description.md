@@ -135,7 +135,7 @@ One composite action, [`.github/actions/pr-description`](../.github/actions/pr-d
 fails when `pr.json` is wrong; the session link is part of that check, and only for the type `llm`). It is called by the job `description`
 (every push and edit) and `description-final` (once the build is done) of `android_pr.yml`, by two steps of `android_pr_build.yml`
 (the build started, the APK out), and by the jobs `preview` and `description` of `web_pr.yml`. There is no separate workflow for the
-session link: `session_link_check.yml` only stays, doing nothing, for the apps that have not yet synced the removal of their caller.
+session link.
 
 ## ci-workflows itself
 

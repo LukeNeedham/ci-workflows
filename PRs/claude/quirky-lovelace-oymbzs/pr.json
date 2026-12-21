@@ -1,0 +1,9 @@
+{
+  "type": "llm",
+  "session": "https://claude.ai/code/session_011Hqj26iQesP4CxMxNdrsvT",
+  "description": "Deletes the retired `session_link_check.yml` workflow and `OBSOLETE_CALLERS` (with its sync test) from `sync_apps.py`, and removes the two doc sentences that mentioned them. All 15 apps in `apps.json` no longer have `check_session_link.yml` on their default branch and none references `session_link_check`, so nothing calls it. Also removes the done wishlist item `wishlist/delete-the-session-link-workflow.md`.",
+  "testing": [
+    "Run `python3 -m unittest discover -s tests` and check that it passes.",
+    "Check that `.github/workflows/session_link_check.yml` and `OBSOLETE_CALLERS` no longer exist anywhere in the repo."
+  ]
+}
