@@ -75,31 +75,44 @@ class RenderTest(unittest.TestCase):
 
 
 class IconTest(unittest.TestCase):
-    def test_a_changed_icon_shows_main_and_the_pr_side_by_side(self):
-        text = p.icon_section("o/r", "mainsha", "prsha")
-        self.assertIn("| Before (main) | After (this PR) |", text)
-        self.assertIn("https://github.com/o/r/raw/mainsha/app-icon.png", text)
-        self.assertIn("https://github.com/o/r/raw/prsha/app-icon.png", text)
-        self.assertLess(text.index("mainsha"), text.index("prsha"))
-        self.assertTrue(text.startswith(p.ICON_START) and text.endswith(p.ICON_END))
+    CHANGE = {"kind": "modified", "before": "https://github.com/o/r/raw/main1/app-icon.png", "after": "https://github.com/o/r/raw/pr1/app-icon.png"}
 
-    def test_a_first_icon_is_shown_alone(self):
-        text = p.icon_section("o/r", None, "prsha")
-        self.assertIn("prsha", text)
-        self.assertNotIn("Before", text)
+    def data_of(self, text):
+        return json.loads(p.PREVIEWS_DATA.search(text).group(1))
 
-    def test_an_unchanged_icon_has_no_block(self):
+    def test_an_icon_change_is_a_change_of_the_previews_for_apphub(self):
+        text = p.with_icon(None, self.CHANGE)
+        self.assertEqual([{"name": "App icon", **self.CHANGE}], self.data_of(text))
+        self.assertTrue(text.startswith(p.PREVIEWS_START) and text.endswith(p.PREVIEWS_END))
+        self.assertLess(text.index("main1"), text.index("pr1"))
+
+    def test_it_comes_first_among_the_changed_previews_and_keeps_them(self):
+        block = "\n".join([p.PREVIEWS_START, "## Preview changes", "", "### Changed",
+                            p.data_comment("previews-data", [{"name": "A · B", "kind": "modified", "before": "x", "after": "y"}]), p.PREVIEWS_END])
+        text = p.with_icon(block, self.CHANGE)
+        self.assertEqual(["App icon", "A · B"], [e["name"] for e in self.data_of(text)])
+        self.assertIn("### Changed", text)
+        self.assertEqual(1, text.count(p.PREVIEWS_END))
+
+    def test_a_block_without_changes_gets_the_data_before_its_end(self):
+        text = p.with_icon(p.PREVIEWS_START + "\nNo preview changed ✅\n" + p.PREVIEWS_END, self.CHANGE)
+        self.assertEqual(["App icon"], [e["name"] for e in self.data_of(text)])
+        self.assertTrue(text.endswith(p.PREVIEWS_END))
+
+    def test_no_change_leaves_the_block_as_it_is(self):
+        self.assertIsNone(p.with_icon(None, None))
+        self.assertEqual("x", p.with_icon("x", None))
+
+    def test_a_first_icon_is_new(self):
+        text = p.with_icon(None, {"kind": "new", "before": None, "after": "https://a/b.png"})
+        self.assertEqual([{"name": "App icon", "kind": "new", "before": None, "after": "https://a/b.png"}], self.data_of(text))
+        self.assertNotIn("main →", text)
+
+    def test_an_unchanged_icon_has_no_change(self):
         from unittest import mock
         gh = lambda *a: mock.Mock(returncode=0, stdout="same\n")  # noqa: E731
         with mock.patch.object(p, "gh", gh):
-            self.assertIsNone(p.icon_block("o/r", "prsha"))
-
-    def test_a_changed_icon_has_a_block_between_the_previews_and_the_screenshots(self):
-        body = p.render("o/r", "5", "app", {"type": "llm", "session": LINK, "description": "x"}, None, None,
-                        previews=p.PREVIEWS_START + "\n" + p.PREVIEWS_END, icon=p.icon_section("o/r", "a", "b"),
-                        screenshots=p.screenshots_section("o/r", "b", ["01.png"]))
-        self.assertLess(body.index(p.PREVIEWS_END), body.index(p.ICON_START))
-        self.assertLess(body.index(p.ICON_END), body.index(p.SHOTS_START))
+            self.assertIsNone(p.icon_change("o/r", "prsha"))
 
 
 class DataTest(unittest.TestCase):
@@ -306,7 +319,7 @@ class UpdateTest(unittest.TestCase):
         args = argparse.Namespace(repo="o/r", pr="5", branch="claude/x", sha=SHA, app_id="x", web=False)
         get = fake_github({SHA: [check("success")]}, releases=[release("claude-x-77-2")])
         written = []
-        with mock.patch.object(p, "read_file", return_value=GOOD), mock.patch.object(p, "read_screenshots", return_value=[]), mock.patch.object(p, "icon_block", return_value=None), \
+        with mock.patch.object(p, "read_file", return_value=GOOD), mock.patch.object(p, "read_screenshots", return_value=[]), mock.patch.object(p, "icon_change", return_value=None), \
                 mock.patch.object(p, "previews_block", return_value="<!-- previews-diff -->\nP\n" + p.PREVIEWS_END), \
                 mock.patch.object(p, "api", get), \
                 mock.patch.object(p, "write_body", side_effect=lambda r, n, b: written.append(b) or 0), \
