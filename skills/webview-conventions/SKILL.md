@@ -16,15 +16,16 @@ The long guide is `docs/webview-app.md` in that repo. If you can reach GitHub, r
   the Krillion wrapper (`LukeNeedham/krillion-wrapper`), and a new wrapper starts from `templates/webview/` of ci-workflows.
 - Do not add features, screens or architecture. If the wish is something the web page can do, it belongs **in the web page**, not here.
 - **The general conventions of the other apps do not apply**: no `XPage`/`XPageContent`, no Navigation 3, no MVVM, no Koin, no Compose
-  theme, no screenshot package, no `Route`/`Root`/`Router` shell, no conventions check. One `MainActivity` hosts the `WebView`.
-  Add Compose or Koin only when the wrapper really needs them (the Krillion wrapper has a settings sheet and
-  the debug pages, so it has them); then follow `docs/app-conventions.md` for what you add.
+  theme, no screenshot package, no `Route`/`Root`/`Router` shell, no conventions check. One `MainActivity` makes the `WebViewHost` and calls
+  `setContent { WebViewScreen(host) }`; that is the only Compose, and it is the library's (the debug pages). Add Koin, navigation or screens
+  only when the wrapper really needs them; then follow `docs/app-conventions.md` for what you add.
 
 ## The code
 - `WebAppConfig` is the one place for what makes the app *this* page: `URL` (https only; the host is taken from it), the few
   settings (`KEEP_SCREEN_ON`) and `SITE_CSS`. Orientation and the like are manifest attributes.
 - **`WebViewHost` from the shared library (`com.lukeneedham.common.webview`) is the `WebView` of every wrapper**: standard settings, retry
-  screen, cookies, Back and the debug inspector. Never rewrite those in the app; an app that draws more than the page keeps the host in a ViewModel.
+  screen, cookies and Back, and **`WebViewScreen`** draws it: in debug builds a gear with the debug pages (logs, crashes, network), the
+  inspector and the layout report. Never rewrite those in the app; an app that draws more than the page keeps the host in a ViewModel.
 - **`AdBlockingWebViewClient`, which it uses, (`common`, package `com.lukeneedham.common.webview`) is the `WebViewClient` of every
   wrapper**: it keeps the URL's host (and subdomains), over https, in the app, opens other links in the browser, blocks ad hosts and hides
   ad containers. **Never copy or rewrite an ad blocker in the app**: a new ad host or a rule every site needs goes into the library

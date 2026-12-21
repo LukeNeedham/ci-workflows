@@ -44,15 +44,18 @@ class WebViewHost(
     private val application: Application,
     private val siteUrl: String,
     siteCss: String,
-    backgroundColor: Int,
+    val backgroundColor: Int,
     errorTitle: String,
     retryLabel: String,
     textColor: Int = Color.BLACK,
     buttonColor: Int = Color.BLACK,
     buttonTextColor: Int = Color.WHITE,
-    debug: Boolean = false,
-    private val onStateChanged: (WebViewHostState) -> Unit = {},
+    val debug: Boolean = false,
+    onStateChanged: (WebViewHostState) -> Unit = {},
 ) {
+    /** Called, on the main thread, when [state] changed. [WebViewScreen] sets it. */
+    var onStateChanged: (WebViewHostState) -> Unit = onStateChanged
+
     var state = WebViewHostState()
         private set
 

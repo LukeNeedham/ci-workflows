@@ -3,13 +3,15 @@ package __PACKAGE__
 import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
-import androidx.activity.OnBackPressedCallback
+import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.core.view.ViewCompat
-import androidx.core.view.WindowInsetsCompat
 import com.lukeneedham.common.webview.WebViewHost
+import com.lukeneedham.common.webview.WebViewScreen
 
-/** One [WebViewHost], full screen, showing [WebAppConfig.URL]. Back goes back in the page's history, then leaves the app. */
+/**
+ * One [WebViewHost] showing [WebAppConfig.URL], drawn full screen by [WebViewScreen]. Both are the shared library's: the page, Back through
+ * its history, the retry screen, and, in debug builds, a gear with the debug pages (logs, crashes, network), the inspector and the layout report.
+ */
 class MainActivity : ComponentActivity() {
     private lateinit var host: WebViewHost
 
@@ -18,7 +20,6 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         if (WebAppConfig.KEEP_SCREEN_ON) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 
-        // The host is the setup of every wrapper: settings, ad blocking, links, retry screen, cookies
         host = WebViewHost(
             application = application,
             siteUrl = WebAppConfig.URL,
@@ -28,23 +29,7 @@ class MainActivity : ComponentActivity() {
             retryLabel = getString(R.string.error_retry),
             debug = BuildConfig.DEBUG,
         )
-        host.attach(this)
-        setContentView(host.view)
-        ViewCompat.setOnApplyWindowInsetsListener(host.view) { view, insets ->
-            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
-            view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
-            insets
-        }
-
-        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
-            override fun handleOnBackPressed() {
-                if (!host.handleBack()) {
-                    isEnabled = false
-                    onBackPressedDispatcher.onBackPressed()
-                }
-            }
-        })
-
+        setContent { WebViewScreen(host) }
         host.start(savedInstanceState)
     }
 
@@ -53,18 +38,7 @@ class MainActivity : ComponentActivity() {
         host.saveState(outState)
     }
 
-    override fun onResume() {
-        super.onResume()
-        host.onResume()
-    }
-
-    override fun onPause() {
-        host.onPause()
-        super.onPause()
-    }
-
     override fun onDestroy() {
-        host.detach()
         host.destroy()
         super.onDestroy()
     }

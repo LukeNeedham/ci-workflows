@@ -39,6 +39,7 @@ kotlin {
         }
         androidMain.dependencies {
             api(libs.okhttp)
+            implementation(libs.androidx.activity.compose) // WebViewScreen: Back and the activity's lifecycle
         }
         commonTest.dependencies {
             implementation(kotlin("test"))
