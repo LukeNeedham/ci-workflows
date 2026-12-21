@@ -171,7 +171,8 @@ Defaults for a normal app. If the user asks for something else, do that instead.
 - **MVVM with unidirectional data flow.** Each screen has a `ViewModel` exposing one immutable
   `UiState` as a `StateFlow`; the composable collects it with `collectAsStateWithLifecycle()` and
   sends user actions as plain function calls up to the ViewModel. State goes down, events go up.
-  Composables hold no business logic.
+  Composables hold no business logic. **One ViewModel per screen, never shared between screens** ([pages.md](pages.md#names-and-files)):
+  state that several screens need lives in a repository (a Koin `single`), not in a ViewModel they have in common.
 - **Never `AndroidViewModel`.** It is banned in every app: a ViewModel extends `ViewModel`, never `AndroidViewModel`, and
   never takes an `Application` (or any `Context`) to build its own dependencies. It takes what it needs as constructor
   parameters (repositories, data sources, a small wrapper around the `Context` thing it needs) from Koin
