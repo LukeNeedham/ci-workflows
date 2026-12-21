@@ -175,7 +175,7 @@ class AppsFile(unittest.TestCase):
             self.assertLessEqual({"name", "repo", "id", "stack"}, set(entry), entry)
             self.assertLessEqual(set(entry), {"name", "repo", "id", "stack", "productionUrl"}, entry)
             self.assertRegex(entry["id"], r"^[a-z0-9]+(-[a-z0-9]+)*$")
-            self.assertIn(entry["stack"], ("kmp", "next-js"), entry)
+            self.assertIn(entry["stack"], ("kmp", "webview", "next-js", "web-toy"), entry)
             self.assertRegex(entry["repo"], r"^[\w.-]+/[\w.-]+$")
             self.assertTrue(entry["name"])
         self.assertEqual(len(self.apps), len({e["id"] for e in self.apps}), "ids are unique")

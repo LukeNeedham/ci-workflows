@@ -1,0 +1,10 @@
+package __PACKAGE__
+
+/** Everything that makes this app the app of one web page. A wrapper is changed here and nowhere else (docs/webview-app.md). */
+object WebAppConfig {
+    /** The page the app wraps. Links to this host (and its subdomains) open in the app, every other link opens in the browser. */
+    const val URL = "https://example.com/"
+
+    /** Whether the screen stays on while the app is open, for a page that is played or watched rather than read. */
+    const val KEEP_SCREEN_ON = false
+}

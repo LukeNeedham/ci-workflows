@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Bumps the `common` library in every kmp app of apps.json to the newest published version, as one standing PR per app.
+"""Bumps the `common` library in every app of apps.json that uses it (a kmp app always, a webview app when it has the dependency) to the newest published version, as one standing PR per app.
 
 The version is never an input: it is always the newest `common-X.Y.Z` release of this repo (its tags), whether this runs
 after a release or by hand, so a run can never bump an app to an older version than the one that exists. After a release
@@ -38,6 +38,8 @@ from sync_apps import api, git, load_apps
 
 # A fixed title, like the branch: a newer release updates the PR that is open instead of opening another
 PR_TITLE = "Bump common"
+# The stacks that can use the library: a kmp app always does, a WebView wrapper only when it has the dependency (docs/webview-app.md)
+LIBRARY_STACKS = ("kmp", "webview")
 VERSION = r"[0-9]+\.[0-9]+\.[0-9]+"
 # The version catalog of an app: `common = "0.12.0"` under [versions], used by `version.ref = "common"`
 CATALOG = Path("gradle/libs.versions.toml")
@@ -141,6 +143,8 @@ def bump_remote(app, version, token, dry_run, work, force=False):
     checkout = Path(work) / repo.replace("/", "_")
     git(work, "clone", "--quiet", "--depth", "1", f"{base}/{repo}.git", str(checkout), token=token)
     found = find_version(checkout)
+    if not found and app.get("stack") == "webview":
+        return f"{repo}: does not use common (it is optional in a WebView wrapper)"
     if not found:
         return f"{repo}: NEEDS A PERSON, {CATALOG} has no `common` entry (docs/app-conventions.md)"
     versions = {v for _, v in found}
@@ -174,7 +178,7 @@ def bump_remote(app, version, token, dry_run, work, force=False):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--apps", help="comma-separated names or repos (default: every kmp app)")
+    parser.add_argument("--apps", help="comma-separated names or repos (default: every app that uses the library)")
     parser.add_argument("--force", action="store_true", help="also make the updates that are breaking")
     parser.add_argument("--dry-run", action="store_true", help="show what would change, push nothing")
     args = parser.parse_args()
@@ -189,12 +193,12 @@ def main():
     if not args.dry_run and not wait_until_served(version):
         print(f"::error::common {version} is not served by GitHub Pages after {SERVED_TIMEOUT // 60} minutes, so the apps cannot build with it. Run Bump common again once it is.")
         sys.exit(1)
-    apps = [a for a in load_apps() if a["stack"] == "kmp"]
+    apps = [a for a in load_apps() if a["stack"] in LIBRARY_STACKS]
     if args.apps:
         wanted = {a.strip() for a in args.apps.split(",")}
         apps = [a for a in apps if a["name"] in wanted or a["repo"] in wanted]
         if not apps:
-            sys.exit(f"No kmp app in apps.json matches {args.apps}")
+            sys.exit(f"No app that uses the library in apps.json matches {args.apps}")
 
     failures = 0
     lines = []

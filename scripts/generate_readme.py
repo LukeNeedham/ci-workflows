@@ -37,7 +37,8 @@ HEADER = f"<!-- Generated from {SOURCE} by LukeNeedham/ci-workflows (docs/readme
 REQUIRED_TEXT = ["name", "tagline", "description"]
 LICENSE_FILE = "LICENSE"
 # The stack of a project (`stack` in apps.json) and the module that delegates for it
-DELEGATES = {"kmp": "readme_kmp", "next-js": "readme_web"}
+# A WebView wrapper is an Android app, so its README is the one of a kmp app (with `screenshots: manual`); a web toy has no readme.yml
+DELEGATES = {"kmp": "readme_kmp", "next-js": "readme_web", "webview": "readme_kmp"}
 STACKS = tuple(DELEGATES)
 
 
@@ -205,7 +206,7 @@ def main():
     parser.add_argument("app_dir", nargs="?", default=".")
     parser.add_argument("--repo")
     parser.add_argument("--stack", choices=STACKS, default="kmp",
-                        help="what the project is built with: kmp (an Android app, the default) or next-js (a website)")
+                        help="what the project is built with: kmp (an Android app, the default), webview (an Android app that wraps a web page) or next-js (a website)")
     parser.add_argument("--check", action="store_true", help="write nothing; exit 1 if README.md is out of date")
     parser.add_argument("--skip-if-missing", action="store_true",
                         help="an app without a readme.yml yet only gets a warning, and keeps its README.md")

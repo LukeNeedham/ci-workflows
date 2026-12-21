@@ -1,7 +1,7 @@
 # Setting up a project
 
 How to start using these workflows in a new project, or move an existing project over to them. The
-caller files of a `kmp` app are in [`callers/`](../callers) (those of a `next-js` website are in [`callers/next-js/`](../callers/next-js)) and have no settings: copy them as they are (all of them). For an app
+caller files of a `kmp` app are in [`callers/`](../callers) (those of a `webview` wrapper are the same four, with [its own pull request caller](../callers/webview); those of a `next-js` website are in [`callers/next-js/`](../callers/next-js), and the one of a `web-toy` in [`callers/web-toy/`](../callers/web-toy)) and have no settings: copy them as they are (all of them). For an app
 in `apps.json` the [sync](sync.md) copies the callers by itself.
 
 For what each workflow does, its inputs and what it writes into the PR description, see the
@@ -115,7 +115,7 @@ judge the text of whoever opened the PR.
 
 ## Setting up a new project
 
-1. Add the project to [`apps.json`](../apps.json): its `name`, `repo`, `id` ([consuming-apps.md](consuming-apps.md#the-apphub-id)) and `stack` (`kmp`; a website is `next-js`, see [next-js-app.md](next-js-app.md)).
+1. Add the project to [`apps.json`](../apps.json): its `name`, `repo`, `id` ([consuming-apps.md](consuming-apps.md#the-apphub-id)) and `stack` (`kmp`; an Android app around a web page is `webview`, see [webview-app.md](webview-app.md); a website is `next-js`, see [next-js-app.md](next-js-app.md); a disposable web app is `web-toy`, see [web-toy-app.md](web-toy-app.md)).
 2. Copy all the files of `callers/` to `.github/workflows/` in the project, unchanged. After the first
    copy the [sync](sync.md) keeps them in line.
 3. Commit them on a branch and open a PR to the target branch.

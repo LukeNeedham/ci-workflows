@@ -8,8 +8,15 @@ name: Android PR
 # Caller: callers/trigger_on_pull_request.yml. It has no settings: every app is built the same way.
 
 on:
-  # No inputs: every app is built the same way (docs/app-config.md)
+  # Every app is built the same way (docs/app-config.md): the one input is the kind of app, which the caller of each stack has fixed
   workflow_call:
+    inputs:
+      # `kmp` (the default) or `webview`, a thin wrapper around a web page (docs/webview-app.md): it has no architecture to check,
+      # so the conventions job does not run for it
+      stack:
+        required: false
+        type: string
+        default: kmp
     secrets:
       # A token of the owner, to push the generated files with, so that the checks run on that commit (docs/app-config.md).
       # Optional: without it the workflow token pushes, and the checks of the new commit wait for approval.
@@ -94,7 +101,7 @@ jobs:
   # case. It reads the code and builds nothing, so it runs alongside the build and fails the PR with an annotation on each line.
   conventions:
     needs: config
-    if: needs.config.outputs.generate == 'true'
+    if: needs.config.outputs.generate == 'true' && inputs.stack == 'kmp'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -117,6 +124,7 @@ jobs:
     steps:
       - uses: LukeNeedham/ci-workflows/.github/actions/readme@main
         with:
+          stack: ${{ inputs.stack }}
           token: ${{ secrets.GENERATED_COMMIT_TOKEN }}
 
   # The description of the PR is generated from PRs/<branch>/pr.json (docs/pr-description.md). When that file is missing or wrong,
