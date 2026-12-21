@@ -74,6 +74,34 @@ class RenderTest(unittest.TestCase):
         self.assertIsNone(p.screenshots_section("o/r", "abc", []))
 
 
+class IconTest(unittest.TestCase):
+    def test_a_changed_icon_shows_main_and_the_pr_side_by_side(self):
+        text = p.icon_section("o/r", "mainsha", "prsha")
+        self.assertIn("| Before (main) | After (this PR) |", text)
+        self.assertIn("https://github.com/o/r/raw/mainsha/app-icon.png", text)
+        self.assertIn("https://github.com/o/r/raw/prsha/app-icon.png", text)
+        self.assertLess(text.index("mainsha"), text.index("prsha"))
+        self.assertTrue(text.startswith(p.ICON_START) and text.endswith(p.ICON_END))
+
+    def test_a_first_icon_is_shown_alone(self):
+        text = p.icon_section("o/r", None, "prsha")
+        self.assertIn("prsha", text)
+        self.assertNotIn("Before", text)
+
+    def test_an_unchanged_icon_has_no_block(self):
+        from unittest import mock
+        gh = lambda *a: mock.Mock(returncode=0, stdout="same\n")  # noqa: E731
+        with mock.patch.object(p, "gh", gh):
+            self.assertIsNone(p.icon_block("o/r", "prsha"))
+
+    def test_a_changed_icon_has_a_block_between_the_previews_and_the_screenshots(self):
+        body = p.render("o/r", "5", "app", {"type": "llm", "session": LINK, "description": "x"}, None, None,
+                        previews=p.PREVIEWS_START + "\n" + p.PREVIEWS_END, icon=p.icon_section("o/r", "a", "b"),
+                        screenshots=p.screenshots_section("o/r", "b", ["01.png"]))
+        self.assertLess(body.index(p.PREVIEWS_END), body.index(p.ICON_START))
+        self.assertLess(body.index(p.ICON_END), body.index(p.SHOTS_START))
+
+
 class DataTest(unittest.TestCase):
     def data_of(self, text, name):
         start = text.index(f"<!-- {name}: ") + len(f"<!-- {name}: ")
@@ -278,7 +306,7 @@ class UpdateTest(unittest.TestCase):
         args = argparse.Namespace(repo="o/r", pr="5", branch="claude/x", sha=SHA, app_id="x", web=False)
         get = fake_github({SHA: [check("success")]}, releases=[release("claude-x-77-2")])
         written = []
-        with mock.patch.object(p, "read_file", return_value=GOOD), mock.patch.object(p, "read_screenshots", return_value=[]), \
+        with mock.patch.object(p, "read_file", return_value=GOOD), mock.patch.object(p, "read_screenshots", return_value=[]), mock.patch.object(p, "icon_block", return_value=None), \
                 mock.patch.object(p, "previews_block", return_value="<!-- previews-diff -->\nP\n" + p.PREVIEWS_END), \
                 mock.patch.object(p, "api", get), \
                 mock.patch.object(p, "write_body", side_effect=lambda r, n, b: written.append(b) or 0), \

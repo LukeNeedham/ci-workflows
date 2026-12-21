@@ -42,6 +42,7 @@ from checks.pr_json import AUTOMERGE_TYPES, GENERATED_LINE, SESSION_LINK, TYPES,
 BUILD_START, BUILD_END = "<!-- build -->", "<!-- /build -->"
 PREVIEWS_START, PREVIEWS_END = "<!-- previews-diff -->", "<!-- /previews-diff -->"
 SHOTS_START, SHOTS_END = "<!-- screenshots -->", "<!-- /screenshots -->"
+ICON_START, ICON_END = "<!-- app-icon -->", "<!-- /app-icon -->"
 WEB_START, WEB_END = "<!-- web-preview-link -->", "<!-- /web-preview-link -->"
 # What AppHub reads is between markers or in a hidden `<!-- name: JSON -->` of its own, never scraped from the text a person reads
 APPHUB_START, APPHUB_END = "<!-- apphub-link -->", "<!-- /apphub-link -->"
@@ -107,8 +108,8 @@ def build_section(state, sha, repo, run_url=None, run_number=None, time=None, ap
     return "\n".join(lines)
 
 
-def render(repo, pr, app_id, data, problem, build, previews=None, screenshots=None, website=None):
-    """The whole description. Either [data] or [problem] is set; [build], [previews], [screenshots] and [website] are
+def render(repo, pr, app_id, data, problem, build, previews=None, screenshots=None, website=None, icon=None):
+    """The whole description. Either [data] or [problem] is set; [build], [previews], [icon], [screenshots] and [website] are
     markdown blocks (with their markers) or None."""
     parts = []
     if app_id:
@@ -125,7 +126,7 @@ def render(repo, pr, app_id, data, problem, build, previews=None, screenshots=No
         if data.get("session"):
             parts.append(f"{SESSION_START}\n{data['session']}\n{SESSION_END}")
         parts.append(f"{TYPE_START}\n{data['type']}\n{TYPE_END}")
-    for section in (build, website, previews, screenshots):
+    for section in (build, website, previews, icon, screenshots):
         if section:
             parts.append(section.strip())
     return "\n\n".join(parts) + "\n"
@@ -140,6 +141,34 @@ def screenshots_section(repo, sha, names):
     lines += [f"<img src=\"https://github.com/{repo}/raw/{sha}/docs/screenshots/{n}\" width=\"160\" alt=\"{n}\">" for n in images]
     lines.append(SHOTS_END)
     return "\n".join(lines)
+
+
+def icon_section(repo, before, after):
+    """The app icon of main next to the one of the PR, as images. [before] and [after] are the commits to show them at ([before]
+    None: main has no icon yet). The block is for a PR that changes app-icon.png, so a caller gives both only when they differ."""
+    cell = lambda sha: f"<img src=\"https://github.com/{repo}/raw/{sha}/app-icon.png\" width=\"96\" alt=\"app icon\">"  # noqa: E731
+    if before:
+        lines = ["| Before (main) | After (this PR) |", "|:---:|:---:|", f"| {cell(before)} | {cell(after)} |"]
+    else:
+        lines = ["| New |", "|:---:|", f"| {cell(after)} |"]
+    return "\n".join([ICON_START, "### 🖼️ App icon", "", *lines, ICON_END])
+
+
+def icon_block(repo, sha, base_branch="main"):
+    """The icon comparison of the PR at [sha] against [base_branch], or None when app-icon.png is the same (or the PR has none)."""
+    def blob(ref):
+        result = gh("api", f"repos/{repo}/contents/app-icon.png?ref={ref}", "--jq", ".sha")
+        return result.stdout.strip() if result.returncode == 0 and result.stdout.strip() else None
+
+    after = blob(sha)
+    if after is None:
+        return None
+    base = gh("api", f"repos/{repo}/commits/{base_branch}", "--jq", ".sha")
+    base_sha = base.stdout.strip() if base.returncode == 0 else ""
+    before = blob(base_sha) if base_sha else None
+    if before == after:
+        return None
+    return icon_section(repo, base_sha if before else None, sha)
 
 
 def website_section(text):
@@ -308,7 +337,7 @@ def description_of(args, get=None):
     """The whole description, made from the file, the checks, the releases, the deployments and the commit: nothing of the
     description that is there now is used, so it is the same whoever writes it and whenever."""
     data, problem = parse_file(read_file(args.repo, args.branch, args.sha), args.branch)
-    build = previews = website = None
+    build = previews = website = icon = None
     if args.web:
         website = website_block(args.repo, args.sha)
     elif args.app_id:
@@ -317,7 +346,8 @@ def description_of(args, get=None):
             build = build_section(info["state"], info["sha"], args.repo, info["run_url"], info["run_number"], info["time"],
                                   info["apk_url"], info["old_apk"])
             previews = previews_block(args.repo, info["tag"])
-    return render(args.repo, args.pr, args.app_id, data, problem, build, previews=previews, website=website,
+        icon = icon_block(args.repo, args.sha)
+    return render(args.repo, args.pr, args.app_id, data, problem, build, previews=previews, website=website, icon=icon,
                   screenshots=(screenshots_section(args.repo, args.sha, read_screenshots(args.repo, args.sha))
                                if args.app_id else None)), problem
 
