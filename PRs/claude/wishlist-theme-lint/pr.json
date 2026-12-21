@@ -1,0 +1,9 @@
+{
+  "type": "llm",
+  "session": "https://claude.ai/code/session_011Hqj234TYYkr7pnEE7WPzK",
+  "description": "The wish list item `no-materialtheme-bridge.md` is replaced by `enforce-theme-rules.md`.\n\n- Removing the Material bridge is already on each app's own wish list (`move-away-from-material-defaults.md` in FlagTutor, AppHub, VideoDiary and PoetryBook), so the item here no longer repeats it.\n- The new item is about enforcing the Theme setup with lint rules: `AppThemeValues.kt` only defines and imports only Compose types, `Colors` holds only values, and `no-material-theme` takes no suppression once the last app has no wrapper. It says to check `apps.json` before turning a rule on.\n- Only a wish list file changes: no check, doc or app.\n- The four apps' wish list items still name the removed file in their last line.",
+  "testing": [
+    "Run `python3 -m unittest discover -s tests` on this branch and check that all tests pass.",
+    "Read `wishlist/enforce-theme-rules.md` and check that it lists the rules, says why rule 4 waits, and that `wishlist/no-materialtheme-bridge.md` is gone."
+  ]
+}
