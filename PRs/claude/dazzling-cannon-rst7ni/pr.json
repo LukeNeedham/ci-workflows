@@ -1,0 +1,10 @@
+{
+  "type": "llm",
+  "session": "https://claude.ai/code/session_011Hqj23H54oSXrMc4dm2b9A",
+  "description": "A PR that changes an app's launcher icon now shows the old and new icon side by side in its description.\n\nThe description of an Android PR gets an \"App icon\" block (`app-icon` markers) between the changed previews and the README screenshots. `pr_description.icon_block` compares `app-icon.png` at the PR's commit with the one on `main` (by git blob) and, when they differ, shows both images: `main`'s at the commit of `main`, the PR's at the PR's commit. An unchanged icon has no block. Until now only `@Preview` changes were compared, which a WebView wrapper does not have, so a changed icon was invisible in the PR.\n\nThe icon is committed by CI after the push, and that commit rewrites the description, so the block appears once the generated icon is in.\n\n- Tests in `tests/test_pr_description.py` (`IconTest`); `docs/pr-description.md` and `docs/app-icon.md` say so.",
+  "testing": [
+    "Run `python3 -m unittest discover -s tests` from the repo root: all tests pass, including `IconTest`.",
+    "Open a PR in an app (e.g. TigersGym#3) whose launcher icon changed, after this is on `main`: once CI has committed the new `app-icon.png`, the description has an \"App icon\" block with the icon of `main` on the left and the PR's on the right.",
+    "Open a PR in an app that does not touch the icon: its description has no \"App icon\" block."
+  ]
+}
