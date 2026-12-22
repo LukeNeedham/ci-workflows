@@ -12,4 +12,4 @@ enum class AnimationSpeed(val multiplier: Float, val label: String) {
 }
 
 /** [durationMs] with this speed applied: at 0.5x a 300ms animation takes 600ms. */
-fun AnimationSpeed.scale(durationMs: Int): Int = (durationMs / multiplier).roundToInt()
+fun AnimationSpeed.scale(durationMs: Int, minimumMs: Int = 0): Int = maxOf(minimumMs, (durationMs / multiplier).roundToInt())
