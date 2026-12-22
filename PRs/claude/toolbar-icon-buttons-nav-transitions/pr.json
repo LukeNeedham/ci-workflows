@@ -1,0 +1,10 @@
+{
+  "type": "llm",
+  "session": "https://claude.ai/code/session_011Hqj26zjRKjiWyktww5Wpg",
+  "description": "Two fixes to the defaults every app starts from.\n\n- **Toolbar actions are icon buttons, never text buttons.** Written in `docs/app-conventions.md`, in the `lukeneedham-conventions` skill and in the managed `CLAUDE.md` block that `sync_apps.py` writes, so that every app and every session sees it. It is a default: an app can overrule it in its own `CLAUDE.md`, and the app's own preference wins. Text buttons stay fine in dialogs, sheets, forms and cards.\n- **The new-app template uses the page transitions of the shared library.** The `NavDisplay` of `AppNavigation.kt.tmpl` set none, although `docs/app-shell.md` and the skill require `navForwardTransition()`, `navBackTransition()` and `navPredictiveBackTransition()`, so every new app got the default fade. Now it sets them, and a test checks it. The test that every imported library API exists now also accepts a generic function (`fun <S> name`).\n\nExisting apps that were generated from the old template (Wallet is one) need the three lines added by hand.",
+  "testing": [
+    "Run the tests: `python3 -m pytest tests`, which passes (595 tests).",
+    "Render the new-app template and check that `ui/AppNavigation.kt` sets the three transitions on the `NavDisplay`.",
+    "Run Sync Apps and check that the PRs it opens add the toolbar rule to the skill and to the `CLAUDE.md` block of each app."
+  ]
+}
