@@ -150,6 +150,7 @@ command line.
 | `pr_releases.py` | the PR build (metadata, superseded) and the cleanup |
 | `release.py` | `android_release.yml` |
 | `library_release.py` | `library_release.yml` |
+| `library_api.py`, `api_diff.py` | `library_api.yml` and `library_auto_release.yml` ([library-auto-release.md](library-auto-release.md)) |
 | `automerge.py` | the `automerge` job of `android_pr.yml` and of `web_pr.yml` |
 | `web_preview.py` | the `preview` job of `web_pr.yml` (the Vercel preview of a `next-js` PR) |
 | `next_js_project.py` | the `check` job of `web_pr.yml` (the package manager and the scripts of the project) |

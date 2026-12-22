@@ -60,7 +60,7 @@ pages to the navigation.
 
 ## Releasing
 
-Run **Library Release** (Actions tab) and choose `patch`, `minor` or `major` ([semver](bump-common.md#versions)). It
+**A merge to `main` that changes the library is released by CI**, with the kind worked out from the public API ([library-auto-release.md](library-auto-release.md)). To release by hand instead, run **Library Release** (Actions tab) and choose `patch`, `minor` or `major` ([semver](bump-common.md#versions)). It
 tests, publishes the artifacts to the `gh-pages` branch, and creates the release `common-<version>`; for a
 non-breaking release it then opens the [auto-merge PRs that bump the apps](bump-common.md). Pull requests that
 touch `common/` are checked by **Library CI**. A published version cannot be overwritten.

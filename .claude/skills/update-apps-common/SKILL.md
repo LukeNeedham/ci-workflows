@@ -13,9 +13,10 @@ skip the verification in step 5**: "the workflow succeeded" is not "every app is
 
 - **The apps that use `common`** are the entries of `apps.json` with stack `kmp` (always) and `webview` (they have the dependency too). `next-js` and `web-toy` have none.
   Read the list from `apps.json` on `origin/main` (`git fetch origin main && git show origin/main:apps.json`): the local copy may be old.
-- **A release is `patch`, `minor` or `major`** ([semver](https://semver.org), `docs/bump-common.md#versions`). Decide it from the change:
-  nothing removed/renamed/behaving differently is `minor` (something added) or `patch` (a fix). Anything an app must adapt to is `major`.
-  Before `1.0.0` nothing is auto-bumped; we are past it. **If unsure between minor and major, ask the user** in one line.
+- **A merge to `main` that changes `common/` is released by CI by itself** (`library_auto_release.yml`, `docs/library-auto-release.md`). It dumps the public API of the last release and of the merge,
+  `scripts/api_diff.py` compares them, and the kind is: API removed/changed (or an abstract member added to an interface) = `major`, API only added = `minor`, API identical but library code changed = `patch`,
+  only tests or notes changed = no release. **You do not choose the kind and do not start the release**; you check it happened (step 2). It cannot see a change of behaviour with the same signature: when the change is one
+  that apps must adapt to, put the line `Library-Release: major` (or `minor`) at the end of a commit message of the change **before it is merged**; it raises the kind and never lowers it. Before `1.0.0` nothing is auto-bumped; we are past it.
 - **`patch` and `minor`: the apps update themselves.** The release starts `bump_common.yml`, which opens one auto-merge PR `Bump common`
   (branch `bump/common`) per app. Your job is to *verify* and fix only the ones that did not merge. **`major`: nothing is bumped**; you update every app (step 6).
 
@@ -28,24 +29,25 @@ skip the verification in step 5**: "the workflow succeeded" is not "every app is
    CI is the compile check. Python tests (`python3 -m pytest tests -q`) do run locally and take seconds.
 3. Never `git pull --rebase` a branch whose PR was squash-merged: it conflicts on its own commits. Start a new branch from `origin/main` instead.
 
-## 2. Offer the release (when it was not asked for yet)
+## 2. The release happens on the merge: find it and wait for it
 
-Whenever you have changed `common/` for the user, **say so at the end and offer**, in one paragraph of its own: "Want me to release this as `common` <next version> and update all the apps?" (name the kind, `patch`/`minor`/`major`, and why).
-Do the release only after a yes, or when the user already asked for it. A change in `docs/`, `scripts/` or `.github/` alone is not a library change.
+After the merge of a change under `common/` (or `gradle/libs.versions.toml`, the root Gradle files), do **not** dispatch a release. Find the run of **Library auto release** for the merge commit:
+`gh api "repos/LukeNeedham/ci-workflows/actions/workflows/library_auto_release.yml/runs?head_sha=<merge sha>" --jq '.workflow_runs[] | "\(.id) \(.status) \(.conclusion) \(.html_url)"'`
+(no run: the paths did not match, so nothing in the library changed; a change only in `docs/`, `scripts/` or `.github/` is not a library change). Its job summary says what it compared and the kind it chose (`classify` job); the PR showed the same earlier in the **Library API** check.
+Tell the user, in one paragraph of its own at the end: the kind and version being released and why (from the summary), and that the apps update themselves. If the kind is wrong for the change, say so: a version is never overwritten, so the fix is a later release.
 
-## 3. Run the release
+## 3. Wait for the release (and release by hand only when CI did not)
 
-1. Latest release now: `gh api "repos/LukeNeedham/ci-workflows/releases?per_page=1" --jq '.[0].tag_name'` (write it down: it is the "before").
-2. Start it. **This works from a cloud session** (the `gh api` REST dispatch was used and worked; `gh pr` and GraphQL are refused there, so use `gh api`):
-   `gh api -X POST repos/LukeNeedham/ci-workflows/actions/workflows/library_release.yml/dispatches -f ref=main -f 'inputs[bump]=minor'`
-   (`patch` / `minor` / `major`; leave `version` out.) It answers with no body. Never put a version in `version` except for a first `1.0.0`.
-3. Find the run, 15 seconds later: `gh api "repos/LukeNeedham/ci-workflows/actions/workflows/library_release.yml/runs?per_page=1" --jq '.workflow_runs[0] | "\(.id) \(.status) \(.conclusion)"'`.
-4. **Wait for it with one bounded foreground loop** (a command may run at most 10 minutes, so use `timeout: 590000`, a loop of `sleep 10` that stops at `completed`, and run it again if still going). The `release` job
-   takes about 10 minutes once it has a runner, then `bump_apps / bump`. This is a wait for one run, not a recurring check-in: never schedule a repeating check on GitHub.
-5. **If a job ends `cancelled` with "The job was not acquired by Runner of type hosted"**, GitHub had no macOS runner (the release job is `macos-latest`) and **nothing was published**: confirm the release list is unchanged, then
-   retry with a **new dispatch** (same command) or `gh api -X POST repos/LukeNeedham/ci-workflows/actions/runs/<id>/rerun-failed-jobs`. It waits up to 15 minutes before giving up. Retry once or twice, and if it keeps failing tell the user it is GitHub capacity and offer to try later. Do not change the workflow to dodge it.
-6. **If it fails in a step** (tests, publish): read the job log (`gh api repos/LukeNeedham/ci-workflows/actions/jobs/<job id>/logs`), fix the cause in a PR, and never re-run blindly. A published version cannot be overwritten.
-7. Success is: the run `completed success` **and** a new tag at the top of the releases list (`common-<new>`). Tell the user the version and the release URL.
+1. Latest release now: `gh api "repos/LukeNeedham/ci-workflows/releases?per_page=1" --jq '.[0].tag_name'` (the "before").
+2. **Wait for the auto run with one bounded foreground loop** (a command may run at most 10 minutes: `timeout: 590000`, a loop of `sleep 10` that stops at `completed`, run it again if still going). `classify` takes about 10 minutes (two Gradle dumps), then the
+   `release` job about 10 more once it has a runner, then `bump_apps / bump`. This is a wait for one run, not a recurring check-in: never schedule a repeating check on GitHub.
+3. **If `classify` fails** (the dump task, not the comparison): read its log (`gh api repos/LukeNeedham/ci-workflows/actions/jobs/<job id>/logs`) and fix the cause (`scripts/api/dump.init.gradle.kts`, `docs/library-auto-release.md#when-it-fails`). Meanwhile release by hand (step 6) if the user wants the change out now.
+4. **If the `release` job ends `cancelled` with "The job was not acquired by Runner of type hosted"**, GitHub had no macOS runner and **nothing was published**: confirm the release list is unchanged, then
+   `gh api -X POST repos/LukeNeedham/ci-workflows/actions/runs/<run id>/rerun-failed-jobs` (the `classify` result is kept). It waits up to 15 minutes before giving up. Retry once or twice, and if it keeps failing tell the user it is GitHub capacity and offer to try later. Do not change the workflow to dodge it.
+5. **If it fails in a step** (tests, publish): read the job log, fix the cause in a PR, and never re-run blindly. A published version cannot be overwritten.
+6. **By hand** (the auto run never started, or the user wants a kind the API did not give): `gh api -X POST repos/LukeNeedham/ci-workflows/actions/workflows/library_release.yml/dispatches -f ref=main -f 'inputs[bump]=minor'`
+   (`patch` / `minor` / `major`; leave `version` out), then find the run with `.../library_release.yml/runs?per_page=1` and wait as in 2 (it works from a cloud session; use `gh api`, `gh pr` and GraphQL are refused there).
+7. Success is: the run `completed success` **and** a new tag at the top of the releases list (`common-<new>`). A `major` also opens an issue titled "common is released as a major version". Tell the user the version and the release URL.
 
 ## 4. See what the bump job did
 

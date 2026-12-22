@@ -5,7 +5,7 @@ non-breaking. Nobody opens, checks or merges those PRs.
 
 ## Versions
 
-`common` follows [semver](https://semver.org). Run **Library Release** and choose the kind:
+`common` follows [semver](https://semver.org). A merge to `main` that changes the library is released by CI and the kind is **worked out from the public API** ([library-auto-release.md](library-auto-release.md)); by hand, run **Library Release** and choose the kind:
 
 | Kind | Use it for | The apps |
 |---|---|---|

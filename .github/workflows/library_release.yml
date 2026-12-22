@@ -10,6 +10,15 @@ name: Library Release
 # common-<version> and makes a GitHub release for it. Then bump_common.yml opens the PRs that bump the apps.
 
 on:
+  # library_auto_release.yml calls this on a merge, with the kind of release it worked out from the public API (docs/library-auto-release.md)
+  workflow_call:
+    inputs:
+      bump:
+        type: string
+        default: minor
+      version:
+        type: string
+        default: ''
   workflow_dispatch:
     inputs:
       bump:
