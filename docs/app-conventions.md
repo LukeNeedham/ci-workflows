@@ -13,6 +13,7 @@ The architecture and naming rules here and in [new-app.md](new-app.md) are check
 - [Composables and previews](#composables-and-previews)
 - [One-off events](#one-off-events)
 - [Touch targets](#touch-targets)
+- [Toolbar actions are icon buttons](#toolbar-actions-are-icon-buttons)
 - [Release builds](#release-builds)
 
 ## Naming
@@ -237,6 +238,18 @@ through a `Channel` the ViewModel exposes as a `Flow` (`Channel<Event>(Channel.B
 Everything clickable is **at least 48dp high and 48dp wide**, whatever it looks like. Use
 `Modifier.minimumInteractiveComponentSize()` on the clickable element to guarantee it, rather than
 sizing the visuals up.
+
+## Toolbar actions are icon buttons
+
+**In a top app bar (the toolbar), an action is an icon button, never a text button.** `Previous`, `Settings` or `Save` in words in the
+toolbar is how an iOS bar looks, and we follow Material: the way back is an arrow icon, the other actions are icons (history, settings, a
+check), each in a 48dp by 48dp touch target ([Touch targets](#touch-targets)) with a `contentDescription` from `strings.xml`, so that the
+words are still there for TalkBack. The main action of a page that adds something is a floating action button, and the one that
+finishes a form (Save) is a filled button below the form, not a word in the bar.
+
+Text buttons are fine elsewhere (a dialog, a sheet, a form, a card), and **by default we prefer icon buttons** wherever an icon says
+it clearly. This is a default: **an app can overrule it in its own `CLAUDE.md`** (outside the managed block), and the app's own
+preference then wins, as with every default on this page.
 
 ## Release builds
 
