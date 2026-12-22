@@ -289,6 +289,14 @@ STOP_HOOK_BULLET = (
     "  push, so your local copy of the remote branch is out of date and Git thinks commits are local only. Never amend,\n"
     "  rebase or force-push to silence the hook, never edit the hook, and do not write about it at length.\n"
 )
+ICON_BULLET = (
+    "- **At the start of every session, check the launcher icon.** It is still the template's placeholder when\n"
+    "  `ic_launcher_foreground.xml` (under `app/src/*/res/drawable/`) contains the path `M54,30L78,54L54,78L30,54Z`, a white diamond.\n"
+    "  If it does, design the app's real icon now, from what the user says the app is about (or, if that is not clear yet, offer to and\n"
+    "  ask what it should show): replace the foreground vector and the `ic_launcher_background` colour, keep the foreground inside the\n"
+    "  safe zone, and include it in the session's PR. Never draw or edit `app-icon.png`: CI renders it from the adaptive icon\n"
+    "  (`docs/app-icon.md` in `LukeNeedham/ci-workflows`). Say nothing about the icon when it is already the app's own.\n"
+)
 WISHLIST_BULLET = (
     "- **The wishlist** is the directory `wishlist/`: one Markdown file per feature or change wanted in this {what}. When you\n"
     "  are asked to pick up a wishlist item, implement it and **delete its file in the same PR**. Do not add items unasked.\n"
@@ -316,6 +324,7 @@ def webview_claude_block():
         f"  from `docs/readme-template.yml` in `LukeNeedham/ci-workflows` if it is missing, with `screenshots: manual`: there are no previews\n"
         f"  to render, so a screenshot of the running app is committed by hand in `docs/screenshots/`). Every app has a `LICENSE` file.\n"
         f"{WISHLIST_BULLET.format(what='app')}"
+        f"{ICON_BULLET}"
         f"{STOP_HOOK_BULLET}"
         f"{BLOCK_END}\n"
     )
@@ -366,6 +375,7 @@ def kmp_claude_block():
         f"  `sealed interface Route`; each of `XPage`, `XPageContent`, `XViewModel` and `XUiState` is in its own file; never `XScreen`). The README screenshots are private\n"
         f"  `@Preview`s in the package `screenshot` (in `src/debug`, or `src/androidDebug` in a Kotlin Multiplatform app), each owning its mock data (a page can have several,\n"
         f"  or none; nothing is shared); CI renders them into `docs/screenshots/`, never by hand. The skill has the details.\n"
+        f"{ICON_BULLET}"
         f"- **Toolbar actions are icon buttons, never text buttons** (Material, not iOS): the way back is an arrow icon, the other actions are icons with a\n"
         f"  `contentDescription`, the main action of a page that adds something is a floating action button and Save is a filled button below the form. Text buttons are fine\n"
         f"  in a dialog, a sheet, a form or a card, and an icon button is preferred where an icon says it clearly. This is the default: an app's own preference, written in its\n"

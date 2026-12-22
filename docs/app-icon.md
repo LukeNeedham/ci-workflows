@@ -16,6 +16,22 @@ building or unpacking the app.
 - The only requirement on the app: it has an **adaptive launcher icon** (`android:icon` in the manifest
   points to a `mipmap-anydpi*` adaptive icon), whose layers are colours, vector drawables or images.
 
+## A new app's icon
+
+A new app starts with the template's placeholder: a white diamond (`M54,30L78,54L54,78L30,54Z`) in `ic_launcher_foreground.xml`.
+The managed `CLAUDE.md` block ([sync.md](sync.md)) of a `kmp` or `webview` app tells Claude to check this **at the start of every
+session**: if the foreground is still the diamond, Claude designs the real icon from what the app is about (replacing the
+foreground vector and the `ic_launcher_background` colour) in that session's PR, or offers to and asks what it should show when
+that is not clear yet. It says nothing once the icon is the app's own. It never touches `app-icon.png`: CI renders that.
+
+## The AppHub icon in the library
+
+The debug page's "Open in AppHub" button shows AppHub's icon, which is a **copy** of `app-icon.png` from the root of `LukeNeedham/AppHub`,
+at `common/src/commonMain/composeResources/drawable/apphub_icon.png`. **Whenever AppHub's icon changes, replace this copy with the new
+file, unchanged** (it is 512x512 like every `app-icon.png`), and release a new `common` version ([library.md](library.md#releasing)) so the apps
+get it. Nothing checks that the two are the same, so this is a manual step: do it in the PR that changes AppHub's icon, or when you see
+that they differ.
+
 ## This repo's own icon
 
 This repo is not an Android app, so there is no adaptive icon to render from and no `app-icon` job. Its
