@@ -1,0 +1,10 @@
+{
+  "type": "llm",
+  "session": "https://claude.ai/code/session_011Hqj241s3hViwgr9HGvyZE",
+  "description": "- **New link scheme**: AppHub's links move from `https://www.lukeneedham.com/apphub/...` to `https://www.lukeneedham.com/applink/apphub/...`, in the generated PR description (`pr_description.py`), the text synced into every app's `CLAUDE.md` (`sync_apps.py`), the `common` library's `appHubUrl` (the debug page's \"Open in AppHub\" button), the two skills, the docs and the tests.\n- **Convention**: new section *Deep links* in `docs/app-conventions.md`, and one line in the `lukeneedham-conventions` skill: every app link is `https://www.lukeneedham.com/applink/<app>/<path>`, verified through `assetlinks.json`.\n- **Merge order**: AppHub's own PR (which also keeps opening the old links) must be merged and installed first, because an AppHub from before it does not open `/applink/apphub/...`.",
+  "testing": [
+    "Open the PR description of a PR of any app after this is merged: the AppHub link at the top is `https://www.lukeneedham.com/applink/apphub/pr/<id>/<number>` and opens the PR in AppHub.",
+    "In an app's debug page, tap Open in AppHub after the `common` bump: AppHub opens on that app's page.",
+    "Read the new *Deep links* section of `docs/app-conventions.md`."
+  ]
+}

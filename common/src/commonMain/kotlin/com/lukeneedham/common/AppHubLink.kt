@@ -1,7 +1,7 @@
 package com.lukeneedham.common
 
 /** The AppHub page of the app with this AppHub id, which is neither its package nor its repo name. */
-internal fun appHubUrl(appId: String): String = "https://www.lukeneedham.com/apphub/app/$appId"
+internal fun appHubUrl(appId: String): String = "https://www.lukeneedham.com/applink/apphub/app/$appId"
 
 /**
  * The app's AppHub id: the `id` of its entry in ci-workflows' `apps.json`, which the sync writes into the app as the

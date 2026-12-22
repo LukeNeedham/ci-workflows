@@ -17,11 +17,11 @@ reads the icons from these repos. Every app also has a handwritten `readme.yml`,
 ## The AppHub id
 
 Every entry has an `id`: a short, stable slug (`android-dock`, lowercase letters, digits and single hyphens, unique) that names
-the app in AppHub, `https://www.lukeneedham.com/apphub/app/<id>`. It is independent of the repo name and the package name, so
+the app in AppHub, `https://www.lukeneedham.com/applink/apphub/app/<id>`. It is independent of the repo name and the package name, so
 renaming either never breaks a link. Choose it once and never change it; it defaults to the lowercased repo name for a new app.
 AppHub reads `apps.json` to resolve it. For a `kmp` or `webview` app the [sync](sync.md) also writes it into the app as the asset
 `apphub-id.txt` (`app/src/androidMain/assets/`, or `app/src/main/assets/` in an app without that source set), which the library's
-debug page reads for its "Open in AppHub" button. Pull request links use it too: `/apphub/pr/<id>/<number>`, and so does every other AppHub link: **a link is always built from the id, never from the repo name**, which AppHub no longer opens. A repo that is not in `apps.json` has no id, so the PR build fails at the "Find the AppHub id" step until it is added.
+debug page reads for its "Open in AppHub" button. Pull request links use it too: `/applink/apphub/pr/<id>/<number>`, and so does every other AppHub link: **a link is always built from the id, never from the repo name**, which AppHub no longer opens. A repo that is not in `apps.json` has no id, so the PR build fails at the "Find the AppHub id" step until it is added.
 
 ## Keeping this list complete
 

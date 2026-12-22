@@ -43,7 +43,7 @@ class RenderTest(unittest.TestCase):
 
     def test_a_good_description_has_the_link_text_session_and_build(self):
         body = p.render("o/r", "5", "app", {"type": "llm", "session": LINK, "description": "Does a thing.", "testing": ["Do it."]}, None, self.build)
-        self.assertEqual("<!-- apphub-link -->\n📦 [Open in AppHub](https://www.lukeneedham.com/apphub/pr/app/5)\n<!-- /apphub-link -->",
+        self.assertEqual("<!-- apphub-link -->\n📦 [Open in AppHub](https://www.lukeneedham.com/applink/apphub/pr/app/5)\n<!-- /apphub-link -->",
                          p.extract_block(body, p.APPHUB_START, p.APPHUB_END))
         self.assertTrue(body.startswith(p.APPHUB_START))
         self.assertEqual("<!-- description -->\nDoes a thing.\n<!-- /description -->", p.extract_block(body, p.TEXT_START, p.TEXT_END))
