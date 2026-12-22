@@ -192,7 +192,8 @@ below are enough.
   the app's `XDowngrade` object (registered with `addMigrations(..., *XDowngrade.migrations())`) the migrations from each of the next 20
   versions down to the app's own, which rebuild every table as the current entities describe it (copy the common columns, drop the rest).
   Change its `CREATE TABLE` in the same PR as the entity: never raise the version without it. The version is one `const val`. Never
-  `fallbackToDestructiveMigration*`.
+  `fallbackToDestructiveMigration*`. A stored value the build does not know (an enum name another branch added) falls back to a default and
+  is logged: a row that fails to decode must never vanish from the lists.
 - **All text in `strings.xml`**, none hard-coded (including content descriptions).
 - **Own `AppTheme`**, a hand-made composition local holding colours and typefaces. Never read `MaterialTheme`
   in the app; always `AppTheme.current`. No fixed text-style scale: set font size and line height inline in

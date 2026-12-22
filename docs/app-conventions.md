@@ -304,6 +304,9 @@ schema is written both ways, and no build ever crashes on a database of a newer 
 - **Whenever an entity changes** (a new version, a new column, a new table), change the `CREATE TABLE` statements of `XDowngrade` in the same
   PR, so that they say exactly what Room expects: Room validates the schema after a migration and a statement that differs crashes again. This
   is the backward half of the migration: **never raise the version without it**.
+- **Read what a newer build wrote without dropping the row**: a column the build does not know is ignored, and a stored value it does not
+  know (the name of an enum entry another branch added, such as a ticket type) falls back to a default (`Other`, `Unknown`) with a logged
+  warning. A row that fails to decode must never disappear from the lists: it looks exactly like lost data.
 - Never `fallbackToDestructiveMigration*` as the answer: it deletes the tickets, lists or notes of the user.
 
 ## Release builds
