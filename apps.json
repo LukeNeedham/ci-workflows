@@ -15,5 +15,6 @@
   {"name": "Bar", "repo": "LukeNeedham/Bar", "id": "bar", "stack": "kmp"},
   {"name": "mum-oslo", "repo": "LukeNeedham/mum-oslo", "id": "mum-oslo", "stack": "web-toy"},
   {"name": "TigersGym", "repo": "LukeNeedham/TigersGym", "id": "tigersgym", "stack": "webview"},
-  {"name": "Wallet", "repo": "LukeNeedham/Wallet", "id": "wallet", "stack": "kmp"}
+  {"name": "Wallet", "repo": "LukeNeedham/Wallet", "id": "wallet", "stack": "kmp"},
+  {"name": "Gym", "repo": "LukeNeedham/Gym", "id": "gym", "stack": "kmp"}
 ]
