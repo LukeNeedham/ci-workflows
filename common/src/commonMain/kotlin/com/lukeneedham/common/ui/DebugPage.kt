@@ -21,6 +21,9 @@ import com.lukeneedham.common.debug.AnimationSpeed
 import com.lukeneedham.common.appHubUrl
 import com.lukeneedham.common.readAppHubId
 import com.lukeneedham.common.readAppInfo
+import com.lukeneedham.common.resources.Res
+import com.lukeneedham.common.resources.apphub_icon
+import org.jetbrains.compose.resources.painterResource
 
 /**
  * The library's debug page: the app's package and current version, the debug settings, and a button that opens the app's AppHub page (hidden when the app has no AppHub id asset), and links to the logs, crashes and network pages. It shows only
@@ -72,7 +75,13 @@ fun DebugPage(
             }
             DebugDivider()
             appHubUrl?.let {
-                DebugOutlinedButton(text = "Open in AppHub", onClick = { uriHandler.openUri(it) }, modifier = Modifier.fillMaxWidth())
+                DebugOutlinedButton(
+                    text = "Open in AppHub",
+                    onClick = { uriHandler.openUri(it) },
+                    modifier = Modifier.fillMaxWidth(),
+                    // A copy of AppHub's app-icon.png: replace it when AppHub's icon changes (docs/app-icon.md)
+                    icon = painterResource(Res.drawable.apphub_icon),
+                )
             }
             DebugOutlinedButton(text = "Logs", onClick = onOpenLogs, modifier = Modifier.fillMaxWidth())
             DebugOutlinedButton(text = "Crashes", onClick = onOpenCrashes, modifier = Modifier.fillMaxWidth())

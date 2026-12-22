@@ -57,6 +57,7 @@ below are enough.
   (`docs/hooks-and-checks.md`).
 
 ## App icon
+- A new app has the template's placeholder icon (white diamond, `M54,30L78,54L54,78L30,54Z` in `ic_launcher_foreground.xml`). At the start of every session check for it; if it is still there, design the real icon from what the app is about (or offer to) and ship it in the session's PR.
 - `app-icon.png` at the repo root is the icon for the app hub: a 512x512 circle on a transparent background.
   **CI generates it** from the adaptive launcher icon on every PR and commits it to the PR branch when it
   differs. Never draw or edit it by hand.
@@ -202,6 +203,10 @@ below are enough.
   package is the exception: `XScreenshot`, unique across the package.)
 - **One-off events** go through a `private` `Channel(Channel.BUFFERED)` exposed as a `Flow` (`receiveAsFlow()`), never in `UiState`: buffered so an event sent while the UI is not collecting waits for it; sent with `send` from a coroutine (`trySend` only where you cannot suspend).
 - **Touch targets** at least 48dp by 48dp for anything clickable: `Modifier.minimumInteractiveComponentSize()`.
+- **Toolbar actions are icon buttons, never text buttons** (a Material top app bar, not an iOS one): the way back is an arrow icon, the other actions
+  are icons with a `contentDescription` from `strings.xml`, the main action of a page that adds something is a floating action button, and Save is a filled
+  button below the form. Text buttons are fine in a dialog, a sheet, a form or a card, and by default an icon button is preferred wherever an icon says it
+  clearly. This is the default: an app can overrule it in its own `CLAUDE.md` (outside the managed block), and the app's own preference wins (`docs/app-conventions.md#toolbar-actions-are-icon-buttons`).
 - **Release builds are minified** (`isMinifyEnabled = true`, `isShrinkResources = true`) with keep rules.
 
 ## Shared library (`com.lukeneedham:common`)
