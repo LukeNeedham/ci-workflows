@@ -125,9 +125,20 @@ class Directories(unittest.TestCase):
         old, new = self.dirs({"a.api": JVM, "b.klib.api": KLIB}, {"a.api": JVM})
         self.assertEqual("major", a.diff_dirs(old, new)["kind"])
 
-    def test_no_dump_at_all_is_none(self):
+    def test_no_dump_at_all_is_an_error_not_no_change(self):
         old, new = self.dirs({}, {})
-        self.assertEqual("none", a.diff_dirs(old, new)["kind"])
+        with self.assertRaises(RuntimeError):
+            a.diff_dirs(old, new)
+
+    def test_an_empty_dump_is_an_error(self):
+        old, new = self.dirs({"a.api": JVM}, {"a.api": "// Klib ABI Dump\n"})
+        with self.assertRaises(RuntimeError):
+            a.diff_dirs(old, new)
+
+    def test_the_summary_lists_what_was_dumped(self):
+        old, new = self.dirs({"a.api": JVM}, {"a.api": JVM})
+        r = a.diff_dirs(old, new)
+        self.assertIn("`a.api`", a.report(r, "none", False))
 
 
 class Decide(unittest.TestCase):

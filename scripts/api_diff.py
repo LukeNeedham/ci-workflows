@@ -127,9 +127,26 @@ def read_dir(path):
     return {str(p.relative_to(path)): p.read_text() for p in sorted(path.rglob("*")) if p.is_file() and p.suffix == ".api"}
 
 
+def declarations(text):
+    """How many declarations (members and classes) a dump holds: 0 means it is empty, which is never a real library."""
+    return sum(len(members) + 1 for path, (_, members) in parse(text).items() if path)
+
+
+def check_dumps(dumps, what):
+    """Raises when [dumps] ({name: text}) is empty or has an empty file: a dump that failed quietly would read as 'no change'."""
+    if not dumps:
+        raise RuntimeError(f"The API dump of {what} has no .api file")
+    empty = [name for name, text in dumps.items() if declarations(text) == 0]
+    if empty:
+        raise RuntimeError(f"The API dump of {what} has no declaration in {', '.join(empty)}")
+
+
 def diff_dirs(old_dir, new_dir):
     old, new = read_dir(old_dir), read_dir(new_dir)
-    result = {"kind": "none", "removed": [], "added": [], "breaking": []}
+    check_dumps(old, "the last release")
+    check_dumps(new, "this commit")
+    result = {"kind": "none", "removed": [], "added": [], "breaking": [],
+              "dumped": {name: declarations(text) for name, text in sorted(new.items())}}
     for name in sorted(set(old) | set(new)):
         if name not in new:
             result["removed"].append(f"{name}: the whole dump is gone")
@@ -168,6 +185,8 @@ def decide(api_kind, code_changed, messages=""):
 def report(result, bump, code_changed):
     """The Markdown for the job summary."""
     lines = [f"## Library release: `{bump}`", "", f"Public API: **{result['kind']}**. Library code changed: **{'yes' if code_changed else 'no'}**.", ""]
+    if result.get("dumped"):
+        lines += ["Dumped: " + ", ".join(f"`{n}` ({c} declarations)" for n, c in result["dumped"].items()), ""]
     for title, key in (("Breaking", "breaking"), ("Removed or changed", "removed"), ("Added", "added")):
         items = result[key]
         if items:
