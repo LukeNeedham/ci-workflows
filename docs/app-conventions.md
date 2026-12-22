@@ -286,6 +286,26 @@ Text buttons are fine elsewhere (a dialog, a sheet, a form, a card), and **by de
 it clearly. This is a default: **an app can overrule it in its own `CLAUDE.md`** (outside the managed block), and the app's own
 preference then wins, as with every default on this page.
 
+## Room databases open a newer version too
+
+While testing, the builds of several branches are installed one over the other, and a branch may have raised the database version. The
+build installed last then meets a database **newer than its own code**, and Room crashes on launch with
+`A migration from 5 to 4 was required but not found`. A build must therefore be able to migrate **down** as well as up: every change of a
+schema is written both ways, and no build ever crashes on a database of a newer version.
+
+- **Forward** as always: a `Migration(n - 1, n)` for each new version, and the version number in one `const val` (`TicketDatabase.version`)
+  that the `@Database` annotation uses.
+- **Backward**: a build cannot know what a later version looks like, so a `Migration(n, n - 1)` written for one step helps only builds that
+  contain it, and the crash is in the older build. So every app with Room has a `XDowngrade` object (`TicketDowngrade` in Wallet) that
+  registers, with `addMigrations(..., *XDowngrade.migrations())`, a migration from each of the next 20 versions above the app's own *down
+  to* its own version. Each one **rebuilds every table as the current entities describe it**: rename the table to `x_old`, `CREATE TABLE` it
+  as the entity says, copy the columns that exist in both (read the old ones with `PRAGMA table_info`), drop `x_old`. The columns the build
+  does not know are dropped with their data; the rows stay, and the files of the app stay.
+- **Whenever an entity changes** (a new version, a new column, a new table), change the `CREATE TABLE` statements of `XDowngrade` in the same
+  PR, so that they say exactly what Room expects: Room validates the schema after a migration and a statement that differs crashes again. This
+  is the backward half of the migration: **never raise the version without it**.
+- Never `fallbackToDestructiveMigration*` as the answer: it deletes the tickets, lists or notes of the user.
+
 ## Release builds
 
 Release builds enable minification: `isMinifyEnabled = true` (and `isShrinkResources = true`) in the
