@@ -32,12 +32,12 @@ def app(files):
 
 def rules(files):
     with app(files) as folder:
-        return sorted({v.rule for v in c.check(folder)})
+        return sorted({v.rule for v in c.check(folder, structure=False)})
 
 
 def messages(files):
     with app(files) as folder:
-        return [f"{v.path}:{v.line} {v.rule} {v.message}" for v in c.check(folder)]
+        return [f"{v.path}:{v.line} {v.rule} {v.message}" for v in c.check(folder, structure=False)]
 
 
 GOOD = {
@@ -180,7 +180,7 @@ class PreviewRulesTest(unittest.TestCase):
 
     def test_one_file_is_checked_without_the_rules_of_the_whole_app(self):
         with app({"app/src/main/java/a/P.kt": "package a\n@Preview\n@Composable\nprivate fun Preview() { Page() }\n"}) as folder:
-            found = c.check(folder, only=Path(folder) / "app/src/main/java/a/P.kt")
+            found = c.check(folder, only=Path(folder) / "app/src/main/java/a/P.kt", structure=False)
         self.assertEqual(["preview-app-theme"], [v.rule for v in found], "no koin-required for one file")
 
     def test_the_hook_reads_the_file_of_an_edit_and_nothing_else(self):
@@ -318,7 +318,7 @@ class ClockInComposableTest(unittest.TestCase):
     def test_the_same_read_is_reported_once_even_in_nested_composables(self):
         files = composable("    @Composable fun Inner() { val x = LocalDate.now() }")
         with app(files) as folder:
-            found = [v for v in c.check(folder) if v.rule == "clock-in-composable"]
+            found = [v for v in c.check(folder, structure=False) if v.rule == "clock-in-composable"]
         self.assertEqual(1, len(found))
 
     def test_a_clock_outside_a_composable_is_fine(self):

@@ -147,6 +147,7 @@ command line.
 
 | Script | Used by |
 |---|---|
+| `check_conventions.py` (with `checks/`) | the `conventions` job of `android_pr.yml` ([conventions-check.md](conventions-check.md)) |
 | `pr_releases.py` | the PR build (metadata, superseded) and the cleanup |
 | `release.py` | `android_release.yml` |
 | `library_release.py` | `library_release.yml` |
