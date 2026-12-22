@@ -20,9 +20,9 @@ It checks the **code**, not the Gradle files, and skips `build/`, `.gradle/` and
 | `koin-view-model` | The androidx `viewModel()` (its import `androidx.lifecycle.viewmodel.compose.viewModel`), `ViewModelProvider`, `by viewModels()`, `by activityViewModels()` or `hiltViewModel()`, in code and tests: a ViewModel is fetched with `koinViewModel()` only | [new-app.md](new-app.md#6-app-architecture) |
 | `clock-in-composable` | A `@Composable` function, its lambdas included, that reads the clock: `LocalDate.now()` (and `LocalDateTime`, `LocalTime`, `Instant`, `ZonedDateTime`, `OffsetDateTime`, `Year`, `YearMonth`, `MonthDay`), `Clock.System`, `System.currentTimeMillis()` / `nanoTime()`, `SystemClock`, `Calendar.getInstance()`, `Date()`, `TimeSource.Monotonic`, `currentTimeMillis()` | [app-conventions.md](app-conventions.md#clocks-and-randomness-in-composables) |
 | `unseeded-random-in-preview` | A `@Preview` function (`@PreviewLightDark` and the like too) with randomness that is not seeded: `Random.nextInt()`, `Random.Default`, `Random()`, `list.shuffled()` / `random()` with no argument, `UUID.randomUUID()`, `Math.random()`, `SecureRandom`, `ThreadLocalRandom`. `Random(3)` and `list.shuffled(Random(3))` are fine | [app-conventions.md](app-conventions.md#clocks-and-randomness-in-composables) |
-| `preview-naming` | A `@Preview` that is not `private fun Preview()` (`PreviewEmpty`, `PreviewLoading` for more in a file); in the `screenshot` package, not `private fun XScreenshot()`. `@Suppress("PreviewNaming")` exempts one | the skill, Previews |
-| `preview-app-theme` | A `@Preview` whose body does not use `AppTheme`, and does not call a `private` composable of the same file that does (one level: a `PreviewContent` helper that wraps its content in `AppTheme`, so that each preview need not; not in the `screenshot` package, where a helper fails the `screenshots` job). `@Suppress("PreviewAppTheme")` exempts one | the skill, Pages and screenshots |
-| `no-material-theme` | `MaterialTheme` in code: colours and typefaces come from `AppTheme.current`. `@Suppress("NoMaterialTheme")` exempts one line | the skill, Own `AppTheme` |
+| `preview-naming` | A `@Preview` that is not `private fun Preview()` (`PreviewEmpty`, `PreviewLoading` for more in a file); in the `screenshot` package, not `private fun XScreenshot()`. `// lint:ignore preview-naming: reason` exempts one | the skill, Previews |
+| `preview-app-theme` | A `@Preview` whose body does not use `AppTheme`, and does not call a `private` composable of the same file that does (one level: a `PreviewContent` helper that wraps its content in `AppTheme`, so that each preview need not; not in the `screenshot` package, where a helper fails the `screenshots` job). `// lint:ignore preview-app-theme: reason` exempts one | the skill, Pages and screenshots |
+| `no-material-theme` | `MaterialTheme` in code: colours and typefaces come from `AppTheme.current`. `// lint:ignore no-material-theme: reason` exempts one line | the skill, Own `AppTheme` |
 | `acronym-naming` | A name that a file declares (class, object, interface, typealias, function, property, parameter) or a file name with an acronym in capitals: `iOSSDKManager` for `IosSdkManager`, `userID` for `userId` | [app-conventions.md](app-conventions.md#naming) |
 
 ## The acronym rule, in detail
@@ -31,7 +31,7 @@ A run of capitals that ends a name, or comes before a digit, is an acronym (`use
 a lower case letter is an acronym followed by a word (`HTTPClient`: `HTTP` and `Client`). A run of **two** before a lower case letter is a
 one-letter word and a word (`parsesAUri`, `selectedXOffset`), and passes. All-caps constants pass this rule (we do not write them, see [app-conventions.md](app-conventions.md#naming), but CI does not check that). The names the code only uses
 (`JSONArray`, `IOException`, `Dispatchers.IO`) are not looked at, and neither is an `override`, whose name the supertype fixed. For the
-rare name that has to stay, put `@Suppress("AcronymNaming")` on its line or the one above.
+rare name that has to stay, put `// lint:ignore acronym-naming: reason` on its line or the one above.
 
 ## The clock and random rules, in detail
 
@@ -42,14 +42,14 @@ repository and a `MockData` object may read the clock and be random; this is whe
 mention in a comment or a string is not a use. Tests are not checked.
 
 A clock that the UI needs (a ticking relative time) or randomness that a preview needs unseeded takes
-`@Suppress("ClockInComposable")` or `@Suppress("UnseededRandomInPreview")` on its line, the one above it, or the function (then it covers every use in it); give the reason in a comment.
+`// lint:ignore clock-in-composable: reason` or `// lint:ignore unseeded-random-in-preview: reason` on its line, the one above it, or above the function (then it covers every use in it).
 
 ## The structure rules
 
 The rules about how pages, ViewModels, UiStates, bottom sheets, previews and top-level functions are laid out. They read the whole app, as they pair files
 (an `XPage` with its `XPageContent`), so they are in their own package, [`checks/structure/`](../checks/structure/), which `checks/conventions.py` calls: the CI job
 and the hook run them together with the rules above, and the hook shows only the violations of the file just edited. Each has an id (`PAGE-1`, `VM-2`, ...) that the error
-shows, and each can be silenced where it really is the exception, with a reason (below). The name, `private` and `AppTheme` of a preview are the rules `preview-naming` and
+shows, and each can be silenced where it really is the exception, with a reason (below, the same way as every other rule). The name, `private` and `AppTheme` of a preview are the rules `preview-naming` and
 `preview-app-theme` above, and `AndroidViewModel` is `no-android-view-model`.
 
 ### Errors and warnings
@@ -162,7 +162,8 @@ beyond what `SHOT-1` reads.
 
 ## When it is the exception: `lint:ignore`
 
-If a rule does not fit one declaration, say why on the line or the line above it:
+There is one way to silence a violation, for every rule on this page: a comment `// lint:ignore RULE: reason`, with `RULE` the id of a structure rule
+(`PRV-7`) or the name of any other rule (`acronym-naming`). `@Suppress` does nothing here. If a rule does not fit one declaration, say why on the line or the line above it:
 
 ```kotlin
 // lint:ignore PRV-7: an effect, it draws nothing
@@ -170,7 +171,7 @@ If a rule does not fit one declaration, say why on the line or the line above it
 internal fun CameraSurface(…) { … }
 ```
 
-The reason is required: a `lint:ignore` with none, or for an id that is not in this page, is itself an error
+The reason is required: a `lint:ignore` with none, or for a rule that is not on this page, is itself an error
 (`IGNORE-1`) and silences nothing. The comment silences that one rule for the violation it sits above or beside: from the line above
 the declaration (or its first annotation) down to the line the violation is reported on. It never silences a file. Use it for a real exception, not for a violation you have not got round to.
 

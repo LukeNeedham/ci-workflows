@@ -641,6 +641,13 @@ class ConventionsCheckTest(unittest.TestCase):
         self.assertEqual(["UI-2"], [v.rule for v in self.check(files, only=UI + "HomeUiState.kt")])
         self.assertEqual(["PRV-7"], [v.rule for v in self.check(files, only=UI + "HomeCard.kt")])
 
+    def test_one_lint_ignore_covers_a_rule_of_either_kind(self):
+        files = {**{UI + n: t for n, t in CLEAN.items()}, **KOIN}
+        files[UI + "HomeUiState.kt"] = ("package com.x.ui\n\n// lint:ignore UI-2: edited in place\ndata class HomeUiState(var title: String)\n")
+        files[UI + "Ids.kt"] = "package com.x.ui\n\n// lint:ignore acronym-naming: the API names it so\nval userID = 1\n"
+        self.assertEqual([], [v.rule for v in self.check(files)])
+        self.assertEqual([], [v.rule for v in self.check(files, only=UI + "HomeUiState.kt")])
+
     def test_every_rule_is_documented_and_every_documented_rule_exists(self):
         docs = (Path(__file__).resolve().parent.parent / "docs" / "conventions-check.md").read_text()
         documented = set(__import__("re").findall(r"`((?:TOP|PAGE|VM|UI|SHEET|PRV|CMP|SHOT|IGNORE)-\d+)`", docs))

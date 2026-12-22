@@ -252,8 +252,8 @@ A preview, and so the previews comparison of a PR, must show the same image ever
   `list.shuffled(Random(3))`.
 
 A clock that the UI needs by its nature, such as a relative time ("5 s ago") that keeps counting, may stay in a composable:
-put `@Suppress("ClockInComposable")` on its line, the one above, or on the function, with a comment saying why. The same goes for
-`@Suppress("UnseededRandomInPreview")`. CI checks both rules ([conventions-check.md](conventions-check.md)).
+put `// lint:ignore clock-in-composable: why` on its line, the one above, or above the function. The same goes for
+`// lint:ignore unseeded-random-in-preview: why`. CI checks both rules ([conventions-check.md](conventions-check.md)).
 
 ## One-off events
 

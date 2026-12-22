@@ -145,7 +145,7 @@ class PreviewRulesTest(unittest.TestCase):
     def test_a_preview_without_app_theme_fails_and_can_be_suppressed(self):
         bad = "package a\n@Preview\n@Composable\nprivate fun Preview() { Page() }\n"
         self.assertIn("preview-app-theme", rules({**GOOD, "app/src/main/java/a/P.kt": bad}))
-        self.assertEqual([], rules({**GOOD, "app/src/main/java/a/P.kt": bad.replace("@Preview", '@Suppress("PreviewAppTheme")\n@Preview')}))
+        self.assertEqual([], rules({**GOOD, "app/src/main/java/a/P.kt": bad.replace("@Preview", '// lint:ignore preview-app-theme: a bare preview\n@Preview')}))
 
     def test_a_private_helper_that_wraps_app_theme_counts_for_the_previews_that_call_it(self):
         helper = "package a\n@Composable\nprivate fun PreviewContent(state: S) {\n    AppTheme { Page(state) }\n}\n"
@@ -281,7 +281,7 @@ class CheckTest(unittest.TestCase):
 
     def test_what_the_code_does_not_name_is_not_found(self):
         for text in ("val x = JSONArray()\n", "fun f() = userID\n", "override fun getURL() = 1\n", "val limit = MAX_COUNT\n",
-                     'fun `parses a URL`() {}\n', "@Suppress(\"AcronymNaming\")\nval userID = 1\n", "// val userID = 1\n",
+                     'fun `parses a URL`() {}\n', "// lint:ignore acronym-naming: the API names it so\nval userID = 1\n", "// val userID = 1\n",
                      "fun f(dispatcher: CoroutineDispatcher) = Dispatchers.IO\n"):
             self.assertEqual([], rules({**GOOD, "app/src/main/java/a/A.kt": "package a\n" + text}), text)
 
@@ -343,22 +343,31 @@ class ClockInComposableTest(unittest.TestCase):
     def test_a_mention_in_a_comment_or_a_string_is_not_a_read(self):
         self.assertNotIn("clock-in-composable", rules(composable('    // LocalDate.now() is read in the ViewModel\n    Text("LocalDate.now()")')))
 
-    def test_the_suppression_on_the_line_or_the_one_before_allows_it(self):
-        self.assertNotIn("clock-in-composable", rules(composable(
-            '    // A ticking relative time\n    @Suppress("ClockInComposable")\n    val now = System.currentTimeMillis()')))
-        self.assertNotIn("clock-in-composable", rules(composable(
-            '    val now = System.currentTimeMillis() // @Suppress("ClockInComposable")')))
+    IGNORE = "lint:ignore clock-in-composable: a ticking relative time"
 
-    def test_the_suppression_on_the_function_covers_every_read_in_it(self):
-        header = '@Suppress("ClockInComposable")\n@Composable\nfun Ticker()'
+    def test_the_ignore_on_the_line_or_the_one_before_allows_it(self):
+        self.assertNotIn("clock-in-composable", rules(composable(f"    // {self.IGNORE}\n    val now = System.currentTimeMillis()")))
+        self.assertNotIn("clock-in-composable", rules(composable(f"    val now = System.currentTimeMillis() // {self.IGNORE}")))
+
+    def test_the_ignore_above_the_function_covers_every_read_in_it(self):
+        header = f"// {self.IGNORE}\n@Composable\nfun Ticker()"
         self.assertNotIn("clock-in-composable", rules(composable(
             "    var now = System.currentTimeMillis()\n    now = System.currentTimeMillis()", header)))
-        header = '// The clock is the point of this one\n@Composable\n@Suppress("ClockInComposable")\nfun Ticker()'
+        header = f"// {self.IGNORE}\n@Composable\n@Stable\nfun Ticker()"
         self.assertNotIn("clock-in-composable", rules(composable("    val now = System.currentTimeMillis()", header)))
 
-    def test_a_suppression_two_lines_before_does_not_cover_it(self):
-        self.assertIn("clock-in-composable", rules(composable(
-            '    @Suppress("ClockInComposable")\n    val a = 1\n    val now = System.currentTimeMillis()')))
+    def test_an_ignore_after_the_read_or_in_another_function_does_not_cover_it(self):
+        self.assertIn("clock-in-composable", rules(composable(f"    val now = System.currentTimeMillis()\n    // {self.IGNORE}\n    val a = 1")))
+        other = f"// {self.IGNORE}\n@Composable\nfun Other() {{\n}}\n\n@Composable\nfun Ticker() {{\n    val now = System.currentTimeMillis()\n}}\n"
+        self.assertIn("clock-in-composable", rules({"app/src/main/kotlin/com/example/app/ui/Page.kt": "package a\n\n" + other}))
+
+    def test_an_ignore_without_a_reason_or_for_an_unknown_rule_silences_nothing_and_is_found(self):
+        for comment in ("// lint:ignore clock-in-composable", "// lint:ignore clock-in-compose: why"):
+            found = set(rules(composable(f"    {comment}\n    val now = System.currentTimeMillis()"))) - {"koin-required"}
+            self.assertEqual({"IGNORE-1", "clock-in-composable"}, found, comment)
+
+    def test_the_old_suppress_annotation_no_longer_silences(self):
+        self.assertIn("clock-in-composable", rules(composable('    @Suppress("ClockInComposable")\n    val now = System.currentTimeMillis()')))
 
     def test_tests_are_not_checked(self):
         files = {"app/src/test/kotlin/com/example/app/ui/PageTest.kt":
@@ -391,5 +400,5 @@ class UnseededRandomInPreviewTest(unittest.TestCase):
         self.assertNotIn("unseeded-random-in-preview", rules({"app/src/main/kotlin/a/Game.kt":
                                                                "package a\n\nclass Game { val x = Random.nextInt() }\n"}))
 
-    def test_the_suppression_allows_it(self):
-        self.assertFalse(self.found('    @Suppress("UnseededRandomInPreview")\n    val x = Random.nextInt()'))
+    def test_the_ignore_allows_it(self):
+        self.assertFalse(self.found("    // lint:ignore unseeded-random-in-preview: the point of this one\n    val x = Random.nextInt()"))
