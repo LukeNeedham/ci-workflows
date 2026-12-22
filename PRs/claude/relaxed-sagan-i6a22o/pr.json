@@ -1,0 +1,10 @@
+{
+  "type": "llm",
+  "session": "https://claude.ai/code/session_011Hqj24866KCvSSAyRwNvQj",
+  "description": "Two changes.\n\n- **AppHub icon on the debug page's \"Open in AppHub\" button.** The icon is AppHub's own `app-icon.png` (copied unchanged from its repo) as the library resource `apphub_icon.png`, drawn at 24dp with rounded corners to the left of the label. `DebugOutlinedButton` takes an optional `icon`.\n- **Every session on an app checks for the placeholder launcher icon.** The managed `CLAUDE.md` block of `kmp` and `webview` apps now tells Claude, at the start of every session, to look for the template's white diamond in `ic_launcher_foreground.xml` and, if it is still there, design the app's real icon from what the app is about (or offer to and ask). Documented in `docs/app-icon.md`, `docs/new-app.md`, `docs/sync.md` and the conventions skill, with a test.\n\nApps get the block change through the sync.",
+  "testing": [
+    "Open an app's debug page (with this `common` version) and check that the \"Open in AppHub\" button shows the AppHub icon to the left of its label, and that tapping it still opens AppHub on that app's page.",
+    "Run `python3 -m unittest discover -s tests` on this branch and check that all tests pass.",
+    "Read `docs/app-icon.md` (\"A new app's icon\") and check that it describes the start-of-session icon check."
+  ]
+}
