@@ -79,6 +79,7 @@ fun DebugPage(
                     text = "Open in AppHub",
                     onClick = { uriHandler.openUri(it) },
                     modifier = Modifier.fillMaxWidth(),
+                    // A copy of AppHub's app-icon.png: replace it when AppHub's icon changes (docs/app-icon.md)
                     icon = painterResource(Res.drawable.apphub_icon),
                 )
             }
