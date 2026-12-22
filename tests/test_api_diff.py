@@ -164,5 +164,26 @@ class ChangedCode(unittest.TestCase):
         self.assertFalse(l.code_changed([]))
 
 
+class WithValidator(unittest.TestCase):
+    SCRIPT = 'import x.Y\n\nplugins {\n    alias(libs.plugins.kotlinMultiplatform)\n    `maven-publish`\n}\n\nkotlin {\n}\n'
+
+    def test_the_plugin_goes_first_in_the_plugins_block_and_the_klib_dump_is_turned_on(self):
+        import library_api as l
+        out = l.with_validator(self.SCRIPT)
+        self.assertIn('plugins {\n    id("org.jetbrains.kotlinx.binary-compatibility-validator") version "0.18.1"\n    alias(libs.plugins.kotlinMultiplatform)', out)
+        self.assertIn("klib { enabled = true }", out)
+        self.assertTrue(out.startswith("import x.Y\n"))
+
+    def test_it_is_added_once(self):
+        import library_api as l
+        once = l.with_validator(self.SCRIPT)
+        self.assertEqual(once, l.with_validator(once))
+
+    def test_the_real_build_script_has_a_plugins_block_to_add_it_to(self):
+        import library_api as l
+        text = (Path(__file__).resolve().parent.parent / "common" / "build.gradle.kts").read_text()
+        self.assertIn(l.VALIDATOR, l.with_validator(text))
+
+
 if __name__ == "__main__":
     unittest.main()

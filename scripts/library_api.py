@@ -3,8 +3,8 @@
 
     python3 scripts/library_api.py classify
 
-It dumps the public API of the last release (the tag `common-X.Y.Z`, checked out beside this one) and of this checkout, both with
-scripts/api/dump.init.gradle.kts, has scripts/api_diff.py compare them, and sets the step outputs `bump` (`major`, `minor`, `patch` or
+It dumps the public API of the last release (the tag `common-X.Y.Z`, checked out beside this one) and of this checkout, both with the
+Binary Compatibility Validator added to common/build.gradle.kts for the dump only (`with_validator`), has scripts/api_diff.py compare them, and sets the step outputs `bump` (`major`, `minor`, `patch` or
 `none`), `latest` (the last release) and `api` (what the API says). The report goes to the job summary. See docs/library-auto-release.md.
 """
 
@@ -21,7 +21,13 @@ from ghactions import output
 from library_release import TAG_PREFIX, git, latest_version
 
 ROOT = Path(__file__).resolve().parent.parent
-INIT_SCRIPT = ROOT / "scripts" / "api" / "dump.init.gradle.kts"
+VALIDATOR = 'id("org.jetbrains.kotlinx.binary-compatibility-validator") version "0.18.1"'
+VALIDATOR_CONFIG = """
+apiValidation {
+    @OptIn(kotlinx.validation.ExperimentalBCVApi::class)
+    klib { enabled = true }
+}
+"""
 # What a release is made of: the library's own sources and resources, its build and the versions of what it uses
 LIBRARY_PATHS = ["common", "gradle/libs.versions.toml", "build.gradle.kts", "settings.gradle.kts", "gradle.properties"]
 TEST_SOURCE_SETS = ("commonTest", "androidUnitTest", "androidInstrumentedTest", "androidHostTest", "iosTest", "wasmJsTest")
@@ -39,10 +45,30 @@ def code_changed(paths):
     return any(is_library_code(p) for p in paths if p)
 
 
+def with_validator(build_script):
+    """The text of common/build.gradle.kts with the Binary Compatibility Validator added to its `plugins {}` block, and its klib dump turned on.
+
+    It has to be in the build script, next to the Kotlin plugin: a plugin added from an init script is loaded by another class loader and
+    does not find the Kotlin Gradle plugin's classes (NoClassDefFoundError: KotlinMultiplatformExtension). Applied to :common, it adds the
+    task :common:apiDump.
+    """
+    if VALIDATOR in build_script:
+        return build_script
+    head, found, rest = build_script.partition("plugins {\n")
+    if not found:
+        raise RuntimeError("common/build.gradle.kts has no `plugins {` block to add the Binary Compatibility Validator to")
+    return head + found + f"    {VALIDATOR}\n" + rest.rstrip("\n") + "\n" + VALIDATOR_CONFIG
+
+
 def dump(root, out):
-    """Runs `apiDump` in the checkout [root] and copies common/api/ to [out]."""
-    command = ["./gradlew", "-I", str(INIT_SCRIPT), "apiDump", "--console=plain", "--no-daemon"]
-    result = subprocess.run(command, cwd=root, text=True)
+    """Runs `apiDump` in the checkout [root], whose common/build.gradle.kts gets the validator for the run, and copies common/api/ to [out]."""
+    build_file = Path(root) / "common" / "build.gradle.kts"
+    original = build_file.read_text()
+    build_file.write_text(with_validator(original))
+    try:
+        result = subprocess.run(["./gradlew", ":common:apiDump", "--console=plain", "--no-daemon"], cwd=root, text=True)
+    finally:
+        build_file.write_text(original)
     if result.returncode != 0:
         raise RuntimeError(f"apiDump failed in {root} (exit {result.returncode})")
     source = Path(root) / "common" / "api"

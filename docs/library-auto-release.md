@@ -8,8 +8,9 @@ chooses `patch`, `minor` or `major`, and nobody has to start **Library Release**
 1. **Library auto release** ([`library_auto_release.yml`](../.github/workflows/library_auto_release.yml)) runs on a push to `main` that touches `common/**`,
    `gradle/libs.versions.toml` or the root Gradle files. Runs are queued one at a time; a waiting run is replaced by a newer one, which compares with the newest release anyway.
 2. Its `classify` job runs [`scripts/library_api.py`](../scripts/library_api.py): it checks out the **last release tag** (`common-X.Y.Z`) next to the merge and, in both, runs
-   `./gradlew -I scripts/api/dump.init.gradle.kts apiDump`. The init script adds the [Binary Compatibility Validator](https://github.com/Kotlin/binary-compatibility-validator) to the build and turns
-   its klib dump on, so both are dumped **by the same tool and the library's own build files need nothing**; nothing is committed and there is no baseline to keep up to date.
+   `./gradlew :common:apiDump`. For that run only, the script adds the [Binary Compatibility Validator](https://github.com/Kotlin/binary-compatibility-validator) (with its klib dump) to the `plugins {}` block of
+   `common/build.gradle.kts` and puts the file back afterwards, so both versions are dumped **by the same tool, the committed build files need nothing, nothing is committed and there is no baseline to keep up to date**.
+   (It has to be in the build script: a plugin added by a Gradle init script is loaded by another class loader and cannot find the Kotlin plugin's classes.)
 3. [`scripts/api_diff.py`](../scripts/api_diff.py) compares the dumps as text, with no network and no Gradle, and decides:
 
 | The public API | Library code changed? | Release |
@@ -39,7 +40,7 @@ A wrong version is not undone (a published version cannot be overwritten): the f
 
 ## When it fails
 
-- **`classify` fails in `apiDump`**: the Validator could not dump the library, for example after a Kotlin upgrade that the pinned version (`scripts/api/dump.init.gradle.kts`) does not support. Raise it there. Release by hand meanwhile.
+- **`classify` fails in `apiDump`**: the Validator could not dump the library, for example after a Kotlin upgrade that the pinned version (`VALIDATOR` in `scripts/library_api.py`) does not support. Raise it there. Release by hand meanwhile.
 - **The release job is cancelled for lack of a runner** (it runs on macOS): nothing was published; re-run the failed jobs of the run. The result of `classify` is kept.
 - **A release the kind of which was wrong**: release again with the right kind by hand.
 - **The tag of the last release does not build** with the current Gradle files: the dump of the old tag fails the same way. Release by hand once; the next merge compares with the new tag.
