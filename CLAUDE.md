@@ -7,6 +7,11 @@
   (`webview`), a disposable web app is [`docs/web-toy-app.md`](docs/web-toy-app.md) (`web-toy`), a real website is
   [`docs/next-js-app.md`](docs/next-js-app.md) (`next-js`). Ask which kind it is if the request does not say.
 - This repo is the shared home for the CI workflows and the `common` library. Docs live in `docs/`.
+- **A change to `common/` ends with an offer to release it.** When you have changed `common/` for the user (and a PR with it is merged, or about to
+  be), say at the end, in a paragraph of its own, that it needs a library release to reach the apps, and offer to make it (kind and why) and
+  then update all the apps. On a yes, or when asked to "update all apps with common" or to release it, read and follow
+  [`.claude/skills/update-apps-common/SKILL.md`](.claude/skills/update-apps-common/SKILL.md): it releases, checks the auto-merge bump PRs of every
+  app, and fixes breaking changes and conflicts for any that did not merge. Do not release without the yes.
 - **"All consuming apps"** means the apps in [`apps.json`](apps.json) ([`docs/consuming-apps.md`](docs/consuming-apps.md)). Any
   project that starts consuming this repo (workflows, library or skill) must be added to that file, with its `stack`
   (`kmp` or `next-js`, always written, no default; [`docs/next-js-app.md`](docs/next-js-app.md) for a website).
