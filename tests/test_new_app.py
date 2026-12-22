@@ -631,7 +631,7 @@ class RenderedApp(unittest.TestCase):
         self.assertTrue(used)
         for name in used:
             simple = name.split(".")[-1]
-            self.assertRegex(declarations, rf"\b(fun|class|object|val|var|interface)\s+(\w+\.)?{simple}\b", f"common.{name}")
+            self.assertRegex(declarations, rf"\b(fun|class|object|val|var|interface)\s+(<[^>]*>\s*)?(\w+\.)?{simple}\b", f"common.{name}")
 
     def test_the_shell_is_the_one_of_app_shell_md(self):
         everything = {p.name: p.read_text() for p in self.main}
@@ -662,6 +662,18 @@ class RenderedApp(unittest.TestCase):
         self.assertEqual(sorted(members), sorted(registered), "iOS and the web have no reflection: every route is registered")
         self.assertIn("rememberNavBackStack(backStackConfig, Route.Settings)", navigation)
         self.assertIn("SavedStateConfiguration", navigation)
+
+    def test_the_navigation_uses_the_page_transitions_of_the_library(self):
+        navigation = self.ui("AppNavigation.kt")
+        for line in (
+            "transitionSpec = navForwardTransition(),",
+            "popTransitionSpec = navBackTransition(),",
+            "predictivePopTransitionSpec = navPredictiveBackTransition(),",
+            "import com.lukeneedham.common.ui.navForwardTransition",
+            "import com.lukeneedham.common.ui.navBackTransition",
+            "import com.lukeneedham.common.ui.navPredictiveBackTransition",
+        ):
+            self.assertIn(line, navigation)
 
     def test_the_application_starts_the_library_first_then_koin(self):
         app = (self.android / "App.kt").read_text()
