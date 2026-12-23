@@ -1,0 +1,31 @@
+name: PR conflicts
+
+# Reusable workflow: puts a red `conflicts` status on a pull request that conflicts with its base, and a green one when it does not.
+# GitHub runs no `pull_request` workflow for a PR with a merge conflict, so without this such a PR has no checks at all and looks fine
+# (scripts/pr_conflicts.py, docs/pr-conflicts.md). It checks out nothing and runs no code of the PR: it only reads the PR through the API.
+#
+# Caller: callers/pr_conflicts.yml, which runs it on `pull_request_target` (one PR: GitHub runs that event for a PR with a conflict, and not
+# `pull_request`) and on a push to the default branch (every open PR, because that push is what makes them conflict).
+
+on:
+  workflow_call:
+
+jobs:
+  conflicts:
+    runs-on: ubuntu-latest
+    permissions:
+      statuses: write
+      pull-requests: read
+    steps:
+      - uses: LukeNeedham/ci-workflows/.github/actions/ci-scripts@main
+      - name: Mark the pull requests that conflict
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          if [ -n "$PR_NUMBER" ]; then
+            python3 "$CI_SCRIPTS/pr_conflicts.py" --pr "$PR_NUMBER"
+          else
+            python3 "$CI_SCRIPTS/pr_conflicts.py" --all
+          fi

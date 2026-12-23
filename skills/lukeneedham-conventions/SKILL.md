@@ -16,7 +16,7 @@ The long guides are in that repo's `docs/`: `new-app.md` (read first when starti
 below are enough.
 
 ## Project
-- Kotlin only, Gradle Kotlin DSL, Gradle wrapper. **Every** dependency and plugin is in the version catalog (`gradle/libs.versions.toml`) and used as `libs.…`: never an inline version string, never `buildSrc`.
+- Kotlin only, Gradle Kotlin DSL, Gradle wrapper. **Every** dependency and plugin is in the version catalog (`gradle/libs.versions.toml`) and used as `libs.…`: never an inline version string, never `buildSrc`. The `conventions` job checks it (`catalog-*`, `no-inline-dependency`, `no-inline-plugin`, `no-version-constant`): a plugin is `alias(libs.plugins.x)`, never `id("...")`, a library has `version.ref`, and `common` is a `[versions]` entry plus the library `common = { module = "com.lukeneedham:common", version.ref = "common" }`.
 - Package `com.lukeneedham.<app>` for both `namespace` and `applicationId`. App module is `:app`.
 - AGP 8.13.2, Kotlin 2.2.21, Gradle 8.14.3 (bump together); `compileSdk`/`targetSdk` 36; `minSdk` 23+; JDK 17.
 - **Commit a debug keystore** at `app/debug.keystore` (alias `androiddebugkey`, password `android`) and
@@ -45,6 +45,9 @@ below are enough.
 - A PR that changes no Android source file (only `docs/`, `.claude/`, or Markdown outside a `src/` folder) is not built, so it has no APK and no AppHub comment from CI.
 - CI's own commits (generated screenshots, icon and README) are pushed with the owner's `GENERATED_COMMIT_TOKEN` when the app has it, and are not built again.
 - Debug mode always comes from `BuildConfig.DEBUG`.
+- **A PR that conflicts with `main` gets no CI at all** (GitHub does not run `pull_request` workflows for it), so a "green" check suite can mean nothing ran. A PR is
+  green only when `build` and `conventions` ran and passed and the PR is mergeable; a skipped placeholder check is not a pass. A red `conflicts` status
+  (`docs/pr-conflicts.md`) means: merge `main` into the branch (never rebase) and push.
 - Open a PR for completed work. Paste the PR's **AppHub link** (`https://www.lukeneedham.com/applink/apphub/pr/<id>/<number>`,
   also at the top of the PR description, which CI generates; `<id>` is the app's AppHub id, written in the managed block of its `CLAUDE.md`, never the repo name) into the chat as soon as the PR is open, without waiting for the build, and not the
   APK download link. Always write it as its own line, never inside a sentence, as a markdown link that starts with

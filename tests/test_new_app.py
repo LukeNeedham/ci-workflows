@@ -3,6 +3,7 @@
 import base64
 import json
 import re
+import sys
 import shutil
 import stat
 import subprocess
@@ -856,6 +857,18 @@ class RenderedApp(unittest.TestCase):
             (tools / "gradle" / "libs.versions.toml").write_text('agp = "1"\nkotlin = "2"\ncompose-plugin = "3"\n')
             with self.assertRaisesRegex(ValueError, "__NOT_A_TOKEN__"):
                 n.render_templates(Path(tools) / "out", n.template_values("LyricTutor", COMMON, tools), [], "kmp", tools)
+
+
+class TemplatesPassTheCatalogRules(unittest.TestCase):
+    def test_a_new_app_and_a_new_wrapper_pass_the_catalog_rules_of_the_conventions_job(self):
+        import tempfile
+        sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+        from checks import catalog
+        from checks.conventions import Violation
+        for stack in ("kmp", "webview"):
+            with tempfile.TemporaryDirectory() as folder:
+                n.render_templates(Path(folder), n.template_values("MyApp", COMMON), [], stack)
+                self.assertEqual([], [repr(v) for v in catalog.check(folder, Violation)], stack)
 
 
 class NextJsScaffold(unittest.TestCase):

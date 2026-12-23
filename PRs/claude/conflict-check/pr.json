@@ -1,0 +1,10 @@
+{
+  "type": "llm",
+  "session": "https://claude.ai/code/session_011Hqj26YfWQnVfoB3S1sv94",
+  "description": "A pull request that conflicts with its base now gets a red `conflicts` status, instead of silently getting no checks.\n\nGitHub does not run `pull_request` workflows for a PR with a merge conflict, so such a PR has no build and no checks, and its check suite looks fine (\"nothing failed\"). In Wallet#9 this meant three commits were pushed with only a skipped placeholder check, and an old APK was tested.\n\n- `scripts/pr_conflicts.py` (tested in `tests/test_pr_conflicts.py`) puts a commit status `conflicts` on the head of a PR: failed while it conflicts, passing once it does not.\n- `.github/workflows/pr_conflicts.yml` and the caller `callers/pr_conflicts.yml` (added to `CALLERS`, so every kmp and webview app gets it from the sync) run it on `pull_request_target`, which GitHub does run for a conflicting PR, and on a push to the default branch, for every open PR. It checks out no code.\n- `docs/pr-conflicts.md`, a line in `docs/sync.md` and a bullet in the skill: a PR is green only when `build` and `conventions` ran and the PR is mergeable.\n\nIt takes effect in an app once the sync PR with the new caller has merged.",
+  "testing": [
+    "Run `python3 -m unittest discover -s tests` from the repo root: all tests pass, including `test_pr_conflicts`.",
+    "After this is merged and the sync PR has merged in an app: open a PR there, then push a conflicting change to `main`. Within about a minute the PR shows a failed `conflicts` status, and a passing one after `main` is merged into the branch.",
+    "Push a commit to a conflicting PR: the `conflicts` status is on the new commit too (the `pull_request_target` run)."
+  ]
+}

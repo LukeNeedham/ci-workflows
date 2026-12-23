@@ -4,6 +4,7 @@ Outside Actions (no GITHUB_OUTPUT or GITHUB_ENV) they print instead, so a script
 """
 
 import os
+import uuid
 
 
 def _append(variable, name, value):
@@ -19,6 +20,17 @@ def _append(variable, name, value):
 def output(name, value):
     """Sets the output [name] of the running step."""
     _append("GITHUB_OUTPUT", name, value)
+
+
+def output_multiline(name, value):
+    """Sets the output [name] of the running step to [value], which can have several lines."""
+    path = os.environ.get("GITHUB_OUTPUT")
+    if not path:
+        print(f"{name}={value}")
+        return
+    delimiter = f"EOF_{uuid.uuid4().hex}"
+    with open(path, "a") as f:
+        f.write(f"{name}<<{delimiter}\n{value}\n{delimiter}\n")
 
 
 def export_env(name, value):
