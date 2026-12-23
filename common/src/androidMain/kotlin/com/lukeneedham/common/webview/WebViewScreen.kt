@@ -9,6 +9,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -49,20 +50,32 @@ private enum class DebugRoute { Debug, Logs, Crashes, Network }
 
 /**
  * The whole screen of a WebView wrapper app that is drawn with Compose (docs/webview-app.md in ci-workflows): the [host]'s page filling
- * the screen clear of the system bars and the keyboard, and, **in debug builds only** (`WebViewHost(debug = true)`), a small gear over the
- * page. The gear opens a sheet with the library's debug pages (the logs, the crashes and the network calls, through [DebugPage]), the
+ * the screen clear of the system bars and the keyboard, and, **in debug builds only** (`WebViewHost(debug = true)`), a button over the
+ * page. The button opens a sheet with the library's debug pages (the logs, the crashes and the network calls, through [DebugPage]), the
  * page inspector and the layout report. Release builds draw the page and nothing else.
+ *
+ * **The button is the app's**: its look, size, icon and position are whatever [debugButton] draws. The library only decides what a click
+ * does, and passes it as `onClick`. Without a [debugButton] the library draws [DebugGear] in the top left corner.
  *
  * The page keeps running under the debug pages: they are drawn over it, not instead of it. Back closes what is on top first (the sheet,
  * the debug pages, the inspector), then goes back in the page's history, then leaves the app. The activity must be a `ComponentActivity`.
  *
  * ```
  * setContent { WebViewScreen(host) }
+ *
+ * // A button of the app's own, in the page's header
+ * setContent {
+ *     WebViewScreen(host, debugButton = { onClick ->
+ *         MyDebugButton(onClick, Modifier.align(Alignment.TopEnd).padding(end = 100.dp, top = 8.dp))
+ *     })
+ * }
  * ```
  *
  * @param theme what the debug pages and the sheet look like ([ProvideDebugSettings]).
  * @param layoutSelectors, layoutScript what the layout report adds for this site, see [LayoutReport].
- * @param gearModifier where the gear is, over the page (the top left corner by default): put it where the page has nothing.
+ * @param debugButton draws the debug button, in debug builds only. It runs in the [BoxScope] over the page (clear of the system bars), so
+ * `Modifier.align(...)` and padding place it; `onClick` opens the debug sheet and is all the library decides. Make the button
+ * [clickable] with `onClick`, and give it the [Role.Button].
  */
 @Composable
 fun WebViewScreen(
@@ -71,7 +84,9 @@ fun WebViewScreen(
     theme: DebugTheme = DebugTheme(),
     layoutSelectors: List<String> = emptyList(),
     layoutScript: String = "[]",
-    gearModifier: Modifier = Modifier.padding(start = 16.dp, top = 16.dp),
+    debugButton: @Composable BoxScope.(onClick: () -> Unit) -> Unit = { onClick ->
+        DebugGear(onClick, Modifier.align(Alignment.TopStart).padding(start = 16.dp, top = 16.dp))
+    },
 ) {
     val context = LocalContext.current
     var state by remember(host) { mutableStateOf(host.state) }
@@ -130,7 +145,7 @@ fun WebViewScreen(
                 onRelease = { (it.parent as? ViewGroup)?.removeView(it) },
             )
             if (host.debug) {
-                Gear(onClick = { sheetOpen = true }, modifier = Modifier.align(Alignment.TopStart).then(gearModifier))
+                debugButton { sheetOpen = true }
                 if (sheetOpen) {
                     DebugSheet(
                         inspectorOpen = state.inspectorOpen,
@@ -177,9 +192,12 @@ fun WebViewScreen(
     }
 }
 
-/** The small gear over the page: translucent, so it hides little of the page. */
+/**
+ * The library's default debug button: a small translucent gear, so it hides little of the page. An app that wants another look uses
+ * this as a starting point, or draws its own in `WebViewScreen(debugButton = ...)`; only the `onClick` is the library's.
+ */
 @Composable
-private fun Gear(onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun DebugGear(onClick: () -> Unit, modifier: Modifier = Modifier) {
     Box(
         modifier = modifier
             .size(width = 40.dp, height = 32.dp)
