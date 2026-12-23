@@ -252,8 +252,8 @@ A preview, and so the previews comparison of a PR, must show the same image ever
   `list.shuffled(Random(3))`.
 
 A clock that the UI needs by its nature, such as a relative time ("5 s ago") that keeps counting, may stay in a composable:
-put `@Suppress("ClockInComposable")` on its line, the one above, or on the function, with a comment saying why. The same goes for
-`@Suppress("UnseededRandomInPreview")`. CI checks both rules ([conventions-check.md](conventions-check.md)).
+put `// lint:ignore clock-in-composable: why` on its line, the one above, or above the function. The same goes for
+`// lint:ignore unseeded-random-in-preview: why`. CI checks both rules ([conventions-check.md](conventions-check.md)).
 
 ## One-off events
 
@@ -308,6 +308,22 @@ schema is written both ways, and no build ever crashes on a database of a newer 
   know (the name of an enum entry another branch added, such as a ticket type) falls back to a default (`Other`, `Unknown`) with a logged
   warning. A row that fails to decode must never disappear from the lists: it looks exactly like lost data.
 - Never `fallbackToDestructiveMigration*` as the answer: it deletes the tickets, lists or notes of the user.
+
+## Deep links
+
+Every link that opens an app is an https link of the form **`https://www.lukeneedham.com/applink/<app>/<whatever the app wants>`**, where `<app>` is the
+app's AppHub `id` (the `id` of its entry in `apps.json`, which survives renames of the repo and the package): `/applink/apphub/pr/<id>/<number>`,
+`/applink/wallet/ticket/<uuid>`. An https link, not a custom scheme, because calendars and chats only make `http(s)` links tappable, and a
+link that is opened without the app installed lands on the site instead of failing.
+
+- **Manifest**: a `VIEW` intent filter with `android:autoVerify="true"`, categories `DEFAULT` and `BROWSABLE`, scheme `https`, host `www.lukeneedham.com`
+  and `android:pathPrefix="/applink/<app>/"`. `MainActivity` handles the intent in `onCreate` and `onNewIntent` and hands `Root` the parsed link; the
+  parsing is in a plain class with a unit test, and an unknown or malformed link is ignored.
+- **Verification**: Android opens the link in the app without asking only when `https://www.lukeneedham.com/.well-known/assetlinks.json` lists the app's
+  package and the SHA-256 fingerprint of its signing key. That file is `public/.well-known/assetlinks.json` in the `PersonalWebsite` repo: add the app there
+  when it gets its first deep link.
+- **Not covered**: a redirect URI that a third party owns (Bar's `bikemode://spotify`, registered with Spotify) keeps its custom scheme.
+- **Moving a link**: keep a filter and a parser for the old form for a while, because links that were already pasted into PRs, chats and calendars still point at it.
 
 ## Release builds
 

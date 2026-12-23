@@ -86,6 +86,11 @@ CLEAN = {
 }
 
 
+def structure_violations(app_dir):
+    """The violations of the structure rules (and of the lint:ignore comments) in the app, as the CI job reports them: through checks/conventions.py."""
+    return [v for v in conventions.check(app_dir) if v.rule in lc.all_rules()]
+
+
 def lint_app(extra=None, remove=(), outside=None):
     """The violations of a temporary app: CLEAN with [extra] files added or replaced (None removes), and [outside]
     files given by their path from the app root."""
@@ -100,7 +105,7 @@ def lint_app(extra=None, remove=(), outside=None):
             target = Path(tmp) / path
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_text(textwrap.dedent(text).lstrip("\n"))
-        return [v for v in lc.lint(tmp) if v.rule != "TOP-1"]  # the top-level function rule has tests of its own, at the end
+        return [v for v in structure_violations(tmp) if v.rule != "TOP-1"]  # the top-level function rule has tests of its own, at the end
 
 
 def rules(violations):
@@ -613,10 +618,15 @@ KOIN = {
 }
 
 
+# The version catalog every app has (checks/catalog.py): the apps of these tests are otherwise conforming
+CATALOG = {"gradle/libs.versions.toml": '[versions]\ncommon = "1.3.0"\n\n[libraries]\ncommon = { module = "com.lukeneedham:common", version.ref = "common" }\n'}
+
+
 class ConventionsCheckTest(unittest.TestCase):
     """The structure rules, as the CI job and the hook run them: through checks/conventions.py."""
 
     def check(self, files, only=None):
+        files = {**CATALOG, **files}
         with tempfile.TemporaryDirectory() as tmp:
             for path, text in files.items():
                 target = Path(tmp) / path
@@ -640,6 +650,13 @@ class ConventionsCheckTest(unittest.TestCase):
         files[UI + "HomeCard.kt"] = files[UI + "HomeCard.kt"].replace("@Preview", "")  # PRV-7 here, in another file
         self.assertEqual(["UI-2"], [v.rule for v in self.check(files, only=UI + "HomeUiState.kt")])
         self.assertEqual(["PRV-7"], [v.rule for v in self.check(files, only=UI + "HomeCard.kt")])
+
+    def test_one_lint_ignore_covers_a_rule_of_either_kind(self):
+        files = {**{UI + n: t for n, t in CLEAN.items()}, **KOIN}
+        files[UI + "HomeUiState.kt"] = ("package com.x.ui\n\n// lint:ignore UI-2: edited in place\ndata class HomeUiState(var title: String)\n")
+        files[UI + "Ids.kt"] = "package com.x.ui\n\n// lint:ignore acronym-naming: the API names it so\nval userID = 1\n"
+        self.assertEqual([], [v.rule for v in self.check(files)])
+        self.assertEqual([], [v.rule for v in self.check(files, only=UI + "HomeUiState.kt")])
 
     def test_every_rule_is_documented_and_every_documented_rule_exists(self):
         docs = (Path(__file__).resolve().parent.parent / "docs" / "conventions-check.md").read_text()
@@ -757,7 +774,7 @@ class TopLevelFunctionTest(unittest.TestCase):
             target = Path(tmp) / name
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_text("package com.x\n\n" + text)
-            return [v for v in lc.lint(tmp) if v.rule == "TOP-1"]
+            return [v for v in structure_violations(tmp) if v.rule == "TOP-1"]
 
     def test_a_plain_or_private_top_level_function_fails(self):
         self.assertEqual(1, len(self.found("fun resolveIndex(days: List<Int>): Int = 0\n")))
@@ -797,6 +814,7 @@ class SeverityTest(unittest.TestCase):
     def app(self, tmp):
         files = {**{UI + n: t for n, t in CLEAN.items()}, **KOIN}
         files[UI + "HomeUiState.kt"] = "package com.x.ui\n\ndata class HomeUiState(var title: String)\n"  # UI-2
+        files = {**CATALOG, **files}
         for path, text in files.items():
             target = Path(tmp) / path
             target.parent.mkdir(parents=True, exist_ok=True)

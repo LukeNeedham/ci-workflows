@@ -5,7 +5,7 @@ code with [`scripts/check_conventions.py`](../scripts/check_conventions.py), whi
 that breaks one of the rules below. It builds nothing, so it needs no settings and no setup in the app, and it runs alongside the build.
 To run it on your machine: `python3 scripts/check_conventions.py path/to/app`.
 
-It checks the **code**, not the Gradle files, and skips `build/`, `.gradle/` and the like. The tests (`test/`, `androidTest/`,
+It checks the **code** with the rules below, and the **Gradle files and the version catalog** with the five `catalog-*`, `no-inline-*` and `no-version-constant` rules ([checks/catalog.py](../checks/catalog.py), [below](#the-version-catalog-rules)). It skips `build/`, `.gradle/` and the like. The tests (`test/`, `androidTest/`,
 `commonTest/`, ...) are checked for the two rules at the end only, since a test may build a Koin module of its own.
 
 | Rule | What fails | From |
@@ -20,10 +20,27 @@ It checks the **code**, not the Gradle files, and skips `build/`, `.gradle/` and
 | `koin-view-model` | The androidx `viewModel()` (its import `androidx.lifecycle.viewmodel.compose.viewModel`), `ViewModelProvider`, `by viewModels()`, `by activityViewModels()` or `hiltViewModel()`, in code and tests: a ViewModel is fetched with `koinViewModel()` only | [new-app.md](new-app.md#6-app-architecture) |
 | `clock-in-composable` | A `@Composable` function, its lambdas included, that reads the clock: `LocalDate.now()` (and `LocalDateTime`, `LocalTime`, `Instant`, `ZonedDateTime`, `OffsetDateTime`, `Year`, `YearMonth`, `MonthDay`), `Clock.System`, `System.currentTimeMillis()` / `nanoTime()`, `SystemClock`, `Calendar.getInstance()`, `Date()`, `TimeSource.Monotonic`, `currentTimeMillis()` | [app-conventions.md](app-conventions.md#clocks-and-randomness-in-composables) |
 | `unseeded-random-in-preview` | A `@Preview` function (`@PreviewLightDark` and the like too) with randomness that is not seeded: `Random.nextInt()`, `Random.Default`, `Random()`, `list.shuffled()` / `random()` with no argument, `UUID.randomUUID()`, `Math.random()`, `SecureRandom`, `ThreadLocalRandom`. `Random(3)` and `list.shuffled(Random(3))` are fine | [app-conventions.md](app-conventions.md#clocks-and-randomness-in-composables) |
-| `preview-naming` | A `@Preview` that is not `private fun Preview()` (`PreviewEmpty`, `PreviewLoading` for more in a file); in the `screenshot` package, not `private fun XScreenshot()`. `@Suppress("PreviewNaming")` exempts one | the skill, Previews |
-| `preview-app-theme` | A `@Preview` whose body does not use `AppTheme`, and does not call a `private` composable of the same file that does (one level: a `PreviewContent` helper that wraps its content in `AppTheme`, so that each preview need not; not in the `screenshot` package, where a helper fails the `screenshots` job). `@Suppress("PreviewAppTheme")` exempts one | the skill, Pages and screenshots |
-| `no-material-theme` | `MaterialTheme` in code: colours and typefaces come from `AppTheme.current`. `@Suppress("NoMaterialTheme")` exempts one line | the skill, Own `AppTheme` |
+| `preview-naming` | A `@Preview` that is not `private fun Preview()` (`PreviewEmpty`, `PreviewLoading` for more in a file); in the `screenshot` package, not `private fun XScreenshot()`. `// lint:ignore preview-naming: reason` exempts one | the skill, Previews |
+| `preview-app-theme` | A `@Preview` whose body does not use `AppTheme`, and does not call a `private` composable of the same file that does (one level: a `PreviewContent` helper that wraps its content in `AppTheme`, so that each preview need not; not in the `screenshot` package, where a helper fails the `screenshots` job). `// lint:ignore preview-app-theme: reason` exempts one | the skill, Pages and screenshots |
+| `no-material-theme` | `MaterialTheme` in code: colours and typefaces come from `AppTheme.current`. `// lint:ignore no-material-theme: reason` exempts one line | the skill, Own `AppTheme` |
 | `acronym-naming` | A name that a file declares (class, object, interface, typealias, function, property, parameter) or a file name with an acronym in capitals: `iOSSDKManager` for `IosSdkManager`, `userID` for `userId` | [app-conventions.md](app-conventions.md#naming) |
+
+## The version catalog rules
+
+They check what [app-conventions.md](app-conventions.md#every-dependency-is-in-the-version-catalog) says: every dependency and plugin is declared
+in `gradle/libs.versions.toml` and used as `libs.x`, so one place holds every version and a script (the `common` bump) reads only that file.
+They read the text of the Gradle files (`build.gradle.kts` of the root and of every module; not `settings.gradle.kts`, whose plugins cannot use the catalog).
+
+| Rule | What fails |
+|---|---|
+| `catalog-missing` | No `gradle/libs.versions.toml`, or one that is not valid TOML |
+| `catalog-common` | `common` is not a `[versions]` entry of the form `X.Y.Z`, or there is no library `common = { module = "com.lukeneedham:common", version.ref = "common" }`: [the bump of `common`](bump-common.md) finds the version only there |
+| `catalog-version-ref` | A library or plugin of the catalog with its version inline (`version = "1.2.3"`), written as a string (`"group:artifact:1.2.3"`), or with a `version.ref` that is not under `[versions]`. A library with no version (a BOM manages it) passes |
+| `no-inline-dependency` | A `"group:artifact[:version]"` string in `implementation`, `api`, `ksp`, `testImplementation`, `classpath` and the like of a build file: it is `implementation(libs.x)`, or `platform(libs.x)` for a BOM |
+| `no-inline-plugin` | A plugin of a build file's `plugins {}` block that is not `alias(libs.plugins.x)`: `id("...")` or `kotlin("...")`. Backticked built-ins such as `` `maven-publish` `` pass |
+| `no-version-constant` | A `val xVersion = "1.2.3"` at the top of a build file, or a version or coordinate in `buildSrc` |
+
+The `conventions` job runs them with the Kotlin rules. The Claude Code hook ([below](#the-same-rules-as-a-hook)) checks one `.kt` file after an edit and does not run them.
 
 ## The acronym rule, in detail
 
@@ -31,7 +48,7 @@ A run of capitals that ends a name, or comes before a digit, is an acronym (`use
 a lower case letter is an acronym followed by a word (`HTTPClient`: `HTTP` and `Client`). A run of **two** before a lower case letter is a
 one-letter word and a word (`parsesAUri`, `selectedXOffset`), and passes. All-caps constants pass this rule (we do not write them, see [app-conventions.md](app-conventions.md#naming), but CI does not check that). The names the code only uses
 (`JSONArray`, `IOException`, `Dispatchers.IO`) are not looked at, and neither is an `override`, whose name the supertype fixed. For the
-rare name that has to stay, put `@Suppress("AcronymNaming")` on its line or the one above.
+rare name that has to stay, put `// lint:ignore acronym-naming: reason` on its line or the one above.
 
 ## The clock and random rules, in detail
 
@@ -42,14 +59,14 @@ repository and a `MockData` object may read the clock and be random; this is whe
 mention in a comment or a string is not a use. Tests are not checked.
 
 A clock that the UI needs (a ticking relative time) or randomness that a preview needs unseeded takes
-`@Suppress("ClockInComposable")` or `@Suppress("UnseededRandomInPreview")` on its line, the one above it, or the function (then it covers every use in it); give the reason in a comment.
+`// lint:ignore clock-in-composable: reason` or `// lint:ignore unseeded-random-in-preview: reason` on its line, the one above it, or above the function (then it covers every use in it).
 
 ## The structure rules
 
 The rules about how pages, ViewModels, UiStates, bottom sheets, previews and top-level functions are laid out. They read the whole app, as they pair files
 (an `XPage` with its `XPageContent`), so they are in their own package, [`checks/structure/`](../checks/structure/), which `checks/conventions.py` calls: the CI job
 and the hook run them together with the rules above, and the hook shows only the violations of the file just edited. Each has an id (`PAGE-1`, `VM-2`, ...) that the error
-shows, and each can be silenced where it really is the exception, with a reason (below). The name, `private` and `AppTheme` of a preview are the rules `preview-naming` and
+shows, and each can be silenced where it really is the exception, with a reason (below, the same way as every other rule). The name, `private` and `AppTheme` of a preview are the rules `preview-naming` and
 `preview-app-theme` above, and `AndroidViewModel` is `no-android-view-model`.
 
 ### Errors and warnings
@@ -162,7 +179,8 @@ beyond what `SHOT-1` reads.
 
 ## When it is the exception: `lint:ignore`
 
-If a rule does not fit one declaration, say why on the line or the line above it:
+There is one way to silence a violation, for every rule on this page: a comment `// lint:ignore RULE: reason`, with `RULE` the id of a structure rule
+(`PRV-7`) or the name of any other rule (`acronym-naming`). If a rule does not fit one declaration, say why on the line or the line above it:
 
 ```kotlin
 // lint:ignore PRV-7: an effect, it draws nothing
@@ -170,14 +188,13 @@ If a rule does not fit one declaration, say why on the line or the line above it
 internal fun CameraSurface(…) { … }
 ```
 
-The reason is required: a `lint:ignore` with none, or for an id that is not in this page, is itself an error
+The reason is required: a `lint:ignore` with none, or for a rule that is not on this page, is itself an error
 (`IGNORE-1`) and silences nothing. The comment silences that one rule for the violation it sits above or beside: from the line above
 the declaration (or its first annotation) down to the line the violation is reported on. It never silences a file. Use it for a real exception, not for a violation you have not got round to.
 
 ## Where the structure rules are, and how to change one
 
-[`checks/structure/`](../checks/structure/), one module for each group of ids on a shared base (`scan.py`, the Kotlin scanner, and `model.py`, the files of the app, `Violation`
-and the `lint:ignore` comments), each with a `RULES` dict (id and one line) and a `check(ctx)`: `toplevel.py`, `pages.py`, `viewmodels.py`, `sheets.py`, `previews.py`,
+[`checks/structure/`](../checks/structure/), one module for each group of ids on a shared base (`scan.py`, the Kotlin scanner, and `model.py`, the files of the app and `Violation`), each with a `RULES` dict (id and one line) and a `check(ctx)`: `toplevel.py`, `pages.py`, `viewmodels.py`, `sheets.py`, `previews.py`,
 `screenshots.py` (which also has the helpers that the scripts of CI read the screenshot package with), and `severity.py` (which rules are errors). A new group is a new module, added to `checks()` in `model.py`.
 Tests: [`tests/test_structure.py`](../tests/test_structure.py). A test fails if the ids here and in the `RULES` differ.
 

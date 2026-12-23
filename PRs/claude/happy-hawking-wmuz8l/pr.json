@@ -1,0 +1,8 @@
+{
+  "type": "llm",
+  "session": "https://claude.ai/code/session_011Hqj24ZmBWkpe2DAKGCFsp",
+  "description": "The `update-apps-common` skill now makes an app's migration PR merge itself when the version bump is the only change.\n\n- **Skill (step 6.8):** when the only change on the branch is the `common` version in `gradle/libs.versions.toml` (plus its `pr.json`), the PR's `pr.json` says `\"automerge\": true`. The app's `automerge` job then merges it once every job, the build included, has passed; a red build leaves it open. Any other change (an API fix, a conflict resolution) is left for the user to merge.\n- **Check (`checks/pr_json.py`):** `automerge` was refused for any type but `ci`, so the skill could not have used it. `llm` may now say it too. The `automerge` job reads this at `@main`, so no app needs a sync first; the hook in an app's Claude session (synced copy) accepts it after the next sync PR.\n- Tests and `docs/pr-description.md` updated.",
+  "testing": [
+    "Nothing to test by hand: CI-only change. Python tests pass (`python3 -m pytest tests -q`)."
+  ]
+}

@@ -389,8 +389,6 @@ class Secret(unittest.TestCase):
         self.assertEqual(" (secret GENERATED_COMMIT_TOKEN set)", note)
 
 
-if __name__ == "__main__":
-    unittest.main()
 
 
 class PrLinkId(unittest.TestCase):
@@ -481,3 +479,17 @@ class NewStacks(unittest.TestCase):
         for path in ("callers/webview/trigger_on_pull_request.yml", "callers/web-toy/web_pr.yml"):
             first = (TOOLS / path).read_text().splitlines()[0]
             self.assertEqual(f"# Copied from LukeNeedham/ci-workflows ({path}). Do not edit it here: change it there.", first)
+
+
+class RepoSkills(unittest.TestCase):
+    def test_the_update_apps_skill_exists_and_is_not_synced_to_apps(self):
+        skill = s.TOOLS / ".claude" / "skills" / "update-apps-common" / "SKILL.md"
+        self.assertTrue(skill.is_file())
+        self.assertTrue(skill.read_text().startswith("---\nname: update-apps-common\n"))
+        for stack in s.STACKS:
+            self.assertNotIn("update-apps-common", s.skill_names(stack))
+        self.assertIn(".claude/skills/update-apps-common/SKILL.md", (s.TOOLS / "CLAUDE.md").read_text())
+
+
+if __name__ == "__main__":
+    unittest.main()

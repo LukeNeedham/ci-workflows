@@ -40,12 +40,91 @@ def messages(files):
         return [f"{v.path}:{v.line} {v.rule} {v.message}" for v in c.check(folder, structure=False)]
 
 
+CATALOG = (
+    '[versions]\nkotlin = "2.2.21"\ncommon = "1.3.0"\nkoin = "4.0.0"\n\n'
+    '[libraries]\ncommon = { module = "com.lukeneedham:common", version.ref = "common" }\n'
+    'koin-core = { module = "io.insert-koin:koin-core", version.ref = "koin" }\n'
+    'koin-bom = { module = "io.insert-koin:koin-bom" }\n\n'
+    '[plugins]\nkotlinAndroid = { id = "org.jetbrains.kotlin.android", version.ref = "kotlin" }\n'
+)
+
 GOOD = {
+    "gradle/libs.versions.toml": CATALOG,
     "app/src/main/java/com/example/app/di/KoinModules.kt": KOIN_MODULES,
     "app/src/main/java/com/example/app/App.kt":
         "package com.example.app\nimport org.koin.core.context.startKoin\n"
         "class App { fun f() { startKoin { modules(KoinModules.modules) } } }\n",
 }
+
+
+def with_files(**files):
+    """GOOD with [files] added (a key's `__` stands for `/`, and `_dot_` for `.`), or replaced."""
+    return {**GOOD, **{k.replace("__", "/").replace("_dot_", "."): v for k, v in files.items()}}
+
+
+class CatalogRulesTest(unittest.TestCase):
+    BUILD = 'plugins {\n    alias(libs.plugins.kotlinAndroid)\n    `maven-publish`\n}\ndependencies {\n    implementation(libs.common)\n    implementation(platform(libs.koin.bom))\n    implementation(project(":core"))\n    testImplementation(kotlin("test"))\n}\n'
+
+    def test_a_catalog_app_passes(self):
+        self.assertEqual([], rules(with_files(app__build_dot_gradle_dot_kts=self.BUILD)))
+
+    def test_no_catalog_fails(self):
+        files = {k: v for k, v in GOOD.items() if k != "gradle/libs.versions.toml"}
+        self.assertEqual(["catalog-missing"], rules(files))
+
+    def test_common_must_be_a_version_and_a_library_with_the_ref(self):
+        # without the version, the library's `version.ref` points at nothing, which is a second finding
+        self.assertEqual(["catalog-common", "catalog-version-ref"], rules(with_files(gradle__libs_dot_versions_dot_toml=CATALOG.replace('common = "1.3.0"\n', ""))))
+        self.assertEqual(["catalog-common"], rules(with_files(gradle__libs_dot_versions_dot_toml=CATALOG.replace('common = { module = "com.lukeneedham:common", version.ref = "common" }\n', ""))))
+        self.assertEqual(["catalog-common"], rules(with_files(gradle__libs_dot_versions_dot_toml=CATALOG.replace('common = "1.3.0"', 'common = "1.3"'))))
+
+    def test_a_library_must_use_version_ref(self):
+        inline = CATALOG.replace('version.ref = "koin" }', 'version = "4.0.0" }')
+        self.assertEqual(["catalog-version-ref"], rules(with_files(gradle__libs_dot_versions_dot_toml=inline)))
+        as_string = CATALOG + 'okio = "com.squareup.okio:okio:3.0.0"\n'
+        self.assertEqual(["catalog-version-ref"], rules(with_files(gradle__libs_dot_versions_dot_toml=as_string.replace("[plugins]", "[libraries]\n[plugins]") if False else CATALOG.replace("[plugins]", 'okio = "com.squareup.okio:okio:3.0.0"\n\n[plugins]'))))
+
+    def test_a_version_ref_must_exist(self):
+        self.assertEqual(["catalog-version-ref"], rules(with_files(gradle__libs_dot_versions_dot_toml=CATALOG.replace('version.ref = "koin"', 'version.ref = "koinn"'))))
+
+    def test_a_plugin_must_use_version_ref(self):
+        self.assertEqual(["catalog-version-ref"], rules(with_files(gradle__libs_dot_versions_dot_toml=CATALOG.replace('version.ref = "kotlin" }', 'version = "2.2.21" }'))))
+
+    def test_an_inline_dependency_fails_with_its_line(self):
+        build = 'dependencies {\n    implementation("io.insert-koin:koin-android:4.0.0")\n    ksp("a.b:c")\n    implementation(libs.common)\n}\n'
+        found = messages(with_files(app__build_dot_gradle_dot_kts=build))
+        self.assertEqual(2, len(found))
+        self.assertTrue(found[0].startswith("app/build.gradle.kts:2 no-inline-dependency"))
+
+    def test_a_string_with_a_template_or_without_a_colon_is_not_a_coordinate(self):
+        build = 'dependencies {\n    implementation(project(":x"))\n    implementation("${libs.versions.koin.get()}")\n    implementation(fileTree("libs"))\n}\n'
+        self.assertEqual([], rules(with_files(app__build_dot_gradle_dot_kts=build)))
+
+    def test_a_plugin_by_id_fails_but_alias_and_backticks_pass(self):
+        build = 'plugins {\n    id("com.android.application")\n    kotlin("plugin.serialization")\n    alias(libs.plugins.kotlinAndroid)\n    `maven-publish`\n}\n'
+        found = messages(with_files(app__build_dot_gradle_dot_kts=build))
+        self.assertEqual(2, len(found))
+        self.assertTrue(all("no-inline-plugin" in f for f in found))
+
+    def test_id_outside_the_plugins_block_is_not_looked_at(self):
+        build = 'plugins {\n    alias(libs.plugins.kotlinAndroid)\n}\nandroid {\n    id("x")\n}\n'
+        self.assertEqual([], rules(with_files(app__build_dot_gradle_dot_kts=build)))
+
+    def test_a_version_constant_fails(self):
+        build = 'val koinVersion = "4.0.0"\nplugins {\n    alias(libs.plugins.kotlinAndroid)\n}\n'
+        self.assertEqual(["no-version-constant"], rules(with_files(build_dot_gradle_dot_kts=build)))
+
+    def test_buildsrc_with_versions_fails(self):
+        self.assertEqual(["no-version-constant"], rules(with_files(buildSrc__src__main__kotlin__Deps_dot_kt='object Deps { const val koin = "io.insert-koin:koin-core:4.0.0" }\n')))
+
+    def test_the_settings_file_and_the_build_folder_are_not_looked_at(self):
+        files = with_files(settings_dot_gradle_dot_kts='plugins {\n    id("org.gradle.toolchains.foojay-resolver-convention") version "1.0.0"\n}\n',
+                           app__build__build_dot_gradle_dot_kts='dependencies { implementation("a:b:1") }\n')
+        self.assertEqual([], rules(files))
+
+    def test_the_single_file_hook_does_not_run_the_catalog_rules(self):
+        with app({"app/Foo.kt": "package a\nclass Foo\n"}) as folder:
+            self.assertEqual([], c.check(folder, only=Path(folder) / "app/Foo.kt"))
 
 
 class SanitizeTest(unittest.TestCase):
@@ -145,7 +224,7 @@ class PreviewRulesTest(unittest.TestCase):
     def test_a_preview_without_app_theme_fails_and_can_be_suppressed(self):
         bad = "package a\n@Preview\n@Composable\nprivate fun Preview() { Page() }\n"
         self.assertIn("preview-app-theme", rules({**GOOD, "app/src/main/java/a/P.kt": bad}))
-        self.assertEqual([], rules({**GOOD, "app/src/main/java/a/P.kt": bad.replace("@Preview", '@Suppress("PreviewAppTheme")\n@Preview')}))
+        self.assertEqual([], rules({**GOOD, "app/src/main/java/a/P.kt": bad.replace("@Preview", '// lint:ignore preview-app-theme: a bare preview\n@Preview')}))
 
     def test_a_private_helper_that_wraps_app_theme_counts_for_the_previews_that_call_it(self):
         helper = "package a\n@Composable\nprivate fun PreviewContent(state: S) {\n    AppTheme { Page(state) }\n}\n"
@@ -219,8 +298,8 @@ class CheckTest(unittest.TestCase):
             "app/src/test/java/a/XTest.kt": "package a\nprivate fun viewModel() = XViewModel()\nval a = viewModel()\n"}))
 
     def test_an_app_without_koin_or_koin_modules_fails(self):
-        self.assertEqual(["koin-required"], rules({"app/src/main/java/a/A.kt": "package a\nclass A\n"}))
-        self.assertEqual(["koin-required"], rules({"app/src/main/java/a/A.kt": "package a\nimport org.koin.dsl.module\nclass A\n"}))
+        self.assertEqual(["koin-required"], rules({"gradle/libs.versions.toml": CATALOG, "app/src/main/java/a/A.kt": "package a\nclass A\n"}))
+        self.assertEqual(["koin-required"], rules({"gradle/libs.versions.toml": CATALOG, "app/src/main/java/a/A.kt": "package a\nimport org.koin.dsl.module\nclass A\n"}))
 
     def test_koin_modules_file_holds_only_the_object(self):
         path = "app/src/main/java/com/example/app/di/KoinModules.kt"
@@ -281,7 +360,7 @@ class CheckTest(unittest.TestCase):
 
     def test_what_the_code_does_not_name_is_not_found(self):
         for text in ("val x = JSONArray()\n", "fun f() = userID\n", "override fun getURL() = 1\n", "val limit = MAX_COUNT\n",
-                     'fun `parses a URL`() {}\n', "@Suppress(\"AcronymNaming\")\nval userID = 1\n", "// val userID = 1\n",
+                     'fun `parses a URL`() {}\n', "// lint:ignore acronym-naming: the API names it so\nval userID = 1\n", "// val userID = 1\n",
                      "fun f(dispatcher: CoroutineDispatcher) = Dispatchers.IO\n"):
             self.assertEqual([], rules({**GOOD, "app/src/main/java/a/A.kt": "package a\n" + text}), text)
 
@@ -343,22 +422,29 @@ class ClockInComposableTest(unittest.TestCase):
     def test_a_mention_in_a_comment_or_a_string_is_not_a_read(self):
         self.assertNotIn("clock-in-composable", rules(composable('    // LocalDate.now() is read in the ViewModel\n    Text("LocalDate.now()")')))
 
-    def test_the_suppression_on_the_line_or_the_one_before_allows_it(self):
-        self.assertNotIn("clock-in-composable", rules(composable(
-            '    // A ticking relative time\n    @Suppress("ClockInComposable")\n    val now = System.currentTimeMillis()')))
-        self.assertNotIn("clock-in-composable", rules(composable(
-            '    val now = System.currentTimeMillis() // @Suppress("ClockInComposable")')))
+    IGNORE = "lint:ignore clock-in-composable: a ticking relative time"
 
-    def test_the_suppression_on_the_function_covers_every_read_in_it(self):
-        header = '@Suppress("ClockInComposable")\n@Composable\nfun Ticker()'
+    def test_the_ignore_on_the_line_or_the_one_before_allows_it(self):
+        self.assertNotIn("clock-in-composable", rules(composable(f"    // {self.IGNORE}\n    val now = System.currentTimeMillis()")))
+        self.assertNotIn("clock-in-composable", rules(composable(f"    val now = System.currentTimeMillis() // {self.IGNORE}")))
+
+    def test_the_ignore_above_the_function_covers_every_read_in_it(self):
+        header = f"// {self.IGNORE}\n@Composable\nfun Ticker()"
         self.assertNotIn("clock-in-composable", rules(composable(
             "    var now = System.currentTimeMillis()\n    now = System.currentTimeMillis()", header)))
-        header = '// The clock is the point of this one\n@Composable\n@Suppress("ClockInComposable")\nfun Ticker()'
+        header = f"// {self.IGNORE}\n@Composable\n@Stable\nfun Ticker()"
         self.assertNotIn("clock-in-composable", rules(composable("    val now = System.currentTimeMillis()", header)))
 
-    def test_a_suppression_two_lines_before_does_not_cover_it(self):
-        self.assertIn("clock-in-composable", rules(composable(
-            '    @Suppress("ClockInComposable")\n    val a = 1\n    val now = System.currentTimeMillis()')))
+    def test_an_ignore_after_the_read_or_in_another_function_does_not_cover_it(self):
+        self.assertIn("clock-in-composable", rules(composable(f"    val now = System.currentTimeMillis()\n    // {self.IGNORE}\n    val a = 1")))
+        other = f"// {self.IGNORE}\n@Composable\nfun Other() {{\n}}\n\n@Composable\nfun Ticker() {{\n    val now = System.currentTimeMillis()\n}}\n"
+        self.assertIn("clock-in-composable", rules({"app/src/main/kotlin/com/example/app/ui/Page.kt": "package a\n\n" + other}))
+
+    def test_an_ignore_without_a_reason_or_for_an_unknown_rule_silences_nothing_and_is_found(self):
+        for comment in ("// lint:ignore clock-in-composable", "// lint:ignore clock-in-compose: why"):
+            found = set(rules(composable(f"    {comment}\n    val now = System.currentTimeMillis()"))) - {"koin-required", "catalog-missing"}
+            self.assertEqual({"IGNORE-1", "clock-in-composable"}, found, comment)
+
 
     def test_tests_are_not_checked(self):
         files = {"app/src/test/kotlin/com/example/app/ui/PageTest.kt":
@@ -391,5 +477,5 @@ class UnseededRandomInPreviewTest(unittest.TestCase):
         self.assertNotIn("unseeded-random-in-preview", rules({"app/src/main/kotlin/a/Game.kt":
                                                                "package a\n\nclass Game { val x = Random.nextInt() }\n"}))
 
-    def test_the_suppression_allows_it(self):
-        self.assertFalse(self.found('    @Suppress("UnseededRandomInPreview")\n    val x = Random.nextInt()'))
+    def test_the_ignore_allows_it(self):
+        self.assertFalse(self.found("    // lint:ignore unseeded-random-in-preview: the point of this one\n    val x = Random.nextInt()"))

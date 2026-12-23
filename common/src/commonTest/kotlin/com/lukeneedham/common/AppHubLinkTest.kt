@@ -6,6 +6,6 @@ import kotlin.test.assertEquals
 class AppHubLinkTest {
     @Test
     fun linksToTheAppPageById() {
-        assertEquals("https://www.lukeneedham.com/apphub/app/android-dock", appHubUrl("android-dock"))
+        assertEquals("https://www.lukeneedham.com/applink/apphub/app/android-dock", appHubUrl("android-dock"))
     }
 }

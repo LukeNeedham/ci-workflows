@@ -1,0 +1,12 @@
+{
+  "type": "llm",
+  "session": "https://claude.ai/code/session_011Hqj25mzvVzJEWJQQjFWYF",
+  "description": "The Logs, Crashes and Network debug pages used text buttons (Copy, Refresh, Clear, Deselect) in their toolbar, against the convention that toolbar actions are icon buttons. They now use a new `DebugIconButton` (48dp touch target, `contentDescription` for TalkBack) with copy, refresh, delete and close icons, and the back arrow uses the same component. The text buttons inside the crash and network cards stay, as they are not in a toolbar.",
+  "testing": [
+    "Open the debug page of an app that uses the common library, then open Logs.",
+    "Check that the toolbar shows only icons: copy, refresh and delete, with no words.",
+    "Long press a line and drag to select some lines, and check that a close icon appears; tap it and check that the selection is cleared.",
+    "Tap the copy icon with and without a selection, and check that the lines are copied.",
+    "Open Crashes and Network, and check that their toolbars show only icons (delete, and refresh on Network) that still work."
+  ]
+}

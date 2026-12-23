@@ -112,7 +112,7 @@ def render(repo, pr, app_id, data, problem, build, previews=None, screenshots=No
     markdown blocks (with their markers) or None."""
     parts = []
     if app_id:
-        link = f"📦 [Open in AppHub](https://www.lukeneedham.com/apphub/pr/{app_id}/{pr})"
+        link = f"📦 [Open in AppHub](https://www.lukeneedham.com/applink/apphub/pr/{app_id}/{pr})"
         parts.append(f"{APPHUB_START}\n{link}\n{APPHUB_END}")
     if problem:
         parts.append(f"{PROBLEM_START}\n## ⚠️ This description cannot be made\n\n{problem}\n\n"

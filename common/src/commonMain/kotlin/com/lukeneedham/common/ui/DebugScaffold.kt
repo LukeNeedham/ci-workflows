@@ -1,8 +1,6 @@
 package com.lukeneedham.common.ui
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -18,14 +16,11 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.lukeneedham.common.resources.Res
 import com.lukeneedham.common.resources.ic_back
-import org.jetbrains.compose.resources.painterResource
 
 /**
  * The top bar and back arrow shared by the debug pages. [content] gets the space under the bar as
@@ -50,18 +45,7 @@ internal fun DebugScaffold(
             modifier = Modifier.fillMaxWidth().sizeIn(minHeight = 56.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(
-                modifier = Modifier
-                    .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
-                    .clickable(role = Role.Button, onClick = onBack),
-                contentAlignment = Alignment.Center,
-            ) {
-                Image(
-                    painter = painterResource(Res.drawable.ic_back),
-                    contentDescription = "Back",
-                    colorFilter = ColorFilter.tint(theme.onBackground),
-                )
-            }
+            DebugIconButton(icon = Res.drawable.ic_back, description = "Back", onClick = onBack)
             DebugText(
                 text = title,
                 modifier = Modifier.weight(1f).padding(start = 8.dp),

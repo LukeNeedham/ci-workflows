@@ -34,6 +34,11 @@ without this repo. Today: [`networking-setup`](../skills/networking-setup/SKILL.
 permission, the client and the network log, for apps that make network calls ([networking.md](networking.md)). A new app
 does not have what an optional skill adds.
 
+## Skills for this repo's own work
+
+`skills/` is what apps get. A skill for working **in this repo** is in `.claude/skills/` instead, is never synced and an app never sees it. Today:
+[`update-apps-common`](../.claude/skills/update-apps-common/SKILL.md), the library release and the update of every app ([consuming-apps.md](consuming-apps.md)).
+
 ## Changing the conventions
 
 Edit the docs **and** `skills/lukeneedham-conventions/SKILL.md` in the same PR: the skill is the short

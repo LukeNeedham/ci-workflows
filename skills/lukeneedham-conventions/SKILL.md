@@ -16,7 +16,7 @@ The long guides are in that repo's `docs/`: `new-app.md` (read first when starti
 below are enough.
 
 ## Project
-- Kotlin only, Gradle Kotlin DSL, Gradle wrapper. **Every** dependency and plugin is in the version catalog (`gradle/libs.versions.toml`) and used as `libs.…`: never an inline version string, never `buildSrc`.
+- Kotlin only, Gradle Kotlin DSL, Gradle wrapper. **Every** dependency and plugin is in the version catalog (`gradle/libs.versions.toml`) and used as `libs.…`: never an inline version string, never `buildSrc`. The `conventions` job checks it (`catalog-*`, `no-inline-dependency`, `no-inline-plugin`, `no-version-constant`): a plugin is `alias(libs.plugins.x)`, never `id("...")`, a library has `version.ref`, and `common` is a `[versions]` entry plus the library `common = { module = "com.lukeneedham:common", version.ref = "common" }`.
 - Package `com.lukeneedham.<app>` for both `namespace` and `applicationId`. App module is `:app`.
 - AGP 8.13.2, Kotlin 2.2.21, Gradle 8.14.3 (bump together); `compileSdk`/`targetSdk` 36; `minSdk` 23+; JDK 17.
 - **Commit a debug keystore** at `app/debug.keystore` (alias `androiddebugkey`, password `android`) and
@@ -45,10 +45,13 @@ below are enough.
 - A PR that changes no Android source file (only `docs/`, `.claude/`, or Markdown outside a `src/` folder) is not built, so it has no APK and no AppHub comment from CI.
 - CI's own commits (generated screenshots, icon and README) are pushed with the owner's `GENERATED_COMMIT_TOKEN` when the app has it, and are not built again.
 - Debug mode always comes from `BuildConfig.DEBUG`.
-- Open a PR for completed work. Paste the PR's **AppHub link** (`https://www.lukeneedham.com/apphub/pr/<id>/<number>`,
+- **A PR that conflicts with `main` gets no CI at all** (GitHub does not run `pull_request` workflows for it), so a "green" check suite can mean nothing ran. A PR is
+  green only when `build` and `conventions` ran and passed and the PR is mergeable; a skipped placeholder check is not a pass. A red `conflicts` status
+  (`docs/pr-conflicts.md`) means: merge `main` into the branch (never rebase) and push.
+- Open a PR for completed work. Paste the PR's **AppHub link** (`https://www.lukeneedham.com/applink/apphub/pr/<id>/<number>`,
   also at the top of the PR description, which CI generates; `<id>` is the app's AppHub id, written in the managed block of its `CLAUDE.md`, never the repo name) into the chat as soon as the PR is open, without waiting for the build, and not the
   APK download link. Always write it as its own line, never inside a sentence, as a markdown link that starts with
-  the 📦 emoji: `📦 [Open in AppHub](https://www.lukeneedham.com/apphub/pr/<id>/<number>)`. CI puts the same line at the very top of the PR description (generated from `PRs/<branch>/pr.json`,
+  the 📦 emoji: `📦 [Open in AppHub](https://www.lukeneedham.com/applink/apphub/pr/<id>/<number>)`. CI puts the same line at the very top of the PR description (generated from `PRs/<branch>/pr.json`,
   `docs/pr-description.md`): **never write or edit the PR description by hand**, it is overwritten on every push and build. Commit
   `PRs/<branch>/pr.json` (`session` link, `description` and `testing`: a list of steps, without numbers, for a manual tester, assuming the updated app is installed; when the change changes, edit only the steps that changed and keep the others word for word, because AppHub remembers a tick by the step's exact text) instead.
 - **Claude Code hooks block some edits** (`.claude/hooks/`, synced): an edit of a source file until this skill has been read in the session; of a generated or
@@ -103,7 +106,7 @@ below are enough.
   Koin/ViewModel, **a preview for every public or `internal` composable**, however short) and one public composable per file named after it (`CMP-1`).
   A bottom sheet is only ever used inside an `XSheet` composable that puts an `XSheetContent` (own file, own preview, stateless,
   no sheet in it) in the sheet (`SHEET-1`..`5`).
-  An exception needs `// lint:ignore RULE-ID: reason` on the line or above it, and a reason.
+  An exception, of any rule of the check (`PRV-7`, `acronym-naming`, ...), needs `// lint:ignore RULE: reason` on the line or above it, and a reason; `@Suppress` does not silence the check.
 - **Only an `XPage` requests a ViewModel.** `Root` is the root composable, not a page, and holds none: a state-driven `Root`
   (loading, a missing permission, the setup) holds a **`RootCoordinator`** instead, a plain class registered with `single { }`
   and obtained with `koinInject()` (`docs/app-shell.md`).
@@ -215,6 +218,7 @@ below are enough.
   are icons with a `contentDescription` from `strings.xml`, the main action of a page that adds something is a floating action button, and Save is a filled
   button below the form. Text buttons are fine in a dialog, a sheet, a form or a card, and by default an icon button is preferred wherever an icon says it
   clearly. This is the default: an app can overrule it in its own `CLAUDE.md` (outside the managed block), and the app's own preference wins (`docs/app-conventions.md#toolbar-actions-are-icon-buttons`).
+- **Deep links** are always `https://www.lukeneedham.com/applink/<app>/<path>` (`<app>` is the AppHub id), an `autoVerify` `VIEW` filter with `pathPrefix="/applink/<app>/"`, and the app listed in `assetlinks.json` of the `PersonalWebsite` repo; never a custom scheme, except a redirect URI that a third party owns (`docs/app-conventions.md#deep-links`).
 - **Release builds are minified** (`isMinifyEnabled = true`, `isShrinkResources = true`) with keep rules.
 
 ## Shared library (`com.lukeneedham:common`)

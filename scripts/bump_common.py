@@ -31,6 +31,7 @@ import urllib.request
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import common_migration
 from automerge import BUMP_BRANCH
 from library_release import TAG_PREFIX, git as local_git, latest_version
 from pr_description import write_ci_file
@@ -136,7 +137,24 @@ def pr_body(current, version):
     )
 
 
-def bump_remote(app, version, token, dry_run, work, force=False):
+def migration_note(app, current, version, token, dry_run, releases, breaking):
+    """What happens to the migration issue of [app] (common_migration.py), as text to add to its line: a breaking release gets the app
+    one issue that aims at the newest version, and an app that has caught up has it closed. An issue that cannot be made (the token has
+    no Issues permission on the repo) is said, and does not stop the others."""
+    repo = app["repo"]
+    if dry_run:
+        return f"; would {'open or update' if breaking else 'close'} its migration issue"
+    call = lambda method, path, body=None: api(token, method, path, body)  # noqa: E731
+    try:
+        if breaking:
+            return "; " + common_migration.ensure_issue(call, repo, current, version, releases)
+        closed = common_migration.close_issues(call, repo, version)
+        return f"; {closed}" if closed else ""
+    except RuntimeError as e:
+        return f"; COULD NOT UPDATE ITS MIGRATION ISSUE ({e}): the token needs the Issues permission on the app's repo (docs/sync.md)"
+
+
+def bump_remote(app, version, token, dry_run, work, force=False, releases=None):
     """Bumps one app on GitHub. Returns a one-line result."""
     repo = app["repo"]
     base = os.environ.get("SYNC_GIT_BASE", "https://github.com")
@@ -153,13 +171,17 @@ def bump_remote(app, version, token, dry_run, work, force=False):
     current = versions.pop()
     ok, why = decide(current, version, force)
     if not ok:
-        return f"{repo}: {why}" if why.startswith("already") else f"{repo}: NEEDS A PERSON, {why}"
+        if why.startswith("already"):
+            return f"{repo}: {why}" + migration_note(app, current, version, token, dry_run, releases, breaking=False)
+        return f"{repo}: NEEDS A PERSON, {why}" + migration_note(app, current, version, token, dry_run, releases, breaking=True)
+    # an app that is on the newest major has done its migration, so an issue that asks for it is closed
+    note = migration_note(app, current, version, token, dry_run, releases, breaking=False)
     git(checkout, "checkout", "--quiet", "-B", BUMP_BRANCH)
     changed = set_version(checkout, version)
     if not changed:
         return f"{repo}: NEEDS A PERSON, could not change the version in {found[0][0]}"
     if dry_run:
-        return f"{repo}: would bump {current} to {version} in {', '.join(changed)}"
+        return f"{repo}: would bump {current} to {version} in {', '.join(changed)}" + note
     # The PR is one of CI's (`type` ci in its PRs/<branch>/pr.json): the description is generated from this file like any other
     write_ci_file(checkout, BUMP_BRANCH, pr_body(current, version))
     git(checkout, "add", "-A")
@@ -171,9 +193,9 @@ def bump_remote(app, version, token, dry_run, work, force=False):
     open_prs = api(token, "GET", f"/repos/{repo}/pulls?state=open&head={owner}:{BUMP_BRANCH}")
     if open_prs:
         api(token, "PATCH", f"/repos/{repo}/pulls/{open_prs[0]['number']}", {"title": title, "body": pr_body(current, version)})
-        return f"{repo}: updated {open_prs[0]['html_url']}"
+        return f"{repo}: updated {open_prs[0]['html_url']}" + note
     created = api(token, "POST", f"/repos/{repo}/pulls", {"title": title, "head": BUMP_BRANCH, "base": default, "body": pr_body(current, version)})
-    return f"{repo}: opened {created['html_url']}"
+    return f"{repo}: opened {created['html_url']}" + note
 
 
 def main():
@@ -200,13 +222,20 @@ def main():
         if not apps:
             sys.exit(f"No app that uses the library in apps.json matches {args.apps}")
 
+    releases = []
+    if token and not args.dry_run:
+        try:  # the notes of the releases hold the breaking changes that a migration issue lists
+            releases = api(token, "GET", common_migration.RELEASES) or []
+        except RuntimeError as e:
+            print(f"::warning::Could not read the releases of this repo, so a migration issue lists no breaking changes: {e}")
+
     failures = 0
     lines = []
     work = tempfile.mkdtemp(prefix="bump_common_")
     try:
         for app in apps:
             try:
-                lines.append(bump_remote(app, version, token, args.dry_run, work, args.force))
+                lines.append(bump_remote(app, version, token, args.dry_run, work, args.force, releases))
             except Exception as e:  # one broken app must not stop the others
                 failures += 1
                 lines.append(f"{app['repo']}: FAILED {e}")

@@ -60,9 +60,9 @@ class SkipReasonTest(unittest.TestCase):
         self.assertIn("automerge", self.reason(pr(), {**CI, "automerge": False}))
         self.assertIn("automerge", self.reason(pr(), {"type": "ci", "description": "x"}))
 
-    def test_a_pr_that_is_no_ci_pr_cannot_say_automerge(self):
-        self.assertIn("only a PR of type", self.reason(pr(), {"type": "llm", "automerge": True, "description": "x", "testing": ["Do it."],
-                                                              "session": "https://claude.ai/code/session_x"}))
+    def test_an_llm_pr_may_say_automerge(self):
+        self.assertIsNone(self.reason(pr(), {"type": "llm", "automerge": True, "description": "x", "testing": ["Do it."],
+                                             "session": "https://claude.ai/code/session_x"}))
 
     def test_a_pr_without_a_good_file_is_left_alone_with_the_reason(self):
         self.assertIn("is missing", a.skip_reason(pr(), "o/r", *a.parse_file(None, "b")))

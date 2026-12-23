@@ -1,0 +1,10 @@
+{
+  "type": "llm",
+  "session": "https://claude.ai/code/session_011Hqj27eEeSTHwkwy2xhgJc",
+  "description": "Cleanup after #132, now that every `kmp` app uses `// lint:ignore RULE: reason` and none uses `@Suppress` for the conventions rules.\n\n- **One place applies the ignores.** `checks/structure/` no longer filters violations itself (`Context.apply_ignores` and the `ignore=` flag are gone): `checks/conventions.py` applies the comments once, to every rule (`checks/ignores.py`). The structure tests now go through `conventions.check`, as the CI job and the hook do.\n- `acronym_rule`, `clock_and_random_rules` and `preview_rules` lose their `raw` parameter, which only read the old `@Suppress` lines.\n- `checks/ignores.py` imports the scanner at the top: the circular import with `checks/structure/model.py` is gone.\n- The sentence \"`@Suppress` does nothing here\" in `docs/conventions-check.md` and the test that `@Suppress` no longer silences are removed; the skill keeps its one line, so Claude does not reach for `@Suppress` out of habit.\n\nNo behaviour changes: the same violations are reported and silenced as before.",
+  "testing": [
+    "Run `python3 -m unittest discover -s tests` in ci-workflows: all the tests pass.",
+    "Run `python3 scripts/check_conventions.py path/to/app` on an app: the same violations and warnings as before this PR.",
+    "Put `// lint:ignore PRV-7: a reason` above a composable that has no preview, and `// lint:ignore acronym-naming: a reason` above `val userID = 1`, and run the check again: both violations are gone."
+  ]
+}

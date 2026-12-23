@@ -65,11 +65,15 @@ app/src/main/kotlin/com/lukeneedham/<name>/
   its 450 KB), `LayoutReport` (`showLayoutReport`) and Chrome's remote debugging. `view` is what the app draws.
 - **`WebViewScreen`** is the screen of **every wrapper**, also the library's: `setContent { WebViewScreen(host) }`. It draws `host.view` clear of the
   system bars and the keyboard, follows the activity's lifecycle and Back (the sheet, the debug pages, the inspector, then the page's history,
-  then the app), and, **only when the host is made with `debug = true`**, a small gear over the page. The gear opens a sheet with the
+  then the app), and, **only when the host is made with `debug = true`**, a debug button over the page. The button opens a sheet with the
   library's debug pages (`DebugPage` and the logs, crashes and network pages, drawn over the page, which keeps running under them), the
   inspector and the layout report. Release builds draw the page and nothing else. The debug pages take the app's colours as `theme`
-  (a `DebugTheme`); `layoutSelectors` and `layoutScript` add a site's own values to the layout report; `gearModifier` moves the gear where
-  the page has nothing.
+  (a `DebugTheme`); `layoutSelectors` and `layoutScript` add a site's own values to the layout report.
+  **The button is the app's, and the library has none of its own**: `debugButton` is a required argument of `WebViewScreen`, a
+  `@Composable BoxScope.(onClick) -> Unit` that draws the whole button (look, size, icon and position, with `Modifier.align(...)` and padding
+  over the page, clear of the system bars). The library only decides what a click does, and hands it over as `onClick`. Every wrapper has its
+  own `DebugButton.kt` (`AppDebugButton`; the scaffold has a small translucent gear in the top left corner to start from), put where the page has
+  nothing or over a quiet part of its header; say in a comment which part of the page it is placed against, as the offsets are tuned to one phone.
 - **`AdBlockingWebViewClient`** is its `WebViewClient`. It keeps the pages of the URL's host (and
   its subdomains), over https, in the app; opens every other link in the browser; answers requests to known ad hosts with nothing
   (`AdBlocker.isAdHost`); injects the script that hides the usual ad containers and any empty bar left at the bottom where an ad slot was

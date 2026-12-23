@@ -43,7 +43,7 @@ class RenderTest(unittest.TestCase):
 
     def test_a_good_description_has_the_link_text_session_and_build(self):
         body = p.render("o/r", "5", "app", {"type": "llm", "session": LINK, "description": "Does a thing.", "testing": ["Do it."]}, None, self.build)
-        self.assertEqual("<!-- apphub-link -->\n📦 [Open in AppHub](https://www.lukeneedham.com/apphub/pr/app/5)\n<!-- /apphub-link -->",
+        self.assertEqual("<!-- apphub-link -->\n📦 [Open in AppHub](https://www.lukeneedham.com/applink/apphub/pr/app/5)\n<!-- /apphub-link -->",
                          p.extract_block(body, p.APPHUB_START, p.APPHUB_END))
         self.assertTrue(body.startswith(p.APPHUB_START))
         self.assertEqual("<!-- description -->\nDoes a thing.\n<!-- /description -->", p.extract_block(body, p.TEXT_START, p.TEXT_END))
@@ -411,11 +411,11 @@ class TypeTest(unittest.TestCase):
         _, problem = p.parse_file(json.dumps({"type": "llm", "description": "x", "testing": ["Do it."]}), "b")
         self.assertIn("`session`", problem)
 
-    def test_only_a_ci_pr_may_ask_to_be_merged(self):
+    def test_a_ci_or_llm_pr_may_ask_to_be_merged(self):
         ok = json.dumps({"type": "ci", "automerge": True, "description": "x"})
         self.assertTrue(p.parse_file(ok, "b")[0]["automerge"])
-        _, problem = p.parse_file(json.dumps({"type": "llm", "automerge": True, "session": LINK, "description": "x", "testing": ["Do it."]}), "b")
-        self.assertIn("only a PR of type `ci`", problem)
+        llm = json.dumps({"type": "llm", "automerge": True, "session": LINK, "description": "x", "testing": ["Do it."]})
+        self.assertEqual((True, None), (p.parse_file(llm, "b")[0]["automerge"], p.parse_file(llm, "b")[1]))
         _, problem = p.parse_file(json.dumps({"type": "ci", "automerge": "yes", "description": "x"}), "b")
         self.assertIn("true or false", problem)
 
