@@ -286,6 +286,22 @@ Text buttons are fine elsewhere (a dialog, a sheet, a form, a card), and **by de
 it clearly. This is a default: **an app can overrule it in its own `CLAUDE.md`** (outside the managed block), and the app's own
 preference then wins, as with every default on this page.
 
+## Deep links
+
+Every link that opens an app is an https link of the form **`https://www.lukeneedham.com/applink/<app>/<whatever the app wants>`**, where `<app>` is the
+app's AppHub `id` (the `id` of its entry in `apps.json`, which survives renames of the repo and the package): `/applink/apphub/pr/<id>/<number>`,
+`/applink/wallet/ticket/<uuid>`. An https link, not a custom scheme, because calendars and chats only make `http(s)` links tappable, and a
+link that is opened without the app installed lands on the site instead of failing.
+
+- **Manifest**: a `VIEW` intent filter with `android:autoVerify="true"`, categories `DEFAULT` and `BROWSABLE`, scheme `https`, host `www.lukeneedham.com`
+  and `android:pathPrefix="/applink/<app>/"`. `MainActivity` handles the intent in `onCreate` and `onNewIntent` and hands `Root` the parsed link; the
+  parsing is in a plain class with a unit test, and an unknown or malformed link is ignored.
+- **Verification**: Android opens the link in the app without asking only when `https://www.lukeneedham.com/.well-known/assetlinks.json` lists the app's
+  package and the SHA-256 fingerprint of its signing key. That file is `public/.well-known/assetlinks.json` in the `PersonalWebsite` repo: add the app there
+  when it gets its first deep link.
+- **Not covered**: a redirect URI that a third party owns (Bar's `bikemode://spotify`, registered with Spotify) keeps its custom scheme.
+- **Moving a link**: keep a filter and a parser for the old form for a while, because links that were already pasted into PRs, chats and calendars still point at it.
+
 ## Release builds
 
 Release builds enable minification: `isMinifyEnabled = true` (and `isShrinkResources = true`) in the
