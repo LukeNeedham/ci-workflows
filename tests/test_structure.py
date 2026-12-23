@@ -86,6 +86,11 @@ CLEAN = {
 }
 
 
+def structure_violations(app_dir):
+    """The violations of the structure rules (and of the lint:ignore comments) in the app, as the CI job reports them: through checks/conventions.py."""
+    return [v for v in conventions.check(app_dir) if v.rule in lc.all_rules()]
+
+
 def lint_app(extra=None, remove=(), outside=None):
     """The violations of a temporary app: CLEAN with [extra] files added or replaced (None removes), and [outside]
     files given by their path from the app root."""
@@ -100,7 +105,7 @@ def lint_app(extra=None, remove=(), outside=None):
             target = Path(tmp) / path
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_text(textwrap.dedent(text).lstrip("\n"))
-        return [v for v in lc.lint(tmp) if v.rule != "TOP-1"]  # the top-level function rule has tests of its own, at the end
+        return [v for v in structure_violations(tmp) if v.rule != "TOP-1"]  # the top-level function rule has tests of its own, at the end
 
 
 def rules(violations):
@@ -764,7 +769,7 @@ class TopLevelFunctionTest(unittest.TestCase):
             target = Path(tmp) / name
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_text("package com.x\n\n" + text)
-            return [v for v in lc.lint(tmp) if v.rule == "TOP-1"]
+            return [v for v in structure_violations(tmp) if v.rule == "TOP-1"]
 
     def test_a_plain_or_private_top_level_function_fails(self):
         self.assertEqual(1, len(self.found("fun resolveIndex(days: List<Int>): Int = 0\n")))
