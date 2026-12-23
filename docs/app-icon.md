@@ -24,6 +24,10 @@ session**: if the foreground is still the diamond, Claude designs the real icon 
 foreground vector and the `ic_launcher_background` colour) in that session's PR, or offers to and asks what it should show when
 that is not clear yet. It says nothing once the icon is the app's own. It never touches `app-icon.png`: CI renders that.
 
+The instruction is advice, so it is also enforced: the `check_app_icon.py` hook ([hooks-and-checks.md](hooks-and-checks.md)) of a `kmp` or `webview` app blocks a
+`git push` while a `ic_launcher_foreground.xml` under `app/src/*/res/drawable*/` still holds the placeholder path. It is a hook only, with no CI job: a PR that does not
+come from a Claude Code session is not stopped, and an app without a launcher icon file passes.
+
 ## The AppHub icon in the library
 
 The debug page's "Open in AppHub" button shows AppHub's icon, which is a **copy** of `app-icon.png` from the root of `LukeNeedham/AppHub`,

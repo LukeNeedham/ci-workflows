@@ -151,7 +151,7 @@ class TheHooksAreThinWrappers(unittest.TestCase):
             root = Path(d)
             shutil.copytree(Path(__file__).resolve().parent.parent / "checks", root / "checks", ignore=shutil.ignore_patterns("__pycache__"))
             shutil.copytree(Path(__file__).resolve().parent.parent / "hooks", root / "hooks", ignore=shutil.ignore_patterns("__pycache__"))
-            for name in ("block_generated.py", "check_pr_json.py", "check_conventions.py"):
+            for name in ("block_generated.py", "check_pr_json.py", "check_conventions.py", "check_app_icon.py"):
                 subprocess.run([sys.executable, str(root / "hooks" / name)], input="{}", capture_output=True, text=True)
             subprocess.run([sys.executable, str(root / "hooks" / "require_conventions.py"), "--skill", "s", "--ext", ".kt"], input="{}", capture_output=True, text=True)
             self.assertEqual([], list(root.rglob("__pycache__")))

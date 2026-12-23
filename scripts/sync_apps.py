@@ -66,14 +66,14 @@ STACKS = {
     # Kotlin Multiplatform: an Android app that also builds for iOS and the web. The skill it reads first is
     # lukeneedham-conventions; the others are optional (networking-setup)
     "kmp": {"skills": ["lukeneedham-conventions", "networking-setup"], "callers": "", "caller_files": CALLERS,
-            "conventions": "lukeneedham-conventions", "source_ext": ".kt,.kts"},
+            "conventions": "lukeneedham-conventions", "source_ext": ".kt,.kts", "app_icon": True},
     # A Next.js website: no Android app, no APK, no Gradle (docs/next-js-app.md)
     "next-js": {"skills": ["next-js-conventions"], "callers": "next-js", "caller_files": NEXT_JS_CALLERS,
                 "conventions": "next-js-conventions", "source_ext": ".ts,.tsx,.css"},
     # An Android app that is one WebView around a web page, such as the Krillion wrapper (docs/webview-app.md). It builds, releases and
     # is listed in AppHub like a kmp app, but follows none of the architecture of one: no shell, no screenshots, no conventions check
     "webview": {"skills": ["webview-conventions"], "callers": "webview", "caller_files": WEBVIEW_CALLERS,
-                "conventions": "webview-conventions", "source_ext": ".kt,.kts", "android": True},
+                "conventions": "webview-conventions", "source_ext": ".kt,.kts", "android": True, "app_icon": True},
     # A disposable web app (docs/web-toy-app.md): whatever architecture it likes, no checks, only a PR and its preview. It gets no
     # conventions hook: its skill is short and says there is nothing to follow
     "web-toy": {"skills": ["web-toy-conventions"], "callers": "web-toy", "caller_files": WEB_TOY_CALLERS,
@@ -180,6 +180,8 @@ def stack_hooks(stack):
         ("hooks/check_pr_json.py", "PreToolUse", "Bash", ""),
         ("hooks/check_pr_json.py", "Stop", None, ""),
     ]
+    if config.get("app_icon"):
+        hooks.append(("hooks/check_app_icon.py", "PreToolUse", "Bash", ""))
     if stack == "kmp":
         hooks.append(("hooks/check_conventions.py", "PostToolUse", "Edit|Write|MultiEdit", ""))
     return hooks
@@ -243,7 +245,7 @@ def sync_hooks(app_dir, stack, tools=TOOLS):
 
 
 # Every script the sync has ever put in .claude/hooks/: an entry that runs one is the sync's, and is replaced
-KNOWN_HOOK_SOURCES = [(f"hooks/{name}",) for name in ("require_conventions.py", "block_generated.py", "check_pr_json.py", "check_conventions.py")]
+KNOWN_HOOK_SOURCES = [(f"hooks/{name}",) for name in ("require_conventions.py", "block_generated.py", "check_pr_json.py", "check_conventions.py", "check_app_icon.py")]
 
 
 def claude_block(stack, app_id=None):
