@@ -414,10 +414,10 @@ class IconCheck(unittest.TestCase):
     def test_android_apps_check_for_the_placeholder_icon_at_session_start(self):
         for stack in ("kmp", "webview"):
             block = s.claude_block(stack)
-            self.assertIn("M54,30L78,54L54,78L30,54Z", block, stack)
+            self.assertIn(".claude/icon-template/", block, stack)
             self.assertIn("start of every session", block, stack)
         for stack in ("next-js", "web-toy"):
-            self.assertNotIn("M54,30L78,54L54,78L30,54Z", s.claude_block(stack), stack)
+            self.assertNotIn(".claude/icon-template/", s.claude_block(stack), stack)
 
 
 class NewStacks(unittest.TestCase):
