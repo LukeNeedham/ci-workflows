@@ -52,9 +52,9 @@ PR_TITLE = "Sync from ci-workflows"
 # The Actions secret of every app that holds the token which pushes the files CI generates
 COMMIT_TOKEN_SECRET = "GENERATED_COMMIT_TOKEN"
 # Every kmp app gets every caller. The release one fails with a clear message if the app is not set up for releases
-CALLERS = ["trigger_on_pull_request.yml", "build_main.yml", "delete_prereleases.yml", "release.yml"]
+CALLERS = ["trigger_on_pull_request.yml", "build_main.yml", "delete_prereleases.yml", "release.yml", "pr_conflicts.yml"]
 NEXT_JS_CALLERS = ["web_pr.yml"]
-# A WebView wrapper builds like a kmp app, so it gets the same four callers; its pull request caller is its own (callers/webview/), as it
+# A WebView wrapper builds like a kmp app, so it gets the same callers; its pull request caller is its own (callers/webview/), as it
 # tells the shared workflow which stack it is, and the other three are the ones of every Android app
 WEBVIEW_CALLERS = CALLERS
 # A web toy only needs the preview of its PR: one caller, which calls the workflow of toys (callers/web-toy/)
