@@ -37,6 +37,15 @@ class BlockGenerated(unittest.TestCase):
         self.assertIsNotNone(self.blocked("Bash", command="gh api -X PATCH repos/o/r/pulls/3 -f body=x"))
         self.assertIsNone(self.blocked("Bash", command='gh api repos/o/r/pulls -f title=t -f head=h -f base=main -f body=short'))
         self.assertIsNone(self.blocked("Bash", command="git status"))
+        # Setting the state together with a field that writes the description is still a hand edit
+        self.assertIsNotNone(self.blocked("Bash", command="gh api -X PATCH repos/o/r/pulls/3 -f state=closed -f body=x"))
+        self.assertIsNotNone(self.blocked("Bash", command="gh api -X PATCH repos/o/r/pulls/3 -f title=x"))
+        self.assertIsNotNone(self.blocked("Bash", command="gh api -X PATCH repos/o/r/pulls/3 --input pr.json"))
+        self.assertIsNotNone(self.blocked("Bash", command="gh pr close 3 && gh api -X PATCH repos/o/r/pulls/3 -f body=x"))
+
+    def test_closing_or_reopening_a_pr_is_allowed(self):
+        self.assertIsNone(self.blocked("Bash", command="gh api -X PATCH repos/o/r/pulls/3 -f state=closed"))
+        self.assertIsNone(self.blocked("Bash", command="gh api repos/o/r/pulls/3 -X PATCH -f state=open --jq .state"))
 
 
 class CheckPrJson(unittest.TestCase):

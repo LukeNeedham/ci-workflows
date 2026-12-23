@@ -1,0 +1,9 @@
+{
+  "type": "llm",
+  "session": "https://claude.ai/code/session_011Hqj26YfWQnVfoB3S1sv94",
+  "description": "Claude can close and reopen a pull request again, and still cannot write its description.\n\n`block_generated.py` refused every API `PATCH` of a pull request, because that is how a description is edited by hand. Closing a PR is the same call with `state=closed`, so it was refused too.\n\n- `checks/generated.py`: a `gh api` `PATCH` of a pull request that sets `state=closed` or `state=open` is let through, unless the command also has `body`, `title`, `base` or `--input` in it. `gh pr edit`, and anything that writes a field of the description, is still blocked.\n- `tests/test_hook_guards.py`: closing and reopening pass; closing together with a body, a title change, `--input` and a chained `gh pr` command are still blocked.\n- A sentence in `docs/sync.md`.\n\nThe hooks reach each app through the sync PR, so it takes effect in an app once that has merged.",
+  "testing": [
+    "Run `python3 -m unittest discover -s tests` from the repo root: all tests pass, including the new case of `test_hook_guards`.",
+    "After the sync PR has merged in an app, ask Claude to close one of its open PRs: it is closed. Ask it to change the PR's description with the API: the hook still refuses."
+  ]
+}
