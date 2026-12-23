@@ -1,4 +1,5 @@
 import stat
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -68,6 +69,15 @@ class GradleRetryTest(unittest.TestCase):
             script.write_text("#!/usr/bin/env bash\necho hello\nexit 3\n")
             script.chmod(script.stat().st_mode | stat.S_IEXEC)
             self.assertEqual((3, "hello\n"), g.run_once([str(script)], tmp))
+
+
+class Main(unittest.TestCase):
+    def test_it_exits_with_the_code_of_the_command(self):
+        self.assertEqual(0, g.main([sys.executable, "-c", "pass"]))
+        self.assertEqual(3, g.main([sys.executable, "-c", "raise SystemExit(3)"]))
+
+    def test_no_command_is_a_usage_error(self):
+        self.assertEqual(2, g.main([]))
 
 
 if __name__ == "__main__":

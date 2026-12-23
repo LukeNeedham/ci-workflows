@@ -197,7 +197,8 @@ jobs:
       - uses: LukeNeedham/ci-workflows/.github/actions/robolectric-cache@main
 
       - name: Run the unit tests
-        run: ./gradlew ${{ needs.config.outputs.test-gradle-task }} --no-daemon --build-cache
+        # Repeated only when a download failed (Maven Central rate limits the runners, which Robolectric tests hit); a failing test is never repeated
+        run: python3 "$CI_SCRIPTS/gradle_retry.py" ./gradlew ${{ needs.config.outputs.test-gradle-task }} --no-daemon --build-cache
 
       # The HTML reports say which test failed and why
       - name: Keep the test reports of a failed run
