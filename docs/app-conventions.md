@@ -293,11 +293,14 @@ build installed last then meets a database **newer than its own code**, and Room
 `A migration from 5 to 4 was required but not found`. A build must therefore be able to migrate **down** as well as up: every change of a
 schema is written both ways, and no build ever crashes on a database of a newer version.
 
+> **The downgrade is for debug builds only.** It drops data (see below), so it is registered `if (BuildConfig.DEBUG)` and never in a release
+> build: a release build that meets a newer database keeps Room's crash, which loses nothing. The forward migrations are in every build.
+
 - **Forward** as always: a `Migration(n - 1, n)` for each new version, and the version number in one `const val` (`TicketDatabase.version`)
   that the `@Database` annotation uses.
 - **Backward**: a build cannot know what a later version looks like, so a `Migration(n, n - 1)` written for one step helps only builds that
   contain it, and the crash is in the older build. So every app with Room has a `XDowngrade` object (`TicketDowngrade` in Wallet) that
-  registers, with `addMigrations(..., *XDowngrade.migrations())`, a migration from each of the next 20 versions above the app's own *down
+  registers, **in a debug build only**, with `addMigrations(..., *XDowngrade.migrations())`, a migration from each of the next 20 versions above the app's own *down
   to* its own version. Each one **rebuilds every table as the current entities describe it**: rename the table to `x_old`, `CREATE TABLE` it
   as the entity says, copy the columns that exist in both (read the old ones with `PRAGMA table_info`), drop `x_old`. The columns the build
   does not know are dropped with their data; the rows stay, and the files of the app stay.
