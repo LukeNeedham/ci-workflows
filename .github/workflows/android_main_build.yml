@@ -51,7 +51,7 @@ jobs:
       - name: Run the unit tests
         id: tests
         continue-on-error: true
-        run: python3 "$CI_SCRIPTS/gradle_retry.py" ./gradlew ${{ steps.config.outputs.test-gradle-task }} --no-daemon --build-cache
+        run: python3 "$CI_SCRIPTS/gradle_retry.py" ./gradlew ${{ steps.config.outputs.test-gradle-task }} --rerun --no-daemon --build-cache
 
       - name: Publish the APK as the main build
         if: steps.apk.outcome == 'success'

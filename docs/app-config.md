@@ -70,7 +70,7 @@ cannot read the secrets of this repo), so every app needs the secret itself: *Sy
 Every app's unit tests run on every PR, in the job **`test`** of [`android_pr.yml`](../.github/workflows/android_pr.yml) (check name
 `android / test`), alongside the build: `./gradlew testDebugUnitTest`, which for a Kotlin Multiplatform app with `androidTarget` runs
 `commonTest` **and** `androidUnitTest`, and for a WebView wrapper its `src/test`. An app without tests passes (Gradle finds nothing to run).
-The job is in the `needs` of `automerge`, so a failing test stops the sync PRs from merging, and the HTML reports of a failed run are
+It runs with `--rerun`, so the tests always execute: without it Gradle's build cache returns the result of an earlier run with the same inputs (`FROM-CACHE`) and a PR could pass with no test run. The job is in the `needs` of `automerge`, so a failing test stops the sync PRs from merging, and the HTML reports of a failed run are
 the artifact `test-reports`. [`android_main_build.yml`](../.github/workflows/android_main_build.yml) runs the same task on each push to
 `main` and fails the run when a test fails (a merge of two PRs can break what each passed). Never skip, disable or delete a test to get
 green. The rule below applies to this job too: require `android / test` (not `android / test / test`) so that a PR that changes no source,

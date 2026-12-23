@@ -197,8 +197,10 @@ jobs:
       - uses: LukeNeedham/ci-workflows/.github/actions/robolectric-cache@main
 
       - name: Run the unit tests
+        # --rerun: the tests always run. Gradle's build cache would otherwise hand back the result of an earlier run with the same inputs
+        # (`testDebugUnitTest FROM-CACHE`), so a PR could pass without one test having run, and a test that depends on the date would never notice.
         # Repeated only when a download failed (Maven Central rate limits the runners, which Robolectric tests hit); a failing test is never repeated
-        run: python3 "$CI_SCRIPTS/gradle_retry.py" ./gradlew ${{ needs.config.outputs.test-gradle-task }} --no-daemon --build-cache
+        run: python3 "$CI_SCRIPTS/gradle_retry.py" ./gradlew ${{ needs.config.outputs.test-gradle-task }} --rerun --no-daemon --build-cache
 
       # The HTML reports say which test failed and why
       - name: Keep the test reports of a failed run
