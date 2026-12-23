@@ -286,6 +286,51 @@ Text buttons are fine elsewhere (a dialog, a sheet, a form, a card), and **by de
 it clearly. This is a default: **an app can overrule it in its own `CLAUDE.md`** (outside the managed block), and the app's own
 preference then wins, as with every default on this page.
 
+## Room databases open a newer version too
+
+While testing, the builds of several branches are installed one over the other, and a branch may have raised the database version. The
+build installed last then meets a database **newer than its own code**, and Room crashes on launch with
+`A migration from 5 to 4 was required but not found`. A build must therefore be able to migrate **down** as well as up: every change of a
+schema is written both ways, and no build ever crashes on a database of a newer version.
+
+> **The downgrade is for debug builds only.** It drops data (see below), so it is registered `if (BuildConfig.DEBUG)` and never in a release
+> build: a release build that meets a newer database keeps Room's crash, which loses nothing. The forward migrations are in every build.
+
+- **Forward** as always: a `Migration(n - 1, n)` for each new version, and the version number in one `const val` (`TicketDatabase.version`)
+  that the `@Database` annotation uses.
+- **Backward**: a build cannot know what a later version looks like, so a `Migration(n, n - 1)` written for one step helps only builds that
+  contain it, and the crash is in the older build. So every app with Room has a `XDowngrade` object (`TicketDowngrade` in Wallet) that
+  registers, **in a debug build only**, with `addMigrations(..., *XDowngrade.migrations())`, a migration from each of the next 20 versions above the app's own *down
+  to* its own version. Each one **rebuilds every table as the current entities describe it**: rename the table to `x_old`, `CREATE TABLE` it
+  as the entity says, copy the columns that exist in both (read the old ones with `PRAGMA table_info`), drop `x_old`. The columns the build
+  does not know are dropped with their data; the rows stay, and the files of the app stay.
+- **Whenever an entity changes** (a new version, a new column, a new table), change the `CREATE TABLE` statements of `XDowngrade` in the same
+  PR, so that they say exactly what Room expects: Room validates the schema after a migration and a statement that differs crashes again. This
+  is the backward half of the migration: **never raise the version without it**.
+- **Read what a newer build wrote without dropping the row**: a column the build does not know is ignored, and a stored value it does not
+  know (the name of an enum entry another branch added, such as a ticket type) falls back to a default (`Other`, `Unknown`) with a logged
+  warning. A row that fails to decode must never disappear from the lists: it looks exactly like lost data.
+- Never `fallbackToDestructiveMigration*` as the answer: it deletes the tickets, lists or notes of the user.
+
+**Why this is safe enough, and what it still loses.** A downgrade drops the columns the older build does not know, with their data. The
+rows and the files stay, and what a newer build wrote there is not recovered when the newer build is installed again (it only runs its
+forward migrations again, which fill the columns with their defaults). So the downgrade is a tool for testing, and has three safeguards:
+
+- **Debug builds only.** `XDowngrade.migrations()` is registered only `if (BuildConfig.DEBUG)`. A release build that meets a newer database
+  (a user who rolls back to an older version) keeps Room's crash, which loses nothing, instead of silently dropping data.
+- **A copy before anything is dropped.** Before it builds the database, a debug build reads the file's `user_version` and, when it is higher
+  than the app's own, copies the database and its `-wal` and `-shm` files aside (`wallet-v7.db.bak`, one per version, a later downgrade from
+  the same version replaces it). The copy happens before Room opens the file, in plain files, because a migration runs inside a transaction
+  and cannot copy the database it is changing. It never throws: a copy that fails is logged and the app opens as it would.
+- **The table cannot drift from the entity.** A unit test compares the column names of `XDowngrade`'s `CREATE TABLE` with the fields of
+  the entity, so a column that is added to one and not the other fails the test and not the next downgrade (Room checks the table after a
+  migration and crashes on a difference). Room's own check is the net under it: a migration runs in a transaction, so a table that does not
+  match rolls back and nothing is left half-migrated.
+
+Known gaps: two branches that raise the version to the same number with different schemas cannot be told apart (Room's schema check still
+crashes); a newer build that changes what an existing column means is copied as it is, and the older build may not read those rows (it logs
+them and leaves them out of the lists, it never deletes them).
+
 ## Deep links
 
 Every link that opens an app is an https link of the form **`https://www.lukeneedham.com/applink/<app>/<whatever the app wants>`**, where `<app>` is the
