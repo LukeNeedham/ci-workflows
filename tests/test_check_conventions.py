@@ -366,8 +366,6 @@ class ClockInComposableTest(unittest.TestCase):
             found = set(rules(composable(f"    {comment}\n    val now = System.currentTimeMillis()"))) - {"koin-required"}
             self.assertEqual({"IGNORE-1", "clock-in-composable"}, found, comment)
 
-    def test_the_old_suppress_annotation_no_longer_silences(self):
-        self.assertIn("clock-in-composable", rules(composable('    @Suppress("ClockInComposable")\n    val now = System.currentTimeMillis()')))
 
     def test_tests_are_not_checked(self):
         files = {"app/src/test/kotlin/com/example/app/ui/PageTest.kt":

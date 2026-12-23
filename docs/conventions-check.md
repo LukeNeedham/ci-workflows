@@ -163,7 +163,7 @@ beyond what `SHOT-1` reads.
 ## When it is the exception: `lint:ignore`
 
 There is one way to silence a violation, for every rule on this page: a comment `// lint:ignore RULE: reason`, with `RULE` the id of a structure rule
-(`PRV-7`) or the name of any other rule (`acronym-naming`). `@Suppress` does nothing here. If a rule does not fit one declaration, say why on the line or the line above it:
+(`PRV-7`) or the name of any other rule (`acronym-naming`). If a rule does not fit one declaration, say why on the line or the line above it:
 
 ```kotlin
 // lint:ignore PRV-7: an effect, it draws nothing
@@ -177,8 +177,7 @@ the declaration (or its first annotation) down to the line the violation is repo
 
 ## Where the structure rules are, and how to change one
 
-[`checks/structure/`](../checks/structure/), one module for each group of ids on a shared base (`scan.py`, the Kotlin scanner, and `model.py`, the files of the app, `Violation`
-and the `lint:ignore` comments), each with a `RULES` dict (id and one line) and a `check(ctx)`: `toplevel.py`, `pages.py`, `viewmodels.py`, `sheets.py`, `previews.py`,
+[`checks/structure/`](../checks/structure/), one module for each group of ids on a shared base (`scan.py`, the Kotlin scanner, and `model.py`, the files of the app and `Violation`), each with a `RULES` dict (id and one line) and a `check(ctx)`: `toplevel.py`, `pages.py`, `viewmodels.py`, `sheets.py`, `previews.py`,
 `screenshots.py` (which also has the helpers that the scripts of CI read the screenshot package with), and `severity.py` (which rules are errors). A new group is a new module, added to `checks()` in `model.py`.
 Tests: [`tests/test_structure.py`](../tests/test_structure.py). A test fails if the ids here and in the `RULES` differ.
 
