@@ -53,6 +53,7 @@ The long guide is `docs/next-js-app.md` in that repo. If you can reach GitHub, r
 - **The preview must open without logging in to Vercel.** Deployment Protection (*Vercel Authentication*) is off for previews in the
   project's settings on Vercel. ci-workflows sets that up (New App does it for a new site, and *Vercel Setup* for an existing one), so
   never change it by hand. CI requests the preview anonymously and fails the PR, saying so, when Vercel asks for a login.
+- **App links**: `public/.well-known/assetlinks.json` (PersonalWebsite) lists every app that opens `https://www.lukeneedham.com/applink/<app>/...` (package name and the SHA-256 of its signing key); an app that gets its first deep link is added there, formatted with Prettier (`docs/next-js-app.md#app-links`).
 - Production is deployed by Vercel itself when `main` changes: do not merge to `main` for any other reason.
 
 ## Finishing work

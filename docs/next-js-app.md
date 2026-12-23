@@ -165,6 +165,15 @@ The preview URL is in the description of the PR as a line of its own:
 The line is in the block `<!-- web-preview-link -->` ... `<!-- /web-preview-link -->` of the description, which every push rewrites, so it
 always has the URL of the newest commit.
 
+## App links
+
+A website that is the host of app links (`PersonalWebsite`, `www.lukeneedham.com`) also serves `public/.well-known/assetlinks.json`, the file that
+lets Android open `https://www.lukeneedham.com/applink/<app>/...` in the app without asking. It is a JSON array with one entry for each app that
+has deep links: its package name and the SHA-256 fingerprint of its signing key (for the debug builds, the `app/debug.keystore` of the app:
+`keytool -list -v -keystore app/debug.keystore -storepass android`). **When an app gets its first deep link, add its entry in a PR of
+this repo** (the file passes `prettier --check`, so format it). The convention for the links is in
+[app-conventions.md](app-conventions.md#deep-links). The site itself has no pages under `/applink/`.
+
 ## The production URL
 
 A website's entry in [`apps.json`](../apps.json) has a **`productionUrl`**, the address of its production deployment (`"https://lukeneedham.com"`,
