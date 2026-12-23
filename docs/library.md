@@ -16,8 +16,9 @@ uses, and the optional debug pages, so they are written once instead of copied b
 | `DebugButton` | A button that opens the debug page. Shows nothing unless debugging is enabled. Placed on the app's settings page, never as a floating button over the main page |
 | Animation speed | A debug setting (0.25x to 2x), saved to disk, that scales every animation duration |
 | `navForwardTransition()`, `navBackTransition()`, `navPredictiveBackTransition()` | The page transition of every app: a slide (new page in from the right, the old one a third of the width to the left; back is the reverse), 300 ms, scaled by the animation speed. Passed to the `NavDisplay`'s `transitionSpec`, `popTransitionSpec` and `predictivePopTransitionSpec`; generic in the scope type, so the library has no navigation dependency. Never a fade |
-| `ProvideDebugSettings` | The one composable that provides every debug setting to the UI as composition locals (`LocalDebugSettings`, `LocalAnimationSpeed`, ...), and the `DebugTheme` the pages are drawn with. An app that shows the debug pages wraps its content in it, whether or not it uses a setting yet |
-| `DebugTheme` | The colours and font family of the library's pages and button, passed by the app to `ProvideDebugSettings`. The library uses no Material and reads no app theme |
+| `DebugRoot` | The one composable that every app wraps its whole UI in, once, at its root, inside its theme. It provides every debug setting to the UI as composition locals (`LocalDebugSettings`, `LocalAnimationSpeed`, ...) and the `DebugTheme` the pages are drawn with (it calls `ProvideDebugSettings`, which an app does not call itself), and in a debug build it shows what is being tested on every page: the branch of the PR and a button that opens the PR in AppHub (`https://www.lukeneedham.com/applink/apphub/pr/<id>/<number>`). The branch and number are the asset `pr-info.txt`, written by the PR build before it builds the APK ([`scripts/pr_info.py`](../scripts/pr_info.py)), the id is `apphub-id.txt`; without them it says it is not a PR build and has no button. A release build shows only the content. **How the information is shown is not part of the API** (today a 50 dp bar above the content; it may become a floating button), so an app never relies on its size or place |
+| `ProvideDebugSettings` | What `DebugRoot` provides the settings with. Still public so an app that has not moved to `DebugRoot` keeps working; new code calls `DebugRoot` |
+| `DebugTheme` | The colours and font family of the library's pages and button, passed by the app to `DebugRoot`. The library uses no Material and reads no app theme |
 
 There is no Room, DataStore or navigation library inside it: it keeps plain files (`localStorage`
 on the web), and the pages do not navigate by themselves, so any app can adopt it.
@@ -30,7 +31,7 @@ else), removing the old logger and crash handler, and a checklist to verify it w
 
 **Every app uses the library**: add the repository, add the dependency, call `DebugKit.init(...)` once and
 early, and log with `Logger.i(...)`, `Logger.e(...)` and so on. The debug pages are optional: an app that shows
-them also wraps the UI in `ProvideDebugSettings`, puts a `DebugButton` on a settings page and adds the three
+them also wraps the UI in `DebugRoot`, puts a `DebugButton` on a settings page and adds the three
 pages to the navigation.
 
 ## How the pieces work

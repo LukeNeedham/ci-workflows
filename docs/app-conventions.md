@@ -203,8 +203,8 @@ object AppTheme {
 - If a Material 3 component is used, give it its colours explicitly from the app theme. The component
   must not fall back to `MaterialTheme` defaults.
 - **The shared library's pages** use no Material either: the app maps its theme to a `DebugTheme` and
-  passes it to `ProvideDebugSettings` ([using-the-library.md](using-the-library.md#the-theme-of-the-pages)).
-  `ProvideDebugSettings` therefore goes *inside* `AppTheme`.
+  passes it to `DebugRoot` ([using-the-library.md](using-the-library.md#the-theme-of-the-pages)).
+  `DebugRoot` therefore goes *inside* `AppTheme`.
 
 ## Composables and previews
 

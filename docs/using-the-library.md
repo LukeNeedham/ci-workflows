@@ -8,7 +8,7 @@ is in [library.md](library.md); this page is the step-by-step.
 - [The steps, in short](#the-steps-in-short)
 - [A new app](#a-new-app)
 - [An existing app](#an-existing-app)
-- [Wrap the UI in `ProvideDebugSettings`](#wrap-the-ui-in-providedebugsettings) (optional)
+- [Wrap the UI in `DebugRoot`](#wrap-the-ui-in-debugroot) (optional)
 - [Wiring the pages into your navigation](#wiring-the-pages-into-your-navigation)
 - [Turning it off in release builds](#turning-it-off-in-release-builds)
 - [Check that it works](#check-that-it-works)
@@ -39,7 +39,7 @@ Compose, Gradle upgrades it to match, so test the app's screens after adding the
 
 That gives every app the logger and the crash handler. **The debug pages are optional**; an app that wants them also does:
 
-5. **Wrap the UI in `ProvideDebugSettings`**, and place a `DebugButton` on a settings page ([Wrap the UI](#wrap-the-ui-in-providedebugsettings), [A settings page](#a-settings-page)).
+5. **Wrap the UI in `DebugRoot`**, and place a `DebugButton` on a settings page ([Wrap the UI](#wrap-the-ui-in-debugroot), [A settings page](#a-settings-page)).
 6. **Add the pages** (`DebugPage`, `LogsPage`, `CrashesPage`, and `NetworkPage` if the app makes network calls) to your navigation.
 
 ## A new app
@@ -237,11 +237,19 @@ from the build. The app does nothing for this.
 If the app already has a settings page, add the `DebugButton` to it. If it already has a settings
 entry that opens its own debug page, keep that.
 
-## Wrap the UI in `ProvideDebugSettings`
+## Wrap the UI in `DebugRoot`
 
-`ProvideDebugSettings` is the single place where the library hands composition locals to the app.
-It provides `LocalDebugSettings` (every debug setting that applies to the UI, as one value) and a
-local for each setting that has its own, today `LocalAnimationSpeed`.
+`DebugRoot` is the single call that the library needs at the root of an app: it hands the composition locals to the app
+(`LocalDebugSettings`, every debug setting that applies to the UI as one value, and a local for each setting that has its own,
+today `LocalAnimationSpeed`; it calls `ProvideDebugSettings` inside, which apps no longer call themselves), and in a debug build it
+shows **what is being tested** on every page: the name of the PR's branch and a button that opens the PR in AppHub. A release build
+shows only the app's content.
+
+How that is shown (today a 50 dp bar above the content) is the library's to change and **not part of the API**: the content gets
+the space that is left, so an app never assumes it is the whole screen, and applies the system bars and the keyboard as always
+(`Scaffold`, `safeDrawingPadding`; the top inset that the bar takes up is already consumed). The branch and the PR number come from
+the asset `pr-info.txt` that the PR build of CI writes before it builds the APK ([`scripts/pr_info.py`](../scripts/pr_info.py)), and the
+button needs the AppHub id asset that the sync writes; a build without them (a local build) shows "Not a pull request build" and no button.
 
 **An app that shows the debug pages wraps its content in it once, near the root, even if it reads no setting yet.**
 An app with no animation to scale today may need another debug setting tomorrow. If the app is
@@ -253,7 +261,7 @@ bump and nothing else, instead of a change to every consuming app.
 @Composable
 fun Root() {
     AppTheme {
-        ProvideDebugSettings(theme = AppTheme.current.toDebugTheme()) {
+        DebugRoot(theme = AppTheme.current.toDebugTheme()) {
             AppNavigation()
         }
     }
@@ -297,8 +305,8 @@ fun AppThemeValues.toDebugTheme() = DebugTheme(
 | `fontFamily` | All text on the pages (log text is monospace regardless) |
 
 **For the library's maintainers:** any composition local that the library offers to an app must be
-provided inside `ProvideDebugSettings`, and nowhere else, so that an app only ever makes this one
-call. The steps for adding one are in the KDoc of `ProvideDebugSettings`.
+provided inside `ProvideDebugSettings`, which `DebugRoot` calls, and nowhere else, so that an app only ever makes the one
+`DebugRoot` call. The steps for adding one are in the KDoc of `ProvideDebugSettings`.
 
 ## Wiring the pages into your navigation
 
@@ -362,7 +370,7 @@ On a Kotlin Multiplatform app, also register the three routes in the back stack'
 **On the web**, if the app syncs routes with the browser address (FlagTutor does), register the
 three routes there too, and only when debugging is on.
 
-The pages draw with the `DebugTheme` given to `ProvideDebugSettings` ([above](#the-theme-of-the-pages)). Each has its
+The pages draw with the `DebugTheme` given to `DebugRoot` ([above](#the-theme-of-the-pages)). Each has its
 own top bar with a back arrow. A variant without the bar is not provided yet.
 
 ## Turning it off in release builds
@@ -435,5 +443,5 @@ is the same tomorrow as today.
 | Unit tests fail with `UninitializedPropertyAccessException` in `CommonInitProvider` | Fixed in 0.2.1 (use that or newer). From 0.3.0, `Logger` is also a no-op until `DebugKit.init` runs, so plain JVM unit tests never reach the context or `android.util.Log` |
 | Crashes are not saved | `DebugKit.init` runs too late, or never. It must run before the crash. A crash during `Application` construction itself cannot be caught |
 | Crashes are saved twice | Another crash handler is also installed. Remove it |
-| The animation speed does not change anything | `ProvideDebugSettings` is missing at the root, `enabled` is `false`, or the app's animations use fixed numbers. Every duration must go through `scale(...)` |
+| The animation speed does not change anything | `DebugRoot` is missing at the root, `enabled` is `false`, or the app's animations use fixed numbers. Every duration must go through `scale(...)` |
 | Logs or crashes are blank in a minified build | The library has not been tested with R8. Check **Logs** and **Crashes** in a minified build before relying on it. If serialization breaks there, add a `-keep` rule for `com.lukeneedham.common.logger.LogEntry` and `com.lukeneedham.common.crash.CrashEntry` |

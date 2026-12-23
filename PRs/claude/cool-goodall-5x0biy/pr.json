@@ -1,0 +1,13 @@
+{
+  "type": "llm",
+  "session": "https://claude.ai/code/session_011Hqj23QypZ9hZYsrocSfo7",
+  "description": "Adds `DebugRoot` to the `common` library: the one composable every app wraps its UI in at the root. It calls `ProvideDebugSettings` (apps no longer do), and in a debug build shows a 50 dp bar above the content with the **branch name** of the PR (one line, left) and a round button (right) that opens the PR in AppHub. A release build shows only the content.\n\nHow the information is shown is an implementation detail (`DebugChrome`, internal), so it can later become a floating button over full-screen content with no change in any app. The top inset the bar takes up is consumed, so the app's own `Scaffold` does not pad for it twice.\n\n- **PR info**: the PR build of CI writes `pr-info.txt` (number, branch) into the app's assets before it builds (`scripts/pr_info.py`, a new step in `android_pr_build.yml`); it is never committed. A build without it shows \"Not a pull request build\" and no button.\n- `WebViewScreen` uses `DebugRoot` too, so the WebView apps get the bar.\n- `ProvideDebugSettings` stays public, so no app breaks; the new-app template, the docs and the conventions skill now use `DebugRoot`.\n\nNot compiled here (no Android SDK, Maven Central rate-limited): the **Library API** and library CI checks are the first compile of the Kotlin.",
+  "testing": [
+    "Merge this, wait for the library release, and let an app bump to it (or point an app at the new version).",
+    "In the app, replace `ProvideDebugSettings(` with `DebugRoot(` in `Root.kt`, open a PR and install its debug APK.",
+    "Check that every page has a 50 dp bar at the top with the PR's branch name on the left, on one line, cut off with an ellipsis when long.",
+    "Tap the round AppHub button on the right: the PR's page opens in AppHub.",
+    "Check that the bar sits below the status bar and the page below has no extra gap at the top.",
+    "Install a release build and check that there is no bar."
+  ]
+}

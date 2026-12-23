@@ -70,7 +70,7 @@ In this order. Every step can be repeated, so a run that stopped half way is fin
      [`networking-setup`](../skills/networking-setup/SKILL.md) adds them to an app that needs the network; they move to the source set of the targets that have them. Release builds are minified, with the keep rules
      (`proguard-rules.pro`);
    - **`App`** and **`MainActivity`**, as above;
-   - **the shell of [app-shell.md](app-shell.md)**: `Root` (`AppTheme`, `ProvideDebugSettings`, `AppNavigation()`),
+   - **the shell of [app-shell.md](app-shell.md)**: `Root` (`AppTheme`, `DebugRoot`, `AppNavigation()`),
      `AppNavigation`, an exhaustive `Router` and the one `sealed interface Route : NavKey` with `Settings`, `Debug`, `Logs`
      and `Crashes` (the three of the library's pages). The back stack is saved with a `SavedStateConfiguration` that registers
      every route, as iOS and the web need ([app-shell.md](app-shell.md#exceptions)): a new route is added there too;

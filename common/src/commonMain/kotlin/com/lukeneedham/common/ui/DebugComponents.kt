@@ -27,6 +27,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -47,10 +48,14 @@ internal fun DebugText(
     fontSize: TextUnit = 14.sp,
     fontWeight: FontWeight? = null,
     fontFamily: FontFamily? = null,
+    maxLines: Int = Int.MAX_VALUE,
+    overflow: TextOverflow = TextOverflow.Clip,
 ) {
     BasicText(
         text = text,
         modifier = modifier,
+        maxLines = maxLines,
+        overflow = overflow,
         style = TextStyle(
             color = color,
             fontSize = fontSize,
