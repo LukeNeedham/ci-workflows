@@ -196,7 +196,9 @@ below are enough.
   versions down to the app's own, which rebuild every table as the current entities describe it (copy the common columns, drop the rest).
   Change its `CREATE TABLE` in the same PR as the entity: never raise the version without it. The version is one `const val`. Never
   `fallbackToDestructiveMigration*`. A stored value the build does not know (an enum name another branch added) falls back to a default and
-  is logged: a row that fails to decode must never vanish from the lists.
+  is logged: a row that fails to decode must never vanish from the lists. The downgrade drops data, so it is registered **only in debug builds**
+  (`if (BuildConfig.DEBUG)`), the database file (with its `-wal` and `-shm`) is **copied aside before Room opens it** when its version is higher
+  than the app's, and a unit test keeps the `CREATE TABLE` columns the same as the entity's.
 - **All text in `strings.xml`**, none hard-coded (including content descriptions).
 - **Own `AppTheme`**, a hand-made composition local holding colours and typefaces. Never read `MaterialTheme`
   in the app; always `AppTheme.current`. No fixed text-style scale: set font size and line height inline in
