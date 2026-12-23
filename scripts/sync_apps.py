@@ -66,14 +66,14 @@ STACKS = {
     # Kotlin Multiplatform: an Android app that also builds for iOS and the web. The skill it reads first is
     # lukeneedham-conventions; the others are optional (networking-setup)
     "kmp": {"skills": ["lukeneedham-conventions", "networking-setup"], "callers": "", "caller_files": CALLERS,
-            "conventions": "lukeneedham-conventions", "source_ext": ".kt,.kts"},
+            "conventions": "lukeneedham-conventions", "source_ext": ".kt,.kts", "app_icon": "templates/new-app/app/src/androidMain/res"},
     # A Next.js website: no Android app, no APK, no Gradle (docs/next-js-app.md)
     "next-js": {"skills": ["next-js-conventions"], "callers": "next-js", "caller_files": NEXT_JS_CALLERS,
                 "conventions": "next-js-conventions", "source_ext": ".ts,.tsx,.css"},
     # An Android app that is one WebView around a web page, such as the Krillion wrapper (docs/webview-app.md). It builds, releases and
     # is listed in AppHub like a kmp app, but follows none of the architecture of one: no shell, no screenshots, no conventions check
     "webview": {"skills": ["webview-conventions"], "callers": "webview", "caller_files": WEBVIEW_CALLERS,
-                "conventions": "webview-conventions", "source_ext": ".kt,.kts", "android": True},
+                "conventions": "webview-conventions", "source_ext": ".kt,.kts", "android": True, "app_icon": "templates/webview/app/src/main/res"},
     # A disposable web app (docs/web-toy-app.md): whatever architecture it likes, no checks, only a PR and its preview. It gets no
     # conventions hook: its skill is short and says there is nothing to follow
     "web-toy": {"skills": ["web-toy-conventions"], "callers": "web-toy", "caller_files": WEB_TOY_CALLERS,
@@ -180,6 +180,8 @@ def stack_hooks(stack):
         ("hooks/check_pr_json.py", "PreToolUse", "Bash", ""),
         ("hooks/check_pr_json.py", "Stop", None, ""),
     ]
+    if config.get("app_icon"):
+        hooks.append(("hooks/check_app_icon.py", "PreToolUse", "Bash", ""))
     if stack == "kmp":
         hooks.append(("hooks/check_conventions.py", "PostToolUse", "Edit|Write|MultiEdit", ""))
     return hooks
@@ -196,6 +198,29 @@ def sync_checks(app_dir, tools=TOOLS):
             changed.append(str(existing.relative_to(app_dir)))
     for relative in sorted(wanted):
         target, content = dest / relative, (source / relative).read_bytes()
+        if not target.exists() or target.read_bytes() != content:
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(content)
+            changed.append(str(target.relative_to(app_dir)))
+    return changed
+
+
+ICON_TEMPLATE_DIR = ".claude/icon-template"
+ICON_TEMPLATE_FILES = {"ic_launcher_foreground.xml": "drawable/ic_launcher_foreground.xml.tmpl", "colors.xml": "values/colors.xml.tmpl"}
+
+
+def sync_icon_template(app_dir, stack, tools=TOOLS):
+    """Copies the template's launcher icon (its foreground and its colours, from `templates/`) into `.claude/icon-template/` of an app whose
+    stack has a launcher icon: the `check_app_icon.py` hook compares the app's own icon with these copies, so the placeholder is whatever the
+    template says and is written nowhere else. A stack with no launcher icon loses the folder. Returns the paths that changed."""
+    source, dest, changed = STACKS[stack].get("app_icon"), app_dir / ICON_TEMPLATE_DIR, []
+    wanted = {name: (tools / source / relative).read_bytes() for name, relative in ICON_TEMPLATE_FILES.items()} if source else {}
+    for existing in sorted(p for p in dest.rglob("*") if p.is_file()) if dest.exists() else []:
+        if existing.name not in wanted:
+            existing.unlink()
+            changed.append(str(existing.relative_to(app_dir)))
+    for name, content in wanted.items():
+        target = dest / name
         if not target.exists() or target.read_bytes() != content:
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(content)
@@ -220,6 +245,7 @@ def sync_hooks(app_dir, stack, tools=TOOLS):
             script.write_bytes(content)
             changed.append(str(script.relative_to(app_dir)))
     changed += sync_checks(app_dir, tools)
+    changed += sync_icon_template(app_dir, stack, tools)
     settings_path = app_dir / ".claude" / "settings.json"
     settings = json.loads(settings_path.read_text()) if settings_path.is_file() else {}
     before = json.dumps(settings, sort_keys=True)
@@ -243,7 +269,7 @@ def sync_hooks(app_dir, stack, tools=TOOLS):
 
 
 # Every script the sync has ever put in .claude/hooks/: an entry that runs one is the sync's, and is replaced
-KNOWN_HOOK_SOURCES = [(f"hooks/{name}",) for name in ("require_conventions.py", "block_generated.py", "check_pr_json.py", "check_conventions.py")]
+KNOWN_HOOK_SOURCES = [(f"hooks/{name}",) for name in ("require_conventions.py", "block_generated.py", "check_pr_json.py", "check_conventions.py", "check_app_icon.py")]
 
 
 def claude_block(stack, app_id=None):
@@ -290,9 +316,10 @@ STOP_HOOK_BULLET = (
     "  rebase or force-push to silence the hook, never edit the hook, and do not write about it at length.\n"
 )
 ICON_BULLET = (
-    "- **At the start of every session, check the launcher icon.** It is still the template's placeholder when\n"
-    "  `ic_launcher_foreground.xml` (under `app/src/*/res/drawable/`) contains the path `M54,30L78,54L54,78L30,54Z`, a white diamond.\n"
-    "  If it does, design the app's real icon now, from what the user says the app is about (or, if that is not clear yet, offer to and\n"
+    "- **At the start of every session, check the launcher icon.** It is still the template's placeholder when its foreground\n"
+    "  (`ic_launcher_foreground.xml` under `app/src/*/res/drawable/`) or its `ic_launcher_background` colour is the same as in\n"
+    "  `.claude/icon-template/` (the template's own files, kept there by the sync), where the foreground is a white diamond.\n"
+    "  If it is, design the app's real icon now, from what the user says the app is about (or, if that is not clear yet, offer to and\n"
     "  ask what it should show): replace the foreground vector and the `ic_launcher_background` colour, keep the foreground inside the\n"
     "  safe zone, and include it in the session's PR. Never draw or edit `app-icon.png`: CI renders it from the adaptive icon\n"
     "  (`docs/app-icon.md` in `LukeNeedham/ci-workflows`). Say nothing about the icon when it is already the app's own.\n"

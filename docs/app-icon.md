@@ -24,6 +24,13 @@ session**: if the foreground is still the diamond, Claude designs the real icon 
 foreground vector and the `ic_launcher_background` colour) in that session's PR, or offers to and asks what it should show when
 that is not clear yet. It says nothing once the icon is the app's own. It never touches `app-icon.png`: CI renders that.
 
+The instruction is advice, so it is also enforced: the `check_app_icon.py` hook ([hooks-and-checks.md](hooks-and-checks.md)) of a `kmp` or `webview` app blocks a
+`git push` while the app's launcher icon is still the template's. What the template's icon is is **written nowhere in the check**: the sync copies the template's own
+files (`ic_launcher_foreground.xml.tmpl` and `values/colors.xml.tmpl` under `templates/`, for the app's stack) into `.claude/icon-template/` of the app, and the hook compares
+the app's `ic_launcher_foreground.xml` (ignoring comments and whitespace) and its `ic_launcher_background` colour with those copies. The foreground and the background are
+compared separately, so an app that replaced only one of them is still told which one is left. Changing the template changes the check at the next sync. With no copies
+(an app that was not synced yet) or no launcher icon files, nothing is blocked. It is a hook only, with no CI job: a PR that does not come from a Claude Code session is not stopped.
+
 ## The AppHub icon in the library
 
 The debug page's "Open in AppHub" button shows AppHub's icon, which is a **copy** of `app-icon.png` from the root of `LukeNeedham/AppHub`,

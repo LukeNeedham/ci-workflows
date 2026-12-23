@@ -75,9 +75,9 @@ class SyncApp(unittest.TestCase):
         self.write(".claude/settings.json", '{"permissions": {"allow": ["Bash(ls)"]}, "hooks": {"PreToolUse": [{"matcher": "Bash", "hooks": [{"type": "command", "command": "mine.sh"}]}]}}')
         changed = s.sync_hooks(self.dir, "kmp")
 
-        for name in ("require_conventions", "block_generated", "check_pr_json", "check_conventions"):
+        for name in ("require_conventions", "block_generated", "check_pr_json", "check_conventions", "check_app_icon"):
             self.assertIn(f".claude/hooks/{name}.py", changed)
-        for name in ("conventions", "generated", "pr_json", "skill_read"):
+        for name in ("conventions", "generated", "pr_json", "skill_read", "app_icon"):
             self.assertIn(f".claude/checks/{name}.py", changed)
         self.assertIn(".claude/settings.json", changed)
         settings = json.loads((self.dir / ".claude/settings.json").read_text())
@@ -87,6 +87,7 @@ class SyncApp(unittest.TestCase):
         self.assertTrue(any("--skill lukeneedham-conventions --ext .kt,.kts" in c for c in commands("PreToolUse")))
         self.assertTrue(any("block_generated.py" in c for c in commands("PreToolUse")))
         self.assertTrue(any("check_pr_json.py" in c for c in commands("PreToolUse")))
+        self.assertTrue(any("check_app_icon.py" in c for c in commands("PreToolUse")))
         self.assertEqual(1, len(commands("Stop")))
         self.assertTrue(commands("PostToolUse")[0].endswith("check_conventions.py\""))
         self.assertEqual([], s.sync_hooks(self.dir, "kmp"), "a second run changes nothing")
@@ -97,6 +98,16 @@ class SyncApp(unittest.TestCase):
         stray.write_text("x")
         self.assertEqual([".claude/checks/old.py"], s.sync_checks(self.dir))
         self.assertFalse(stray.exists())
+
+    def test_only_the_android_stacks_get_the_icon_hook(self):
+        self.assertIn("check_app_icon.py", self.hooks_text("kmp"))
+        self.assertIn("check_app_icon.py", self.hooks_text("webview"))
+        self.assertNotIn("check_app_icon.py", self.hooks_text("next-js"))
+        self.assertNotIn("check_app_icon.py", self.hooks_text("web-toy"))
+
+    def hooks_text(self, stack):
+        s.sync_hooks(self.dir, stack)
+        return (self.dir / ".claude/settings.json").read_text()
 
     def test_a_website_gets_no_kotlin_checker_and_loses_one_it_had(self):
         s.sync_hooks(self.dir, "kmp")
@@ -403,10 +414,10 @@ class IconCheck(unittest.TestCase):
     def test_android_apps_check_for_the_placeholder_icon_at_session_start(self):
         for stack in ("kmp", "webview"):
             block = s.claude_block(stack)
-            self.assertIn("M54,30L78,54L54,78L30,54Z", block, stack)
+            self.assertIn(".claude/icon-template/", block, stack)
             self.assertIn("start of every session", block, stack)
         for stack in ("next-js", "web-toy"):
-            self.assertNotIn("M54,30L78,54L54,78L30,54Z", s.claude_block(stack), stack)
+            self.assertNotIn(".claude/icon-template/", s.claude_block(stack), stack)
 
 
 class NewStacks(unittest.TestCase):
