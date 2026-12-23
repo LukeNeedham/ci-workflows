@@ -442,7 +442,7 @@ class ClockInComposableTest(unittest.TestCase):
 
     def test_an_ignore_without_a_reason_or_for_an_unknown_rule_silences_nothing_and_is_found(self):
         for comment in ("// lint:ignore clock-in-composable", "// lint:ignore clock-in-compose: why"):
-            found = set(rules(composable(f"    {comment}\n    val now = System.currentTimeMillis()"))) - {"koin-required"}
+            found = set(rules(composable(f"    {comment}\n    val now = System.currentTimeMillis()"))) - {"koin-required", "catalog-missing"}
             self.assertEqual({"IGNORE-1", "clock-in-composable"}, found, comment)
 
     def test_the_old_suppress_annotation_no_longer_silences(self):
