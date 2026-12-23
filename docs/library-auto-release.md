@@ -22,7 +22,8 @@ chooses `patch`, `minor` or `major`, and nobody has to start **Library Release**
 
    The Compose compiler's generated classes (`ComposableSingletons`, `lambda-N`) are ignored: they change with any edit of a composable. A first release does not exist yet: with no `common-*` tag nothing is compared and nothing is released.
 4. The `release` job calls [`library_release.yml`](../.github/workflows/library_release.yml) with that kind, exactly as a person would; it publishes, tags, and for a `patch` or `minor` opens the auto-merge `Bump common` PRs in every app ([bump-common.md](bump-common.md)).
-5. A **`major`** release is made too, but **no app is bumped** (they would not compile): an issue "common is released as a major version" is opened, and Claude updates the apps with
+5. A **`major`** release is made too, with its breaking changes in the release notes. **No app is bumped** (they would not compile), but the bump runs and opens **one `common-migration` issue in each app's own repo**
+   that lists them, and keeps it up to date if another breaking release comes first ([bump-common.md](bump-common.md#a-breaking-release)). A summary issue in this repo links to the run. Claude migrates the apps with
    [`.claude/skills/update-apps-common`](../.claude/skills/update-apps-common/SKILL.md).
 
 The same comparison runs on a PR that touches `common/` as the check **Library API** ([`library_api.yml`](../.github/workflows/library_api.yml)): its job summary lists what was removed, changed or added and the release the merge will make. It releases nothing.

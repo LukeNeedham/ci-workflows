@@ -40,12 +40,91 @@ def messages(files):
         return [f"{v.path}:{v.line} {v.rule} {v.message}" for v in c.check(folder)]
 
 
+CATALOG = (
+    '[versions]\nkotlin = "2.2.21"\ncommon = "1.3.0"\nkoin = "4.0.0"\n\n'
+    '[libraries]\ncommon = { module = "com.lukeneedham:common", version.ref = "common" }\n'
+    'koin-core = { module = "io.insert-koin:koin-core", version.ref = "koin" }\n'
+    'koin-bom = { module = "io.insert-koin:koin-bom" }\n\n'
+    '[plugins]\nkotlinAndroid = { id = "org.jetbrains.kotlin.android", version.ref = "kotlin" }\n'
+)
+
 GOOD = {
+    "gradle/libs.versions.toml": CATALOG,
     "app/src/main/java/com/example/app/di/KoinModules.kt": KOIN_MODULES,
     "app/src/main/java/com/example/app/App.kt":
         "package com.example.app\nimport org.koin.core.context.startKoin\n"
         "class App { fun f() { startKoin { modules(KoinModules.modules) } } }\n",
 }
+
+
+def with_files(**files):
+    """GOOD with [files] added (a key's `__` stands for `/`, and `_dot_` for `.`), or replaced."""
+    return {**GOOD, **{k.replace("__", "/").replace("_dot_", "."): v for k, v in files.items()}}
+
+
+class CatalogRulesTest(unittest.TestCase):
+    BUILD = 'plugins {\n    alias(libs.plugins.kotlinAndroid)\n    `maven-publish`\n}\ndependencies {\n    implementation(libs.common)\n    implementation(platform(libs.koin.bom))\n    implementation(project(":core"))\n    testImplementation(kotlin("test"))\n}\n'
+
+    def test_a_catalog_app_passes(self):
+        self.assertEqual([], rules(with_files(app__build_dot_gradle_dot_kts=self.BUILD)))
+
+    def test_no_catalog_fails(self):
+        files = {k: v for k, v in GOOD.items() if k != "gradle/libs.versions.toml"}
+        self.assertEqual(["catalog-missing"], rules(files))
+
+    def test_common_must_be_a_version_and_a_library_with_the_ref(self):
+        # without the version, the library's `version.ref` points at nothing, which is a second finding
+        self.assertEqual(["catalog-common", "catalog-version-ref"], rules(with_files(gradle__libs_dot_versions_dot_toml=CATALOG.replace('common = "1.3.0"\n', ""))))
+        self.assertEqual(["catalog-common"], rules(with_files(gradle__libs_dot_versions_dot_toml=CATALOG.replace('common = { module = "com.lukeneedham:common", version.ref = "common" }\n', ""))))
+        self.assertEqual(["catalog-common"], rules(with_files(gradle__libs_dot_versions_dot_toml=CATALOG.replace('common = "1.3.0"', 'common = "1.3"'))))
+
+    def test_a_library_must_use_version_ref(self):
+        inline = CATALOG.replace('version.ref = "koin" }', 'version = "4.0.0" }')
+        self.assertEqual(["catalog-version-ref"], rules(with_files(gradle__libs_dot_versions_dot_toml=inline)))
+        as_string = CATALOG + 'okio = "com.squareup.okio:okio:3.0.0"\n'
+        self.assertEqual(["catalog-version-ref"], rules(with_files(gradle__libs_dot_versions_dot_toml=as_string.replace("[plugins]", "[libraries]\n[plugins]") if False else CATALOG.replace("[plugins]", 'okio = "com.squareup.okio:okio:3.0.0"\n\n[plugins]'))))
+
+    def test_a_version_ref_must_exist(self):
+        self.assertEqual(["catalog-version-ref"], rules(with_files(gradle__libs_dot_versions_dot_toml=CATALOG.replace('version.ref = "koin"', 'version.ref = "koinn"'))))
+
+    def test_a_plugin_must_use_version_ref(self):
+        self.assertEqual(["catalog-version-ref"], rules(with_files(gradle__libs_dot_versions_dot_toml=CATALOG.replace('version.ref = "kotlin" }', 'version = "2.2.21" }'))))
+
+    def test_an_inline_dependency_fails_with_its_line(self):
+        build = 'dependencies {\n    implementation("io.insert-koin:koin-android:4.0.0")\n    ksp("a.b:c")\n    implementation(libs.common)\n}\n'
+        found = messages(with_files(app__build_dot_gradle_dot_kts=build))
+        self.assertEqual(2, len(found))
+        self.assertTrue(found[0].startswith("app/build.gradle.kts:2 no-inline-dependency"))
+
+    def test_a_string_with_a_template_or_without_a_colon_is_not_a_coordinate(self):
+        build = 'dependencies {\n    implementation(project(":x"))\n    implementation("${libs.versions.koin.get()}")\n    implementation(fileTree("libs"))\n}\n'
+        self.assertEqual([], rules(with_files(app__build_dot_gradle_dot_kts=build)))
+
+    def test_a_plugin_by_id_fails_but_alias_and_backticks_pass(self):
+        build = 'plugins {\n    id("com.android.application")\n    kotlin("plugin.serialization")\n    alias(libs.plugins.kotlinAndroid)\n    `maven-publish`\n}\n'
+        found = messages(with_files(app__build_dot_gradle_dot_kts=build))
+        self.assertEqual(2, len(found))
+        self.assertTrue(all("no-inline-plugin" in f for f in found))
+
+    def test_id_outside_the_plugins_block_is_not_looked_at(self):
+        build = 'plugins {\n    alias(libs.plugins.kotlinAndroid)\n}\nandroid {\n    id("x")\n}\n'
+        self.assertEqual([], rules(with_files(app__build_dot_gradle_dot_kts=build)))
+
+    def test_a_version_constant_fails(self):
+        build = 'val koinVersion = "4.0.0"\nplugins {\n    alias(libs.plugins.kotlinAndroid)\n}\n'
+        self.assertEqual(["no-version-constant"], rules(with_files(build_dot_gradle_dot_kts=build)))
+
+    def test_buildsrc_with_versions_fails(self):
+        self.assertEqual(["no-version-constant"], rules(with_files(buildSrc__src__main__kotlin__Deps_dot_kt='object Deps { const val koin = "io.insert-koin:koin-core:4.0.0" }\n')))
+
+    def test_the_settings_file_and_the_build_folder_are_not_looked_at(self):
+        files = with_files(settings_dot_gradle_dot_kts='plugins {\n    id("org.gradle.toolchains.foojay-resolver-convention") version "1.0.0"\n}\n',
+                           app__build__build_dot_gradle_dot_kts='dependencies { implementation("a:b:1") }\n')
+        self.assertEqual([], rules(files))
+
+    def test_the_single_file_hook_does_not_run_the_catalog_rules(self):
+        with app({"app/Foo.kt": "package a\nclass Foo\n"}) as folder:
+            self.assertEqual([], c.check(folder, only=Path(folder) / "app/Foo.kt"))
 
 
 class SanitizeTest(unittest.TestCase):
@@ -219,8 +298,8 @@ class CheckTest(unittest.TestCase):
             "app/src/test/java/a/XTest.kt": "package a\nprivate fun viewModel() = XViewModel()\nval a = viewModel()\n"}))
 
     def test_an_app_without_koin_or_koin_modules_fails(self):
-        self.assertEqual(["koin-required"], rules({"app/src/main/java/a/A.kt": "package a\nclass A\n"}))
-        self.assertEqual(["koin-required"], rules({"app/src/main/java/a/A.kt": "package a\nimport org.koin.dsl.module\nclass A\n"}))
+        self.assertEqual(["koin-required"], rules({"gradle/libs.versions.toml": CATALOG, "app/src/main/java/a/A.kt": "package a\nclass A\n"}))
+        self.assertEqual(["koin-required"], rules({"gradle/libs.versions.toml": CATALOG, "app/src/main/java/a/A.kt": "package a\nimport org.koin.dsl.module\nclass A\n"}))
 
     def test_koin_modules_file_holds_only_the_object(self):
         path = "app/src/main/java/com/example/app/di/KoinModules.kt"

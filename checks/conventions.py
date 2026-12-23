@@ -530,6 +530,9 @@ def check(root, only=None):
             part += file_rules(relative, clean)
             part += koin_rules(relative, clean)
         found += part
+    if not only:
+        from checks import catalog  # the Gradle files of the app, not its Kotlin: docs/conventions-check.md
+        found += catalog.check(root, Violation)
     if only:
         pass
     elif not uses_koin:

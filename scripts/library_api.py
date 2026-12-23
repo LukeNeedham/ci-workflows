@@ -17,7 +17,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import api_diff
-from ghactions import output
+from ghactions import output, output_multiline
 from library_release import TAG_PREFIX, git, latest_version
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -110,6 +110,7 @@ def classify():
     output("bump", bump)
     output("latest", latest)
     output("api", result["kind"])
+    output_multiline("notes", api_diff.release_notes(result, bump))
     return 0
 
 

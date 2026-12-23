@@ -196,6 +196,18 @@ def report(result, bump, code_changed):
     return "\n".join(lines) + "\n"
 
 
+def release_notes(result, bump):
+    """What goes into the notes of a release, ahead of GitHub's own: for a `major` the breaking changes, between the markers
+    scripts/common_migration.py cuts them out by. Nothing for the other kinds."""
+    if bump != "major":
+        return ""
+    items = result["breaking"] + result["removed"]
+    lines = ["<!-- breaking-changes:begin -->", "This release changes the public API in a way that can stop an app compiling:", ""]
+    lines += [f"- `{item}`" for item in items[:60]] + (["- ..."] if len(items) > 60 else [])
+    lines += ["", "<!-- breaking-changes:end -->"]
+    return "\n".join(lines) + "\n"
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     commands = parser.add_subparsers(dest="command", required=True)

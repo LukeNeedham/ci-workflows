@@ -43,8 +43,20 @@ The PR is merged by the `automerge` job of the app's PR workflow, once every job
 today's date changes on its own at midnight, so it is no gate. Previews in an app must not depend on the date,
 the time or random data.
 
-A major release starts nothing. To update the apps, follow
-[Update all consuming apps](consuming-apps.md#update-all-consuming-apps-to-the-latest-library-version) by hand.
+## A breaking release
+
+A major release (or any version before `1.0.0`) bumps no app, but the bump still runs and gives **each app that uses `common` and is held back one issue**
+in its own repo ([`scripts/common_migration.py`](../scripts/common_migration.py)):
+
+- Titled `[common migration] Update common 1.3.0 → 2.0.0 (breaking)`, labelled **`common-migration`**, and marked in its body, so the bump never touches an issue a person made. It says what to do and lists the breaking changes of
+  the release: they are in the release's notes between `<!-- breaking-changes:begin -->` and `<!-- breaking-changes:end -->`, written by the auto release ([library-auto-release.md](library-auto-release.md)).
+- **One issue per app, always.** If another breaking release comes before the app is migrated, the next bump **edits that issue** to aim at the newest version (a new title, and the breaking changes of every release in between), with a comment saying so.
+  An issue is edited rather than closed and opened again, so its number, its discussion and a PR that links to it stay.
+- It is closed, with a comment, by the first bump that finds the app on the newest major. The migration PR says `Fixes #<issue>` as well, so merging it closes the issue at once.
+- If the token has no **Issues** permission on an app's repo, its line in the run summary says `COULD NOT UPDATE ITS MIGRATION ISSUE` and the other apps carry on ([sync.md](sync.md#the-token-one-time-setup)).
+
+To migrate the apps, ask Claude to update all apps with the common library
+([Update all consuming apps](consuming-apps.md#update-all-consuming-apps-to-the-latest-library-version)): it takes the issue of each app as its brief.
 
 ## By hand
 

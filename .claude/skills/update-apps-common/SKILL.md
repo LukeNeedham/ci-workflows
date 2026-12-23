@@ -56,7 +56,8 @@ Tell the user, in one paragraph of its own at the end: the kind and version bein
 jid=$(gh api repos/LukeNeedham/ci-workflows/actions/runs/<run id>/jobs --jq '.jobs[] | select(.name|test("bump")) | .id')
 gh api repos/LukeNeedham/ci-workflows/actions/jobs/$jid/logs | sed 's/^[0-9TZ:.-]* //' | grep -E "opened|NEEDS|skip|error"
 ```
-Keep the list of PR URLs: they go to the user at the end.
+Keep the list of PR URLs: they go to the user at the end. For a **major** release, an app held back shows `NEEDS A PERSON, ... new major version` followed by `opened/updated the migration issue <url>`: that issue (label `common-migration`, in the app's repo)
+is the app's brief, with the breaking changes of every release since the app's version. `COULD NOT UPDATE ITS MIGRATION ISSUE` means the token lacks the Issues permission on that repo: tell the user.
 
 ## 5. Verify every app is on the new version (do not skip)
 
@@ -87,7 +88,8 @@ Do this **per app**, one at a time, in this order. Skip nothing, and skip nothin
 7. **`PRs/<branch>/pr.json`** is required on the branch (type `llm`, `session`, `description`, `testing`; `docs/pr-description.md`). For an existing `bump/common` PR it is the bump's own `ci` file: leave it as is. Never edit a PR description by hand.
 8. **Push** (`git push -u origin <branch>`; retry network errors up to 4 times) and open the PR if none exists (`gh api repos/LukeNeedham/<repo>/pulls -X POST -f title="Bump common" -f head=<branch> -f base=main -f body="Bump common to <version>"`; a new one for an app that has none).
    An `llm` PR is **not** auto-merged unless its `pr.json` says so: the user merges it. Then `subscribe_pr_activity` and let CI events wake you; do not poll.
-9. Paste the PR's AppHub link into the chat: `📦 [Open in AppHub](https://www.lukeneedham.com/apphub/pr/<id>/<number>)` (`<id>` is the app's `id` in `apps.json`), on a line of its own.
+9. **Close the migration issue with the PR**: for an app held back by a breaking release, find its issue (`gh api "repos/LukeNeedham/<repo>/issues?labels=common-migration&state=open"`, needs the repo attached) and put `Fixes #<number>` in the commit message and in the `description` of `pr.json`. If a newer breaking release comes while you work, the issue is retargeted: migrate to the newest version it names.
+10. Paste the PR's AppHub link into the chat: `📦 [Open in AppHub](https://www.lukeneedham.com/apphub/pr/<id>/<number>)` (`<id>` is the app's `id` in `apps.json`), on a line of its own.
 
 Repeat for the next app. Apps are independent: if one is blocked, finish the others and report it.
 

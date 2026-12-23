@@ -31,6 +31,7 @@ jobs:
     outputs:
       bump: ${{ steps.classify.outputs.bump }}
       latest: ${{ steps.classify.outputs.latest }}
+      notes: ${{ steps.classify.outputs.notes }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -52,9 +53,11 @@ jobs:
     uses: ./.github/workflows/library_release.yml
     with:
       bump: ${{ needs.classify.outputs.bump }}
+      notes: ${{ needs.classify.outputs.notes }}
     secrets: inherit
 
-  # The apps are not bumped for a major release, so someone has to adapt them: say so where it is seen
+  # An issue in this repo that names the release and links to the issues of the apps; the work is in each app's own issue
+  # (opened by bump_common.py, which runs after a major release too)
   breaking:
     needs: [classify, release]
     if: needs.classify.outputs.bump == 'major'
@@ -69,5 +72,5 @@ jobs:
           LATEST: ${{ needs.classify.outputs.latest }}
         run: |
           gh issue create --repo "$GITHUB_REPOSITORY" \
-            --title "common is released as a major version: the apps need adapting" \
-            --body "The merge of $GITHUB_SHA changed the public API of \`common\` in a breaking way (previous release: common-$LATEST), so it was released as a major version and **no app was bumped**. The run $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID lists what changed. Ask Claude to update all apps with the common library: it follows \`.claude/skills/update-apps-common\`."
+            --title "common is released as a major version: the apps need migrating" \
+            --body "The merge of $GITHUB_SHA changed the public API of \`common\` in a breaking way (previous release: common-$LATEST), so it was released as a major version and **no app was bumped**. Each app that uses \`common\` has been given one issue labelled \`common-migration\` in its own repo, which lists the breaking changes. The run $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID shows what changed and which apps got an issue."
