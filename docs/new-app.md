@@ -116,7 +116,7 @@ details. In short, for a new app:
    ([sync.md](sync.md)): the callers are copied by hand only this once, so that the app's first PR has CI.
 3. `ci-workflows` is a public repo, so don't worry about access.
 
-Open a PR (with any short body: **never write or edit the description by hand**, CI generates it from `PRs/<branch>/pr.json`, which you commit with the `session` link, the `description` and the `testing` steps (a list of strings), see [pr-description.md](pr-description.md)): CI puts an **AppHub** link at the top of the description (`https://www.lukeneedham.com/apphub/pr/<id>/<number>`,
+Open a PR (with any short body: **never write or edit the description by hand**, CI generates it from `PRs/<branch>/pr.json`, which you commit with the `session` link, the `description` and the `testing` steps (a list of strings), see [pr-description.md](pr-description.md)): CI puts an **AppHub** link at the top of the description (`https://www.lukeneedham.com/applink/apphub/pr/<id>/<number>`,
 the PR's page in the AppHub app, where the build can be downloaded and installed), then builds the debug APK and
 adds the APK link to it. The AppHub link depends only on the app's AppHub id (`apps.json`; written in the app's `CLAUDE.md` block) and the PR number, so **paste it into the
 chat as soon as the PR is open** on a line of its own as `📦 [Open in AppHub](<link>)`, without waiting for the build, and not the APK link. If the build fails, read the log, fix it, push.
@@ -265,10 +265,11 @@ sections you skipped and why. Such an app has no `screenshot` package (no Compos
 - [ ] Handwritten `readme.yml` ([readme.md](readme.md)); CI generates `README.md` from it
 - [ ] The app shell as in [app-shell.md](app-shell.md) (`MainActivity` calling only `Root`, `AppNavigation`, an exhaustive `Router`); Compose, Navigation 3, MVVM, Koin for DI, Coil 3 for images, or a stated reason for each departure
 - [ ] Koin for DI, no `AndroidViewModel` anywhere (ViewModels extend `ViewModel` and get dependencies as constructor parameters), and every ViewModel fetched with `koinViewModel()`, never the androidx `viewModel()`
-- [ ] The `conventions` job of the PR passes ([conventions-check.md](conventions-check.md)): it checks the rules of this list that are about the code (Koin, `AndroidViewModel`, `viewModel()`, names)
+- [ ] The `conventions` job of the PR passes ([conventions-check.md](conventions-check.md)): it checks the rules of this list that are about the code (Koin, `AndroidViewModel`, `viewModel()`, names, pages, ViewModels, previews, top-level functions)
 - [ ] `KoinModules.kt` contains only `object KoinModules`; qualifier names (if any) are in `object KoinQualifier` (`KoinQualifier.kt`), never string literals; every other object is in its own file
 - [ ] All Koin modules are in the `object KoinModules` (it may delegate to feature objects); `App` starts Koin with `KoinModules.modules`
 - [ ] Koin modules only wire: configuration (builders, timeouts, file names, many arguments) is in a dedicated class or `object` the module calls
 - [ ] [app-conventions.md](app-conventions.md) followed: strings in `strings.xml`, own `AppTheme` (no `MaterialTheme`), a preview per composable, 48dp touch targets
 - [ ] Shared library added, `DebugKit.init` called first, `Logger` used (debug pages optional); if the app makes network calls, it follows [networking.md](networking.md) (`XDto` models mapped to domain models, `NetworkLogInterceptor()` on its client)
+- [ ] If the app opens links: they are `https://www.lukeneedham.com/applink/<app>/...`, with an `autoVerify` filter, and the app (package and SHA-256 of its debug keystore) is in `public/.well-known/assetlinks.json` of the `PersonalWebsite` repo ([app-conventions.md](app-conventions.md#deep-links))
 - [ ] PR opened, CI green, AppHub link pasted to the user

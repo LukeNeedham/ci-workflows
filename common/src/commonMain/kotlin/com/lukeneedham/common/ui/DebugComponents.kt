@@ -21,6 +21,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
@@ -29,6 +30,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import org.jetbrains.compose.resources.DrawableResource
+import org.jetbrains.compose.resources.painterResource
 
 // The building blocks of the debug pages. They read only LocalDebugTheme, never a Material theme.
 
@@ -58,7 +61,25 @@ internal fun DebugText(
     )
 }
 
-/** A clickable text, in the primary colour. */
+/** A toolbar action: an icon in a 48dp touch target. [description] is what TalkBack reads. */
+@Composable
+internal fun DebugIconButton(icon: DrawableResource, description: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier
+            .sizeIn(minWidth = MinTouchTarget, minHeight = MinTouchTarget)
+            .clickable(role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Image(
+            painter = painterResource(icon),
+            contentDescription = description,
+            modifier = Modifier.size(24.dp),
+            colorFilter = ColorFilter.tint(LocalDebugTheme.current.onBackground),
+        )
+    }
+}
+
+/** A clickable text, in the primary colour. For a dialog, a sheet or a card: a toolbar uses [DebugIconButton]. */
 @Composable
 internal fun DebugTextButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     Box(

@@ -1,0 +1,11 @@
+{
+  "type": "llm",
+  "session": "https://claude.ai/code/session_011Hqj27eEeSTHwkwy2xhgJc",
+  "description": "One way to silence a violation, for every rule of the conventions check: `// lint:ignore RULE: reason`.\n\nBefore, `main`'s rules (`acronym-naming`, `clock-in-composable`, `unseeded-random-in-preview`, `preview-naming`, `preview-app-theme`, `no-material-theme`) were exempted with `@Suppress(\"Name\")` and the structure rules with `// lint:ignore ID: reason`.\n\n- **`checks/ignores.py`** is the one place that reads the comments and says what they silence. `RULE` is the id of a structure rule (`PRV-7`) or the name of any other rule (`acronym-naming`). A reason is required; a comment with none, or for a rule that does not exist, silences nothing and is `IGNORE-1`.\n- **Where a comment reaches** is the structure rule's: from the line above the violation's anchor (its declaration or first annotation for a function rule, otherwise its own line) down to the line it is reported on. So a comment above a `@Composable` covers every clock read in it, as `@Suppress` on the function did.\n- `checks/conventions.py` applies the ignores once, to the violations of all the rules; the structure package returns them unfiltered for that (`ignore=False`) and keeps its own filtering for its tests.\n- **Breaking for apps:** `@Suppress(\"ClockInComposable\")` and the like no longer silence anything. The apps need a one-line change to the comment form where they use one; a violation that was suppressed shows again until they do. Docs, the skill and the tests are updated.\n",
+  "testing": [
+    "Run `python3 -m unittest discover -s tests` in ci-workflows: all the tests pass.",
+    "In a Kotlin app, put `// lint:ignore acronym-naming: the API names it so` above `val userID = 1` and run `python3 scripts/check_conventions.py path/to/app`: that violation is gone.",
+    "Replace the comment with `@Suppress(\"AcronymNaming\")`: the violation is reported again.",
+    "Remove the reason from the comment: the check reports `IGNORE-1` and the violation too."
+  ]
+}

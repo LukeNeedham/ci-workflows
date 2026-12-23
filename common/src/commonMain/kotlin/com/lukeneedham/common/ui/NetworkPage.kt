@@ -24,6 +24,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.lukeneedham.common.DebugKit
+import com.lukeneedham.common.resources.Res
+import com.lukeneedham.common.resources.ic_delete
+import com.lukeneedham.common.resources.ic_refresh
 import com.lukeneedham.common.formatTimestamp
 import com.lukeneedham.common.network.NetworkEntry
 import com.lukeneedham.common.network.prettyIfJson
@@ -42,9 +45,10 @@ fun NetworkPage(onBack: () -> Unit, modifier: Modifier = Modifier) {
         onBack = onBack,
         modifier = modifier,
         actions = {
-            DebugTextButton(text = "Refresh", onClick = { entries = DebugKit.networkLog.entries() })
-            DebugTextButton(
-                text = "Clear",
+            DebugIconButton(Res.drawable.ic_refresh, "Refresh", onClick = { entries = DebugKit.networkLog.entries() })
+            DebugIconButton(
+                icon = Res.drawable.ic_delete,
+                description = "Clear",
                 onClick = {
                     DebugKit.networkLog.clear()
                     entries = emptyList()

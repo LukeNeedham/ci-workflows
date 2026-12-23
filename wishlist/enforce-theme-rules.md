@@ -14,7 +14,7 @@ of `docs/app-conventions.md` and the conventions skill as the place where the se
    another type of the same package needs no import and cannot be seen from the imports alone, so also fail when the file
    names a type that is declared in another file of its package.
 3. **`colors-only-values`**: every field of `Colors` is a `Color` or a nested data class of the same kind.
-4. **`no-material-theme` without a suppression**, once the last app has no wrapper: drop `@Suppress("NoMaterialTheme")`
+4. **`no-material-theme` without a suppression**, once the last app has no wrapper: drop `// lint:ignore no-material-theme: reason`
    from the rule, from the Theme section, from the skill and from `docs/conventions-check.md`, and say that the app has no
    Material scheme at all.
 
