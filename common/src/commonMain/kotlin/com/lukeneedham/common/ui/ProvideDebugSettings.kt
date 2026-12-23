@@ -44,8 +44,9 @@ val LocalAnimationSpeed = compositionLocalOf { AnimationSpeed.X1 }
  * [theme] is what the library's pages and [DebugButton] look like. Pass the app's own colours and
  * typeface so they match the app; the library reads no app theme and uses no Material theme.
  *
- * **Every app must wrap its content in this once, near the root, even if it uses no debug setting
- * yet.** An app that does not need the animation speed today may need another setting tomorrow, and
+ * **Apps call [DebugRoot] instead of this**, which calls this and adds what the debug build shows at the root (the PR it was
+ * made for). Wrap the content in one of them once, near the root, even if the app uses no debug setting
+ * yet. An app that does not need the animation speed today may need another setting tomorrow, and
  * wrapping from the start means a new setting reaches every screen without touching the app again.
  *
  * **Any composition local that this library offers to the app must be provided here**, and nowhere

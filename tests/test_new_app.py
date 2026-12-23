@@ -640,8 +640,8 @@ class RenderedApp(unittest.TestCase):
             for forbidden in ("NavHost(", "entryProvider {", "MaterialTheme", "material3"):
                 self.assertNotIn(forbidden, text)
         root = everything["Root.kt"]
-        self.assertLess(root.index("AppTheme {"), root.index("ProvideDebugSettings("))
-        self.assertLess(root.index("ProvideDebugSettings("), root.index("AppNavigation()"))
+        self.assertLess(root.index("AppTheme {"), root.index("DebugRoot("))
+        self.assertLess(root.index("DebugRoot("), root.index("AppNavigation()"))
         self.assertIn("toDebugTheme()", root)
 
     def test_the_router_has_a_branch_for_every_route_and_no_else(self):

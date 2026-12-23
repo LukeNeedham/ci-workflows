@@ -16,7 +16,7 @@ reads like any other:
 | `KoinModules` | The one `object` that holds all the app's Koin modules and exposes `val modules: List<Module>`, in `di/KoinModules.kt` (package `<app package>.di`), which contains nothing else ([new-app.md](new-app.md#6-app-architecture)). Never `KoinModule`, `AppModule`, `DiModule` or a top-level `val appModule`. |
 | `KoinQualifier` | The one `object` that holds the names that tell apart Koin bindings of the same type, as `const val`s (`named(KoinQualifier.REPO_CREATION_TOKEN)`), in `di/KoinQualifier.kt` (package `<app package>.di`, the same as `KoinModules`). Only an app that needs a qualifier has it, and no qualifier is ever a string literal in a module. It groups related names in nested objects (`KoinQualifier.Dispatcher.io`). Never `KoinQualifiers`, `Qualifiers` or constants beside `KoinModules`. |
 | `MainActivity` | **The one activity that hosts the app's UI, always with this name**: never `HomeActivity`, `SettingsActivity` or `AppActivity`, no second activity for a screen, and no fragments. It only calls `setContent { Root() }`, and hands `Root` only what the activity alone can provide (a deep link from the intent, see [app-conventions.md](app-conventions.md#deep-links), a permission or share callback), as parameters. The one exception is an [overlay activity](#exceptions). |
-| `Root` | The root composable of the app and the one composable `MainActivity` calls: `AppTheme`, `ProvideDebugSettings` and the other app-wide providers, then `AppNavigation()`. It may also be state driven (see [`RootCoordinator`](#a-state-driven-root)). Never `App`, `AppRoot`, `MainScreen` or `MainContent`. |
+| `Root` | The root composable of the app and the one composable `MainActivity` calls: `AppTheme`, `DebugRoot` and the other app-wide providers, then `AppNavigation()`. It may also be state driven (see [`RootCoordinator`](#a-state-driven-root)). Never `App`, `AppRoot`, `MainScreen` or `MainContent`. |
 | `RootCoordinator` | Only in an app whose `Root` is state driven: a plain class (not a ViewModel) that decides what the app shows and holds the state for it. |
 | `AppNavigation` | Owns the `backStack` and the `NavDisplay`, with `routeEntryProvider` and the page transitions of the `common` library (`navForwardTransition()`, `navBackTransition()`, `navPredictiveBackTransition()`: a slide, never a fade and never a copy of its own). It is the only composable that calls `NavDisplay`, and `Root` the only one that calls it. |
 | `Router` | The exhaustive `when (route)` and the common navigation actions (`navigateTo`, `onBack`); the only place that calls `XPage`s. Not a page: it is never called `RoutePage`, and has no `XPageContent` or ViewModel. |
@@ -41,7 +41,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun Root() {
     AppTheme {
-        ProvideDebugSettings(theme = AppTheme.current.toDebugTheme()) {
+        DebugRoot(theme = AppTheme.current.toDebugTheme()) {
             AppNavigation()
         }
     }
@@ -93,7 +93,7 @@ fun Router(backStack: NavBackStack<NavKey>, route: Route) {
 
 - **Predictive back.** `AppNavigation` passes `navPredictiveBackTransition()` as `predictivePopTransitionSpec` (it follows the swipe, mirrored for the right edge), and the manifest's `<application>` sets `android:enableOnBackInvokedCallback="true"` (the default for `targetSdk` 36 or newer, set it explicitly below that). A `BackHandler` that is always enabled swallows the gesture: enable it only while it has something to close.
 - **`MainActivity` and `Root`.** `MainActivity` has nothing but `setContent { Root() }`. `Root` sets up everything the UI
-  sits in, in this order: `AppTheme`, then `ProvideDebugSettings`
+  sits in, in this order: `AppTheme`, then `DebugRoot`
   ([using-the-library.md](using-the-library.md#wrap-the-ui-in-providedebugsettings)) and the other app-wide providers, then
   `AppNavigation()`. Nothing else is forbidden in it: `Root` is the root composable of the app, so what has to wrap or
   precede the whole UI goes here, and it may be state driven.
@@ -117,7 +117,7 @@ fun Router(backStack: NavBackStack<NavKey>, route: Route) {
       val coordinator: RootCoordinator = koinInject()      // never koinViewModel
       LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { coordinator.onResume() }
       AppTheme {
-          ProvideDebugSettings(theme = AppTheme.current.toDebugTheme()) {
+          DebugRoot(theme = AppTheme.current.toDebugTheme()) {
               when (coordinator.state) {
                   RootState.Loading -> Spinner()
                   RootState.NeedsPermissions -> RequestPermissionsPage(onContinue = coordinator::onPermissionsAcquired)
@@ -185,7 +185,7 @@ deep links (which are `https://www.lukeneedham.com/applink/<app>/...`, see [app-
    now. Every other activity and every fragment becomes a page with a `Route.X` member (`Route.kt`), reached through the
    `Router` (an [overlay activity](#exceptions) stays). Its `onCreate` ends in `setContent { Root() }` and holds nothing else in it.
 2. **`Root`.** Whatever composable `setContent` wraps now (`AppRoot`, `MainScreen`, `MyApp`, `App`) is renamed `Root`
-   (`Root.kt`). The theme (`AppTheme`), `ProvideDebugSettings` and the other app-wide providers that sit in `MainActivity`
+   (`Root.kt`). The theme (`AppTheme`), `DebugRoot` and the other app-wide providers that sit in `MainActivity`
    or in other composables move into it, and it ends in `AppNavigation()`. An app-wide ViewModel that decides what the app
    shows (a `RootViewModel`, `MainViewModel`, `MainActivityViewModel`) becomes the `RootCoordinator` of a [state-driven `Root`](#a-state-driven-root). A theme composable called `<AppName>Theme` or `ProvideAppTheme` is renamed `AppTheme`, and a `MaterialTheme` is replaced by `AppTheme`
    ([app-conventions.md](app-conventions.md#theme)).

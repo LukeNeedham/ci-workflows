@@ -43,7 +43,7 @@ import com.lukeneedham.common.ui.DebugPage
 import com.lukeneedham.common.ui.DebugTheme
 import com.lukeneedham.common.ui.LogsPage
 import com.lukeneedham.common.ui.NetworkPage
-import com.lukeneedham.common.ui.ProvideDebugSettings
+import com.lukeneedham.common.ui.DebugRoot
 
 private enum class DebugRoute { Debug, Logs, Crashes, Network }
 
@@ -68,7 +68,7 @@ private enum class DebugRoute { Debug, Logs, Crashes, Network }
  * }
  * ```
  *
- * @param theme what the debug pages and the sheet look like ([ProvideDebugSettings]).
+ * @param theme what the debug pages and the sheet look like ([DebugRoot]).
  * @param layoutSelectors, layoutScript what the layout report adds for this site, see [LayoutReport].
  * @param debugButton draws the debug button, in debug builds only. It runs in the [BoxScope] over the page (clear of the system bars), so
  * `Modifier.align(...)` and padding place it; `onClick` opens the debug sheet and is all the library decides. Make the button
@@ -122,7 +122,7 @@ fun WebViewScreen(
         }
     }
 
-    ProvideDebugSettings(theme = theme) {
+    DebugRoot(theme = theme) {
         Box(
             modifier = modifier
                 .fillMaxSize()

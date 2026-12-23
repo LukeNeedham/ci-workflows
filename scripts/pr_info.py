@@ -1,0 +1,40 @@
+#!/usr/bin/env python3
+"""Writes the pull request that a debug build is made for into the app, so the library's debug bar can show it (docs/library.md).
+
+    python3 pr_info.py --number 42 --branch claude/some-branch [--app-dir .]
+
+The PR build of CI runs it before the APK is built. It writes the asset `pr-info.txt` (PR number on the first line, branch name on the
+second) next to the AppHub id that the sync writes, `app/src/androidMain/assets/` or `app/src/main/assets/` (sync_apps.app_id_path).
+The file is never committed: it exists only in the checkout of that build, so a build made anywhere else shows no PR.
+"""
+
+import argparse
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from sync_apps import app_id_path
+
+PR_INFO_FILE = "pr-info.txt"
+
+
+def write_pr_info(app_dir, number, branch):
+    """Writes the asset and returns its path. A branch name is one line, so a newline in it is a space."""
+    target = app_id_path(Path(app_dir)).with_name(PR_INFO_FILE)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(f"{int(number)}\n{' '.join(branch.split())}\n")
+    return target
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--number", required=True, type=int)
+    parser.add_argument("--branch", required=True)
+    parser.add_argument("--app-dir", default=".")
+    args = parser.parse_args()
+    print(f"wrote {write_pr_info(args.app_dir, args.number, args.branch)}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
