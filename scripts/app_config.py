@@ -38,6 +38,8 @@ GENERATED_SUFFIXES = ["/screenshot/README.md"]
 SETTINGS = {
     "apk-path": "app/build/outputs/apk/debug/app-debug.apk",
     "gradle-task": "assembleDebug",
+    # The unit tests: the `commonTest` and the `androidUnitTest` of a Kotlin Multiplatform app (androidTarget), the `test` of a plain Android module
+    "test-gradle-task": "testDebugUnitTest",
     "java-version": "17",
     "java-distribution": "temurin",
     "timezone": "Europe/Amsterdam",

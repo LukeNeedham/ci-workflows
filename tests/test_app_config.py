@@ -20,11 +20,36 @@ def run(repo="LukeNeedham/Demo", event="pull_request", action="synchronize", bas
     return c.run(repo, event, action, base, list(files), list(push_files), before_built)[0]
 
 
+class UnitTests(unittest.TestCase):
+    """Every app's unit tests run on a PR, and a PR cannot be merged while one fails (docs/app-config.md#unit-tests)"""
+
+    def workflow(self, name):
+        return (TOOLS / ".github/workflows" / name).read_text()
+
+    def test_the_pr_workflow_runs_the_tests_and_the_automerge_waits_for_them(self):
+        text = self.workflow("android_pr.yml")
+        self.assertIn("\n  test:\n", text)
+        self.assertIn("./gradlew ${{ needs.config.outputs.test-gradle-task }}", text)
+        self.assertRegex(text, r"automerge:\n    needs: \[[^\]]*\btest\b")
+
+    def test_the_main_build_runs_them_and_fails_when_they_fail(self):
+        text = self.workflow("android_main_build.yml")
+        self.assertIn("test-gradle-task", text)
+        self.assertIn("steps.tests.outcome == 'failure'", text)
+
+    def test_the_web_workflows_run_tests_and_the_toys_wait_for_them(self):
+        self.assertIn("$RUN test", self.workflow("web_pr.yml"))
+        toy = self.workflow("web_toy_pr.yml")
+        self.assertIn("$RUN test", toy)
+        self.assertRegex(toy, r"automerge:\n    needs: \[[^\]]*\btest\b")
+
+
 class Settings(unittest.TestCase):
     def test_every_app_gets_the_standard_settings(self):
         out = run()
         self.assertEqual("app/build/outputs/apk/debug/app-debug.apk", out["apk-path"])
         self.assertEqual("assembleDebug", out["gradle-task"])
+        self.assertEqual("testDebugUnitTest", out["test-gradle-task"])
         self.assertEqual("17", out["java-version"])
         self.assertEqual("temurin", out["java-distribution"])
         self.assertEqual("Europe/Amsterdam", out["timezone"])

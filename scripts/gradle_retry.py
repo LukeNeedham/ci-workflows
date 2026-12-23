@@ -56,3 +56,15 @@ def run_gradle(command, cwd, attempts=ATTEMPTS, delays=DELAYS, sleep=time.sleep,
         print(f"::warning title=A download failed::Attempt {attempt} of {attempts} failed on a download (a rate limit or "
               f"the network, not the code). Trying again in {wait:.0f} seconds.", flush=True)
         sleep(wait)
+
+
+def main(argv):
+    """`python3 gradle_retry.py ./gradlew testDebugUnitTest ...`: runs the command like run_gradle and exits with its code."""
+    if not argv:
+        print("usage: gradle_retry.py <gradle command and arguments>", file=sys.stderr)
+        return 2
+    return run_gradle(argv, cwd=".").returncode
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

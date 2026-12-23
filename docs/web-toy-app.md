@@ -19,7 +19,7 @@ to that standard. Do not grow rules here.
 | Branch | PRs go to `main` |
 | Hosting | The repo is connected to a project on [Vercel](https://vercel.com), which deploys every PR as a preview and `main` as production |
 
-Not required, and not to be added unasked: `lint`, `typecheck` and `test` scripts, Prettier, a theme, tests, a `readme.yml`.
+Not required, and not to be added unasked: `lint`, `typecheck` and `test` scripts, Prettier, a theme, tests, a `readme.yml`. **But a toy that has tests runs them in CI** (below).
 
 **The README is the toy's own**, written by hand if at all (GitHub's stub is fine). Nothing generates it, so the Claude hook that blocks
 edits of `README.md` in the other stacks is turned off here.
@@ -29,13 +29,16 @@ edits of `README.md` in the other stacks is turned off here.
 [`web_toy_pr.yml`](../.github/workflows/web_toy_pr.yml) runs on every PR into `main`, and is the preview of
 [`web_pr.yml`](../.github/workflows/web_pr.yml) without the rest:
 
-1. **`preview`**: waits for the preview that Vercel deploys for the commit, checks that it **opens without a login**, and puts the preview
+1. **`test`**: when the toy has a `test` script, installs from the lockfile and runs it, and fails the PR when a test fails. It also fails when
+   the toy has test files but no `test` script, or one that runs nothing. A toy without tests passes at once. Require `test` so that a
+   failing test blocks the merge.
+2. **`preview`**: waits for the preview that Vercel deploys for the commit, checks that it **opens without a login**, and puts the preview
    in the generated description of the PR ([pr-description.md](pr-description.md)), with the URL, as for every website. A toy that
    Vercel cannot build has a failed deployment, which fails this job: that is the whole check.
-2. **`description`**: fails, with the reason, when `PRs/<branch>/pr.json` is missing or wrong.
-3. **`automerge`**: merges the sync PR once both have passed ([sync.md](sync.md#merging-the-prs)).
+3. **`description`**: fails, with the reason, when `PRs/<branch>/pr.json` is missing or wrong.
+4. **`automerge`**: merges the sync PR once they have passed ([sync.md](sync.md#merging-the-prs)).
 
-There is no `check` job (no install, lint, typecheck, test or build in CI) and no `readme` job. The preview mechanics, the first PR
+There is no `check` job (no lint, typecheck or build in CI; the tests are the `test` job above) and no `readme` job. The preview mechanics, the first PR
 of a new project, why Vercel's own preview and why previews must be public are in [next-js-app.md](next-js-app.md#the-pr-flow).
 
 ## What the sync gives it

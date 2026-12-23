@@ -8,7 +8,7 @@ get an option to differ from it.
 
 | | |
 |---|---|
-| Module | `:app`, built with `./gradlew assembleDebug` |
+| Module | `:app`, built with `./gradlew assembleDebug` and tested with `./gradlew testDebugUnitTest` |
 | Debug APK | `app/build/outputs/apk/debug/app-debug.apk` |
 | Release APK | `app/build/outputs/apk/release/app-release.apk` (`assembleRelease`), published as `<RepoName>.apk` |
 | Branch | `main`. PRs into any other branch are not built |
@@ -64,6 +64,17 @@ it; one pushed with a token of the owner starts without. The run is then skipped
 its checks and costs no build. The callers pass the app's own secrets on (`secrets: inherit`; a reusable workflow
 cannot read the secrets of this repo), so every app needs the secret itself: *Sync Apps* writes it into each app
 ([sync.md](sync.md#the-token-of-the-generated-commits)). Its token needs only write access to the contents of the apps.
+
+## Unit tests
+
+Every app's unit tests run on every PR, in the job **`test`** of [`android_pr.yml`](../.github/workflows/android_pr.yml) (check name
+`android / test`), alongside the build: `./gradlew testDebugUnitTest`, which for a Kotlin Multiplatform app with `androidTarget` runs
+`commonTest` **and** `androidUnitTest`, and for a WebView wrapper its `src/test`. An app without tests passes (Gradle finds nothing to run).
+The job is in the `needs` of `automerge`, so a failing test stops the sync PRs from merging, and the HTML reports of a failed run are
+the artifact `test-reports`. [`android_main_build.yml`](../.github/workflows/android_main_build.yml) runs the same task on each push to
+`main` and fails the run when a test fails (a merge of two PRs can break what each passed). Never skip, disable or delete a test to get
+green. The rule below applies to this job too: require `android / test` (not `android / test / test`) so that a PR that changes no source,
+for which the job is *skipped*, is not stuck.
 
 A skipped run still starts (the `config` job runs) and shows `android / build` and the other jobs as *skipped*, which a
 required check on them accepts. A rule that requires the job *inside* the call (`android / build / build`) would never

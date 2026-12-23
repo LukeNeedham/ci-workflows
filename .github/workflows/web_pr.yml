@@ -14,7 +14,7 @@ on:
         required: false
 
 jobs:
-  # Lint, typecheck and test (when the project has those scripts), and build with what the lockfile says. The package
+  # Lint, typecheck and test (when the project has those scripts; a project with tests and no working `test` script fails), and build with what the lockfile says. The package
   # manager is found from the lockfile, the Node version is the engines.node of package.json.
   check:
     if: github.event_name == 'pull_request' && github.base_ref == 'main' && github.event.action != 'edited'
@@ -50,6 +50,15 @@ jobs:
         env:
           RUN: ${{ steps.project.outputs.run }}
         run: $RUN typecheck
+
+      # A project with test files but no `test` script (or one that runs nothing) fails here: its tests would never run
+      - name: Check that the tests run
+        if: steps.project.outputs.test-problem != ''
+        env:
+          PROBLEM: ${{ steps.project.outputs.test-problem }}
+        run: |
+          echo "::error title=The tests do not run::$PROBLEM"
+          exit 1
 
       - name: Test
         if: steps.project.outputs.has-test == 'true'
