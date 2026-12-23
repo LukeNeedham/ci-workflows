@@ -10,7 +10,7 @@ import com.lukeneedham.common.webview.WebViewScreen
 
 /**
  * One [WebViewHost] showing [WebAppConfig.URL], drawn full screen by [WebViewScreen]. Both are the shared library's: the page, Back through
- * its history, the retry screen, and, in debug builds, a gear with the debug pages (logs, crashes, network), the inspector and the layout report.
+ * its history, the retry screen, and, in debug builds, a debug button (the app's own, [AppDebugButton]) with the debug pages (logs, crashes, network), the inspector and the layout report.
  */
 class MainActivity : ComponentActivity() {
     private lateinit var host: WebViewHost
@@ -29,7 +29,7 @@ class MainActivity : ComponentActivity() {
             retryLabel = getString(R.string.error_retry),
             debug = BuildConfig.DEBUG,
         )
-        setContent { WebViewScreen(host) }
+        setContent { WebViewScreen(host, debugButton = { onClick -> AppDebugButton(onClick) }) }
         host.start(savedInstanceState)
     }
 

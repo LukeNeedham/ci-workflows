@@ -24,8 +24,9 @@ The long guide is `docs/webview-app.md` in that repo. If you can reach GitHub, r
 - `WebAppConfig` is the one place for what makes the app *this* page: `URL` (https only; the host is taken from it), the few
   settings (`KEEP_SCREEN_ON`) and `SITE_CSS`. Orientation and the like are manifest attributes.
 - **`WebViewHost` from the shared library (`com.lukeneedham.common.webview`) is the `WebView` of every wrapper**: standard settings, retry
-  screen, cookies and Back, and **`WebViewScreen`** draws it: in debug builds a gear with the debug pages (logs, crashes, network), the
-  inspector and the layout report. Never rewrite those in the app; an app that draws more than the page keeps the host in a ViewModel.
+  screen, cookies and Back, and **`WebViewScreen`** draws it: in debug builds a debug button with the debug pages (logs, crashes, network), the
+  inspector and the layout report. **The button is the app's own, the library has none**: look, size, icon and position are its required `debugButton = { onClick -> ... }` argument
+  of `WebViewScreen` (the app's `DebugButton.kt`); only the click is the library's. Never rewrite the rest in the app; an app that draws more than the page keeps the host in a ViewModel.
 - **`AdBlockingWebViewClient`, which it uses, (`common`, package `com.lukeneedham.common.webview`) is the `WebViewClient` of every
   wrapper**: it keeps the URL's host (and subdomains), over https, in the app, opens other links in the browser, blocks ad hosts and hides
   ad containers. **Never copy or rewrite an ad blocker in the app**: a new ad host or a rule every site needs goes into the library
