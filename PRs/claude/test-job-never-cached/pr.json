@@ -1,0 +1,9 @@
+{
+  "type": "llm",
+  "session": "https://claude.ai/code/session_011Hqj241zUgyjweL5WnH9Zo",
+  "description": "The `test` job now always runs the tests. In its first real run (Wallet #27, a comment-only change) the job passed, but the log said `:app:testDebugUnitTest FROM-CACHE`: Gradle's build cache returned the result of an earlier run with the same inputs, so no test had run. A PR could pass that way, and a test that depends on the date would never notice.\n\n`android_pr.yml` and `android_main_build.yml` now run `./gradlew testDebugUnitTest --rerun --no-daemon --build-cache`. `--rerun` re-executes only the test task: compiling still comes from the cache. Checked on Wallet: with `--rerun` the task executes and runs its 126 tests. A unit test of `ci-workflows` pins the flag, and `docs/app-config.md` says why.",
+  "testing": [
+    "Run `python3 -m unittest discover -s tests` from the repo root: all tests pass.",
+    "In an Android app, open a PR that changes only a comment in Kotlin code and open the log of `android / test`: the line `:app:testDebugUnitTest` has no `FROM-CACHE` and the test reports are written."
+  ]
+}

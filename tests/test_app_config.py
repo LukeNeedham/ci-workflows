@@ -29,12 +29,12 @@ class UnitTests(unittest.TestCase):
     def test_the_pr_workflow_runs_the_tests_and_the_automerge_waits_for_them(self):
         text = self.workflow("android_pr.yml")
         self.assertIn("\n  test:\n", text)
-        self.assertIn("./gradlew ${{ needs.config.outputs.test-gradle-task }}", text)
+        self.assertIn("./gradlew ${{ needs.config.outputs.test-gradle-task }} --rerun", text)
         self.assertRegex(text, r"automerge:\n    needs: \[[^\]]*\btest\b")
 
     def test_the_main_build_runs_them_and_fails_when_they_fail(self):
         text = self.workflow("android_main_build.yml")
-        self.assertIn("test-gradle-task", text)
+        self.assertIn("test-gradle-task }} --rerun", text)
         self.assertIn("steps.tests.outcome == 'failure'", text)
 
     def test_the_web_workflows_run_tests_and_the_toys_wait_for_them(self):
