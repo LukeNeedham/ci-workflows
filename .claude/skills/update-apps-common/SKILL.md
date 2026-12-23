@@ -87,9 +87,11 @@ Do this **per app**, one at a time, in this order. Skip nothing, and skip nothin
    (`gh api repos/LukeNeedham/<repo>/actions/jobs/<id>/logs`) and fix what it names. Fix the cause, never skip, disable or quarantine a test.
 7. **`PRs/<branch>/pr.json`** is required on the branch (type `llm`, `session`, `description`, `testing`; `docs/pr-description.md`). For an existing `bump/common` PR it is the bump's own `ci` file: leave it as is. Never edit a PR description by hand.
 8. **Push** (`git push -u origin <branch>`; retry network errors up to 4 times) and open the PR if none exists (`gh api repos/LukeNeedham/<repo>/pulls -X POST -f title="Bump common" -f head=<branch> -f base=main -f body="Bump common to <version>"`; a new one for an app that has none).
-   An `llm` PR is **not** auto-merged unless its `pr.json` says so: the user merges it. Then `subscribe_pr_activity` and let CI events wake you; do not poll.
+   **Auto-merge when the version is all you changed.** If the only change on the branch is the `common` version in `gradle/libs.versions.toml` (plus its `PRs/<branch>/pr.json`: check `git diff --stat origin/main` shows just those two files),
+   put `"automerge": true` in the `pr.json` (type `llm`): the `automerge` job of the app's PR workflow then merges it once every job, the build included, has passed, so a red build still leaves it open.
+   If you changed anything else (a fix for a breaking API, a new file, a conflict resolution beyond the version), leave `automerge` out: the user merges it. Then `subscribe_pr_activity` and let CI events wake you; do not poll.
 9. **Close the migration issue with the PR**: for an app held back by a breaking release, find its issue (`gh api "repos/LukeNeedham/<repo>/issues?labels=common-migration&state=open"`, needs the repo attached) and put `Fixes #<number>` in the commit message and in the `description` of `pr.json`. If a newer breaking release comes while you work, the issue is retargeted: migrate to the newest version it names.
-10. Paste the PR's AppHub link into the chat: `📦 [Open in AppHub](https://www.lukeneedham.com/apphub/pr/<id>/<number>)` (`<id>` is the app's `id` in `apps.json`), on a line of its own.
+10. Paste the PR's AppHub link into the chat: `📦 [Open in AppHub](https://www.lukeneedham.com/apphub/pr/<id>/<number>)` (`<id>` is the app's `id` in `apps.json`), on a line of its own. For an auto-merging PR say that it merges itself once CI passes.
 
 Repeat for the next app. Apps are independent: if one is blocked, finish the others and report it.
 

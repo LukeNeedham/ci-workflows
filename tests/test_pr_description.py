@@ -411,11 +411,11 @@ class TypeTest(unittest.TestCase):
         _, problem = p.parse_file(json.dumps({"type": "llm", "description": "x", "testing": ["Do it."]}), "b")
         self.assertIn("`session`", problem)
 
-    def test_only_a_ci_pr_may_ask_to_be_merged(self):
+    def test_a_ci_or_llm_pr_may_ask_to_be_merged(self):
         ok = json.dumps({"type": "ci", "automerge": True, "description": "x"})
         self.assertTrue(p.parse_file(ok, "b")[0]["automerge"])
-        _, problem = p.parse_file(json.dumps({"type": "llm", "automerge": True, "session": LINK, "description": "x", "testing": ["Do it."]}), "b")
-        self.assertIn("only a PR of type `ci`", problem)
+        llm = json.dumps({"type": "llm", "automerge": True, "session": LINK, "description": "x", "testing": ["Do it."]})
+        self.assertEqual((True, None), (p.parse_file(llm, "b")[0]["automerge"], p.parse_file(llm, "b")[1]))
         _, problem = p.parse_file(json.dumps({"type": "ci", "automerge": "yes", "description": "x"}), "b")
         self.assertIn("true or false", problem)
 
