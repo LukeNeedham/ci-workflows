@@ -15,6 +15,8 @@ outputs:
     value: ${{ steps.config.outputs.apk-path }}
   gradle-task:
     value: ${{ steps.config.outputs.gradle-task }}
+  test-gradle-task:
+    value: ${{ steps.config.outputs.test-gradle-task }}
   java-version:
     value: ${{ steps.config.outputs.java-version }}
   java-distribution:

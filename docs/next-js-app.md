@@ -93,7 +93,7 @@ carets in the template and `yarn.lock` pins what was installed on the day the pr
 
 [`web_pr.yml`](../.github/workflows/web_pr.yml) runs on every PR into `main`:
 
-1. **`check`**: installs from the lockfile, runs `lint`, `typecheck` and `test` (if the project has the scripts) and `build`.
+1. **`check`**: installs from the lockfile, runs `lint`, `typecheck` and `test` (if the project has the scripts) and `build`. It **fails** when the project has test files (`*.test.*`, `*.spec.*`, a `__tests__` folder) but no `test` script, or a `test` script that runs nothing (`echo`, `exit 0`, `true`): a test that CI does not run proves nothing. Require `check` so that a failing test blocks the merge.
 2. **`readme`**: renders `README.md` from `readme.yml` ([readme.md](readme.md#websites)) and commits it to the PR branch when it differs.
    A site with no `readme.yml` yet only gets a warning.
 3. **`preview`**: waits for the preview that Vercel deploys for the commit, checks that it **opens without a login**, and

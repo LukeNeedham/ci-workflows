@@ -1,7 +1,7 @@
 name: Web Toy PR
 
-# Reusable workflow: the whole PR flow of a web toy (docs/web-toy-app.md), which is only the preview. A toy is disposable and has
-# no architecture, so nothing is linted, tested or built here: Vercel builds it (its own GitHub integration) and deploys a preview
+# Reusable workflow: the whole PR flow of a web toy (docs/web-toy-app.md), which is the preview and the tests it has, if any. A toy is disposable and has
+# no architecture, so nothing is linted or built here, and tests only run if it has them: Vercel builds it (its own GitHub integration) and deploys a preview
 # of every push, and this finds that preview, checks that it opens without a login and puts it in the description of the PR, which
 # AppHub reads the URL from. A build that Vercel cannot make fails its deployment, and so the PR.
 #
@@ -15,6 +15,49 @@ on:
         required: false
 
 jobs:
+  # A toy has no required tests, but when it has any they run: install and `test`, and the job fails when one fails, or when the toy has
+  # test files and no `test` script that runs them. A toy without tests passes at once. Nothing else is checked (no lint, typecheck or build:
+  # Vercel builds it).
+  test:
+    if: github.event_name == 'pull_request' && github.base_ref == 'main' && github.event.action != 'edited'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: LukeNeedham/ci-workflows/.github/actions/ci-scripts@main
+
+      - name: Find the package manager
+        id: project
+        run: python3 "$CI_SCRIPTS/next_js_project.py"
+
+      - name: Check that the tests run
+        if: steps.project.outputs.test-problem != ''
+        env:
+          PROBLEM: ${{ steps.project.outputs.test-problem }}
+        run: |
+          echo "::error title=The tests do not run::$PROBLEM"
+          exit 1
+
+      - uses: actions/setup-node@v4
+        if: steps.project.outputs.has-test == 'true'
+        with:
+          node-version-file: package.json
+          cache: ${{ steps.project.outputs.manager }}
+
+      - name: Install
+        if: steps.project.outputs.has-test == 'true'
+        env:
+          INSTALL: ${{ steps.project.outputs.install }}
+        run: $INSTALL
+
+      - name: Test
+        if: steps.project.outputs.has-test == 'true'
+        env:
+          RUN: ${{ steps.project.outputs.run }}
+        run: $RUN test
+
   # Vercel deploys the preview itself, so there is no token here: this waits for the deployment that Vercel reports to GitHub for
   # the commit, and fails the job when the preview asks for a login or the deployment failed (scripts/web_preview.py).
   preview:
@@ -63,10 +106,10 @@ jobs:
           web: 'true'
           check: 'true'
 
-  # Merges the PR that sync_apps.yml opens (its PRs/<branch>/pr.json says "automerge": true) once both jobs have passed, like
+  # Merges the PR that sync_apps.yml opens (its PRs/<branch>/pr.json says "automerge": true) once the jobs above have passed, like
   # web_pr.yml does (docs/sync.md#merging-the-prs). It uses the owner's token: a merge made with the workflow token starts no workflow.
   automerge:
-    needs: [preview, description]
+    needs: [test, preview, description]
     if: >-
       ${{ !cancelled()
       && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled')

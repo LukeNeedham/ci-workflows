@@ -167,6 +167,37 @@ class Project(unittest.TestCase):
         (self.dir / "package.json").write_text(json.dumps({"scripts": {"lint": "x"}}))
         self.assertFalse(n.has_script(self.dir, "test"))
 
+    def write(self, scripts, *files):
+        (self.dir / "package.json").write_text(json.dumps({"scripts": scripts}))
+        for f in files:
+            path = self.dir / f
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text("")
+
+    def test_a_project_without_tests_has_no_test_problem(self):
+        self.write({"lint": "x"}, "src/a.ts")
+        self.assertEqual("", n.test_problem(self.dir))
+
+    def test_test_files_without_a_test_script_are_a_problem(self):
+        for f in ("src/a.test.ts", "src/b.spec.tsx", "src/__tests__/c.ts"):
+            with self.subTest(f):
+                self.write({"lint": "x"}, f)
+                self.assertIn("no `test` script", n.test_problem(self.dir))
+
+    def test_a_test_script_that_runs_nothing_is_a_problem(self):
+        for script in ("echo 'no tests'", "exit 0", "true", ":"):
+            with self.subTest(script):
+                self.write({"test": script}, "src/a.test.ts")
+                self.assertIn("runs no test", n.test_problem(self.dir))
+
+    def test_a_working_test_script_is_no_problem(self):
+        self.write({"test": "vitest run"}, "src/a.test.ts")
+        self.assertEqual("", n.test_problem(self.dir))
+
+    def test_the_test_files_of_dependencies_do_not_count(self):
+        self.write({"lint": "x"}, "node_modules/x/a.test.js", ".next/b.spec.js")
+        self.assertEqual("", n.test_problem(self.dir))
+
 
 if __name__ == "__main__":
     unittest.main()

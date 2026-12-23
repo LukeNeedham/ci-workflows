@@ -33,6 +33,7 @@ jobs:
       cleanup: ${{ steps.config.outputs.cleanup }}
       apk-path: ${{ steps.config.outputs.apk-path }}
       gradle-task: ${{ steps.config.outputs.gradle-task }}
+      test-gradle-task: ${{ steps.config.outputs.test-gradle-task }}
       java-version: ${{ steps.config.outputs.java-version }}
       java-distribution: ${{ steps.config.outputs.java-distribution }}
       timezone: ${{ steps.config.outputs.timezone }}
@@ -164,6 +165,51 @@ jobs:
         with:
           skip-if-superseded: 'true'
 
+  # The unit tests of the app (docs/app-config.md#unit-tests): `commonTest` and `androidUnitTest`. A PR cannot be merged while one fails
+  # (`automerge` waits for this job, and the job is the check to require). An app without tests passes: Gradle finds nothing to run. It runs
+  # alongside the build, so a failing test does not hide a failing build or the other way round.
+  test:
+    needs: config
+    if: needs.config.outputs.generate == 'true'
+    runs-on: ubuntu-latest
+    concurrency:
+      group: android-pr-test-${{ github.repository }}-${{ github.event.pull_request.number || github.ref }}
+      cancel-in-progress: true
+    permissions:
+      contents: read
+    steps:
+      - uses: LukeNeedham/ci-workflows/.github/actions/ci-scripts@main
+
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK
+        uses: actions/setup-java@v4
+        with:
+          java-version: ${{ needs.config.outputs.java-version }}
+          distribution: ${{ needs.config.outputs.java-distribution }}
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: ${{ github.event_name == 'pull_request' && github.base_ref == github.event.repository.default_branch }}
+
+      # The Android jar of Robolectric stays between runs: Maven Central rate limits the runners (docs/previews.md)
+      - uses: LukeNeedham/ci-workflows/.github/actions/robolectric-cache@main
+
+      - name: Run the unit tests
+        run: ./gradlew ${{ needs.config.outputs.test-gradle-task }} --no-daemon --build-cache
+
+      # The HTML reports say which test failed and why
+      - name: Keep the test reports of a failed run
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-reports
+          path: '**/build/reports/tests/'
+          if-no-files-found: ignore
+          retention-days: 7
+          overwrite: true
+
   build:
     needs: config
     if: needs.config.outputs.generate == 'true'
@@ -201,7 +247,7 @@ jobs:
   # (GENERATED_COMMIT_TOKEN): a merge made with the workflow token starts no workflow, so build_main.yml would not run on
   # the merged commit. Without the secret it only says so. automerge.py checks the PR again before it merges.
   automerge:
-    needs: [config, build, previews, conventions, screenshots, readme, description, description-final]
+    needs: [config, build, test, previews, conventions, screenshots, readme, description, description-final]
     if: >-
       ${{ !cancelled()
       && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled')

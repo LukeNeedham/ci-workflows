@@ -1,6 +1,6 @@
 name: Android Main Build
 
-# Reusable workflow: on each push to main (and by hand), builds the debug APK and renders every @Preview of the app, and
+# Reusable workflow: on each push to main (and by hand), builds the debug APK, runs the unit tests and renders every @Preview of the app, and
 # publishes both:
 #   - the APK as the asset `app-debug.apk` of the rolling pre-release `main-build`, replaced on each run, so there is always
 #     an up-to-date main APK to test (AppHub shows it). The release notes carry the commit as a `commit:` line.
@@ -46,6 +46,13 @@ jobs:
         continue-on-error: true
         run: ./gradlew ${{ steps.config.outputs.gradle-task }} --no-daemon --build-cache
 
+      # The unit tests of main, which a PR cannot break (the test job of android_pr.yml) but a merge of two PRs can. They do not stop the APK
+      # or the previews, and the run fails when they fail.
+      - name: Run the unit tests
+        id: tests
+        continue-on-error: true
+        run: ./gradlew ${{ steps.config.outputs.test-gradle-task }} --no-daemon --build-cache
+
       - name: Publish the APK as the main build
         if: steps.apk.outcome == 'success'
         env:
@@ -76,7 +83,7 @@ jobs:
         run: python3 "$CI_SCRIPTS/previews.py" refresh --repo "${{ github.repository }}" --base "${{ github.event.repository.default_branch }}"
 
       - name: Fail the run if the build or the previews failed
-        if: steps.apk.outcome == 'failure' || steps.previews.outcome == 'failure'
+        if: steps.apk.outcome == 'failure' || steps.previews.outcome == 'failure' || steps.tests.outcome == 'failure'
         run: |
           echo "::error::The APK build ('${{ steps.apk.outcome }}') or the previews ('${{ steps.previews.outcome }}') failed: see the steps above"
           exit 1
