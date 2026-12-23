@@ -34,6 +34,11 @@ import androidx.compose.ui.unit.sp
 import com.lukeneedham.common.logger.LogEntry
 import com.lukeneedham.common.logger.LogLevel
 import com.lukeneedham.common.logger.Logger
+import com.lukeneedham.common.resources.Res
+import com.lukeneedham.common.resources.ic_close
+import com.lukeneedham.common.resources.ic_copy
+import com.lukeneedham.common.resources.ic_delete
+import com.lukeneedham.common.resources.ic_refresh
 import kotlinx.coroutines.launch
 
 /**
@@ -63,23 +68,26 @@ fun LogsPage(onBack: () -> Unit, modifier: Modifier = Modifier) {
         onBack = onBack,
         modifier = modifier,
         actions = {
-            if (selected != null) DebugTextButton(text = "Deselect", onClick = ::clearSelection)
-            DebugTextButton(
-                text = if (selected != null) "Copy ${selected.count()}" else "Copy",
+            if (selected != null) DebugIconButton(Res.drawable.ic_close, "Deselect", onClick = ::clearSelection)
+            DebugIconButton(
+                icon = Res.drawable.ic_copy,
+                description = if (selected != null) "Copy ${selected.count()} selected lines" else "Copy",
                 onClick = {
                     val lines = if (selected != null) shown.slice(selected) else shown
                     clipboard.setText(AnnotatedString(lines.joinToString("\n") { it.format() }))
                 },
             )
-            DebugTextButton(
-                text = "Refresh",
+            DebugIconButton(
+                icon = Res.drawable.ic_refresh,
+                description = "Refresh",
                 onClick = {
                     entries = Logger.entries().asReversed()
                     clearSelection()
                 },
             )
-            DebugTextButton(
-                text = "Clear",
+            DebugIconButton(
+                icon = Res.drawable.ic_delete,
+                description = "Clear",
                 onClick = {
                     Logger.clear()
                     entries = emptyList()

@@ -27,6 +27,8 @@ import androidx.compose.ui.unit.sp
 import com.lukeneedham.common.DebugKit
 import com.lukeneedham.common.crash.CrashEntry
 import com.lukeneedham.common.formatTimestamp
+import com.lukeneedham.common.resources.Res
+import com.lukeneedham.common.resources.ic_delete
 
 /** The crashes saved to disk, newest first. Tap one to see its stack trace and the logs before it. */
 @Composable
@@ -38,8 +40,9 @@ fun CrashesPage(onBack: () -> Unit, modifier: Modifier = Modifier) {
         onBack = onBack,
         modifier = modifier,
         actions = {
-            DebugTextButton(
-                text = "Clear",
+            DebugIconButton(
+                icon = Res.drawable.ic_delete,
+                description = "Clear",
                 onClick = {
                     DebugKit.clearCrashes()
                     crashes = emptyList()
