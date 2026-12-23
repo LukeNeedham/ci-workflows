@@ -1,0 +1,8 @@
+{
+  "type": "llm",
+  "session": "https://claude.ai/code/session_011Hqj26wAr2n9uGQfoL7Fy6",
+  "description": "Adds a wishlist item, `wishlist/enforce-animation-speed-scale.md`, for a lint rule that makes every animation of every app use the animation speed setting of the `common` debug page. Nothing is built yet: the item is the handover.\n\nIt says to survey all the apps of `apps.json` first, for the legitimate ways they scale animations that a text heuristic might not know, and to let that survey decide what the rule accepts. It then gives a first idea of the rule (`ANIM-1`, a warning first), what it cannot cover, the pattern for a delay that waits for an animation, and where each change goes.",
+  "testing": [
+    "Read `wishlist/enforce-animation-speed-scale.md` and check it can be picked up without more context."
+  ]
+}
