@@ -618,10 +618,15 @@ KOIN = {
 }
 
 
+# The version catalog every app has (checks/catalog.py): the apps of these tests are otherwise conforming
+CATALOG = {"gradle/libs.versions.toml": '[versions]\ncommon = "1.3.0"\n\n[libraries]\ncommon = { module = "com.lukeneedham:common", version.ref = "common" }\n'}
+
+
 class ConventionsCheckTest(unittest.TestCase):
     """The structure rules, as the CI job and the hook run them: through checks/conventions.py."""
 
     def check(self, files, only=None):
+        files = {**CATALOG, **files}
         with tempfile.TemporaryDirectory() as tmp:
             for path, text in files.items():
                 target = Path(tmp) / path
@@ -809,6 +814,7 @@ class SeverityTest(unittest.TestCase):
     def app(self, tmp):
         files = {**{UI + n: t for n, t in CLEAN.items()}, **KOIN}
         files[UI + "HomeUiState.kt"] = "package com.x.ui\n\ndata class HomeUiState(var title: String)\n"  # UI-2
+        files = {**CATALOG, **files}
         for path, text in files.items():
             target = Path(tmp) / path
             target.parent.mkdir(parents=True, exist_ok=True)

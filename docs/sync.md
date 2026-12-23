@@ -78,7 +78,7 @@ personal access token, kept as the secret `SYNC_TOKEN` of *this* repo.
    - Resource owner: `LukeNeedham`. Expiration: the longest, 1 year.
    - Repository access: **All repositories** (a new app is then covered without touching the token), or only the apps.
    - Repository permissions: **Contents** read and write, **Pull requests** read and write, **Workflows** read
-     and write, **Secrets** read and write (to write the token of the next section into the apps). (Metadata read is
+     and write, **Secrets** read and write (to write the token of the next section into the apps), **Issues** read and write (for the [migration issues](bump-common.md#a-breaking-release) of a breaking release of `common`; without it the bump says so and carries on). (Metadata read is
      added by itself.)
 2. In this repo: *Settings → Secrets and variables → Actions → New repository secret*, name `SYNC_TOKEN`,
    value the token.
@@ -151,6 +151,7 @@ command line.
 | `pr_releases.py` | the PR build (metadata, superseded) and the cleanup |
 | `release.py` | `android_release.yml` |
 | `library_release.py` | `library_release.yml` |
+| `library_api.py`, `api_diff.py` | `library_api.yml` and `library_auto_release.yml` ([library-auto-release.md](library-auto-release.md)) |
 | `automerge.py` | the `automerge` job of `android_pr.yml` and of `web_pr.yml` |
 | `web_preview.py` | the `preview` job of `web_pr.yml` (the Vercel preview of a `next-js` PR) |
 | `next_js_project.py` | the `check` job of `web_pr.yml` (the package manager and the scripts of the project) |

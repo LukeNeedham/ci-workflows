@@ -5,7 +5,7 @@ code with [`scripts/check_conventions.py`](../scripts/check_conventions.py), whi
 that breaks one of the rules below. It builds nothing, so it needs no settings and no setup in the app, and it runs alongside the build.
 To run it on your machine: `python3 scripts/check_conventions.py path/to/app`.
 
-It checks the **code**, not the Gradle files, and skips `build/`, `.gradle/` and the like. The tests (`test/`, `androidTest/`,
+It checks the **code** with the rules below, and the **Gradle files and the version catalog** with the five `catalog-*`, `no-inline-*` and `no-version-constant` rules ([checks/catalog.py](../checks/catalog.py), [below](#the-version-catalog-rules)). It skips `build/`, `.gradle/` and the like. The tests (`test/`, `androidTest/`,
 `commonTest/`, ...) are checked for the two rules at the end only, since a test may build a Koin module of its own.
 
 | Rule | What fails | From |
@@ -24,6 +24,23 @@ It checks the **code**, not the Gradle files, and skips `build/`, `.gradle/` and
 | `preview-app-theme` | A `@Preview` whose body does not use `AppTheme`, and does not call a `private` composable of the same file that does (one level: a `PreviewContent` helper that wraps its content in `AppTheme`, so that each preview need not; not in the `screenshot` package, where a helper fails the `screenshots` job). `// lint:ignore preview-app-theme: reason` exempts one | the skill, Pages and screenshots |
 | `no-material-theme` | `MaterialTheme` in code: colours and typefaces come from `AppTheme.current`. `// lint:ignore no-material-theme: reason` exempts one line | the skill, Own `AppTheme` |
 | `acronym-naming` | A name that a file declares (class, object, interface, typealias, function, property, parameter) or a file name with an acronym in capitals: `iOSSDKManager` for `IosSdkManager`, `userID` for `userId` | [app-conventions.md](app-conventions.md#naming) |
+
+## The version catalog rules
+
+They check what [app-conventions.md](app-conventions.md#every-dependency-is-in-the-version-catalog) says: every dependency and plugin is declared
+in `gradle/libs.versions.toml` and used as `libs.x`, so one place holds every version and a script (the `common` bump) reads only that file.
+They read the text of the Gradle files (`build.gradle.kts` of the root and of every module; not `settings.gradle.kts`, whose plugins cannot use the catalog).
+
+| Rule | What fails |
+|---|---|
+| `catalog-missing` | No `gradle/libs.versions.toml`, or one that is not valid TOML |
+| `catalog-common` | `common` is not a `[versions]` entry of the form `X.Y.Z`, or there is no library `common = { module = "com.lukeneedham:common", version.ref = "common" }`: [the bump of `common`](bump-common.md) finds the version only there |
+| `catalog-version-ref` | A library or plugin of the catalog with its version inline (`version = "1.2.3"`), written as a string (`"group:artifact:1.2.3"`), or with a `version.ref` that is not under `[versions]`. A library with no version (a BOM manages it) passes |
+| `no-inline-dependency` | A `"group:artifact[:version]"` string in `implementation`, `api`, `ksp`, `testImplementation`, `classpath` and the like of a build file: it is `implementation(libs.x)`, or `platform(libs.x)` for a BOM |
+| `no-inline-plugin` | A plugin of a build file's `plugins {}` block that is not `alias(libs.plugins.x)`: `id("...")` or `kotlin("...")`. Backticked built-ins such as `` `maven-publish` `` pass |
+| `no-version-constant` | A `val xVersion = "1.2.3"` at the top of a build file, or a version or coordinate in `buildSrc` |
+
+The `conventions` job runs them with the Kotlin rules. The Claude Code hook ([below](#the-same-rules-as-a-hook)) checks one `.kt` file after an edit and does not run them.
 
 ## The acronym rule, in detail
 

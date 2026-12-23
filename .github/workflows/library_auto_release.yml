@@ -1,0 +1,76 @@
+name: Library auto release
+
+# On every merge to main that changes the library, works out the kind of release from its public API (scripts/library_api.py:
+# the API of the last release against this commit's, compared by scripts/api_diff.py) and, if there is one, makes it with
+# library_release.yml, which then opens the auto-merge PRs that bump the apps (bump_common.yml). A change of the library
+# that is only tests or notes releases nothing. A breaking change is released as a major version and opens an issue, as the
+# apps are not bumped for it. docs/library-auto-release.md.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'common/**'
+      - 'gradle/libs.versions.toml'
+      - 'build.gradle.kts'
+      - 'settings.gradle.kts'
+      - 'gradle.properties'
+  workflow_dispatch:
+
+# One at a time and none dropped silently: a run that waits is replaced by a newer one, which compares with the newest release anyway
+concurrency:
+  group: library-auto-release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  classify:
+    runs-on: ubuntu-latest
+    outputs:
+      bump: ${{ steps.classify.outputs.bump }}
+      latest: ${{ steps.classify.outputs.latest }}
+      notes: ${{ steps.classify.outputs.notes }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-java@v4
+        with:
+          distribution: zulu
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+      - id: classify
+        name: What release does this need
+        run: python3 scripts/library_api.py classify
+
+  release:
+    needs: classify
+    if: needs.classify.outputs.bump != 'none'
+    permissions:
+      contents: write
+    uses: ./.github/workflows/library_release.yml
+    with:
+      bump: ${{ needs.classify.outputs.bump }}
+      notes: ${{ needs.classify.outputs.notes }}
+    secrets: inherit
+
+  # An issue in this repo that names the release and links to the issues of the apps; the work is in each app's own issue
+  # (opened by bump_common.py, which runs after a major release too)
+  breaking:
+    needs: [classify, release]
+    if: needs.classify.outputs.bump == 'major'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - name: Open an issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LATEST: ${{ needs.classify.outputs.latest }}
+        run: |
+          gh issue create --repo "$GITHUB_REPOSITORY" \
+            --title "common is released as a major version: the apps need migrating" \
+            --body "The merge of $GITHUB_SHA changed the public API of \`common\` in a breaking way (previous release: common-$LATEST), so it was released as a major version and **no app was bumped**. Each app that uses \`common\` has been given one issue labelled \`common-migration\` in its own repo, which lists the breaking changes. The run $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID shows what changed and which apps got an issue."
