@@ -10,6 +10,25 @@ Add a rule to the `conventions` job (`checks/conventions.py`, with its row in `d
 section of `docs/app-conventions.md` and the conventions skill, and `docs/skill.md` kept in step), for example `ANIM-1`, so that it
 applies to every app through the existing CI. **Do not build it before the survey below is done.**
 
+## Consider a single API first
+
+Instead of (or before) checking every call for the right scale, the library could offer **one API for animation durations**, so that
+an animation cannot be made without the scale. The rule then shrinks to "no animation outside that API", which is much easier to
+check than "this duration was scaled somewhere in its arguments". It could be, for example:
+
+- `@Composable` helpers that return ready scaled specs (`rememberAnimationSpec(300)` or `appTween(300)`, a scaled `spring` as well),
+  and wrappers or defaults for the ones that take a spec, so that `AnimatedContent`, `animate*AsState` and the like are called through them;
+- a scaled `delay` for the sequencing waits (`delayForAnimation(ms)`, a composable-side effect helper), because those cannot use the
+  composition local from a ViewModel;
+- the rule becomes: `tween(`, `keyframes`, `spring(`, `delay(` after an animation, and the animation calls with a default spec, are
+  allowed only through that API, and `LocalAnimationSpeed` / `.scale(` is read only inside the library.
+
+**The session that picks this up is free to change the library's API or to design a new, more foolproof one** (the Library API check
+and [library-auto-release.md](../docs/library-auto-release.md) say what release it makes; a breaking change to `scale` and
+`LocalAnimationSpeed` must come with the apps' migration, [using-the-library.md](../docs/using-the-library.md)). Decide it **after**
+the survey below, which shows what the API has to cover, and write down the choice in the PR. If the new API is made, the rule and
+the survey's fixes use it, and the old forms are either kept (and accepted) or removed from every app.
+
 ## Step 1: survey the apps first
 
 The first idea of the rule is a heuristic on the text of the `.kt` files, and some apps may scale their animations in a legitimate
@@ -61,5 +80,5 @@ function (`onSetDotsAnimated`) that moves on. See `WorkoutSheetContent.kt` and `
 - API of the library: `LocalAnimationSpeed` is a `compositionLocalOf { AnimationSpeed.X1 }` in `common/.../ui/ProvideDebugSettings.kt`;
   `AnimationSpeed.scale(durationMs: Int): Int` is in `common/.../debug/AnimationSpeed.kt` (it divides by the multiplier); the debug page
   chooses it in `DebugPage.kt`. The library's navigation transitions in `NavTransitions.kt` are the model of the correct use.
-- Done means: the survey is written down, the rule accepts every legitimate form found, every app of `apps.json` passes or has a
+- Done means: the survey is written down, the choice of API (the current one, or a new single one) is written down, the rule accepts every legitimate form found, every app of `apps.json` passes or has a
   PR that fixes it, and this file is deleted in the same PR.
