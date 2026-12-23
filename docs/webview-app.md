@@ -69,11 +69,11 @@ app/src/main/kotlin/com/lukeneedham/<name>/
   library's debug pages (`DebugPage` and the logs, crashes and network pages, drawn over the page, which keeps running under them), the
   inspector and the layout report. Release builds draw the page and nothing else. The debug pages take the app's colours as `theme`
   (a `DebugTheme`); `layoutSelectors` and `layoutScript` add a site's own values to the layout report.
-  **The button is the app's: its look, size, icon and position are whatever the `debugButton` slot draws** (a `@Composable BoxScope.(onClick) -> Unit`,
-  so `Modifier.align(...)` and padding place it over the page, clear of the system bars); the library only decides what a click does, and hands
-  it over as `onClick`. Without a `debugButton` it draws `DebugGear`, a small translucent gear in the top left corner, which an app can also reuse
-  with its own `Modifier`. Put the button where this page has nothing, or over a quiet part of its header, and say in a comment which part of the
-  page it is placed against, as the offsets are tuned to one phone.
+  **The button is the app's, and the library has none of its own**: `debugButton` is a required argument of `WebViewScreen`, a
+  `@Composable BoxScope.(onClick) -> Unit` that draws the whole button (look, size, icon and position, with `Modifier.align(...)` and padding
+  over the page, clear of the system bars). The library only decides what a click does, and hands it over as `onClick`. Every wrapper has its
+  own `DebugButton.kt` (`AppDebugButton`; the scaffold has a small translucent gear in the top left corner to start from), put where the page has
+  nothing or over a quiet part of its header; say in a comment which part of the page it is placed against, as the offsets are tuned to one phone.
 - **`AdBlockingWebViewClient`** is its `WebViewClient`. It keeps the pages of the URL's host (and
   its subdomains), over https, in the app; opens every other link in the browser; answers requests to known ad hosts with nothing
   (`AdBlocker.isAdHost`); injects the script that hides the usual ad containers and any empty bar left at the bottom where an ad slot was

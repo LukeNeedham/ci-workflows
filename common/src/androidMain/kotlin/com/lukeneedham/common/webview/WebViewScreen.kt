@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
@@ -54,16 +53,14 @@ private enum class DebugRoute { Debug, Logs, Crashes, Network }
  * page. The button opens a sheet with the library's debug pages (the logs, the crashes and the network calls, through [DebugPage]), the
  * page inspector and the layout report. Release builds draw the page and nothing else.
  *
- * **The button is the app's**: its look, size, icon and position are whatever [debugButton] draws. The library only decides what a click
- * does, and passes it as `onClick`. Without a [debugButton] the library draws [DebugGear] in the top left corner.
+ * **The button is the app's, and every app must draw its own**: its look, size, icon and position are whatever [debugButton] draws. The
+ * library has no button of its own and no default, so [debugButton] is required; it only decides what a click does, and passes it as `onClick`.
  *
  * The page keeps running under the debug pages: they are drawn over it, not instead of it. Back closes what is on top first (the sheet,
  * the debug pages, the inspector), then goes back in the page's history, then leaves the app. The activity must be a `ComponentActivity`.
  *
  * ```
- * setContent { WebViewScreen(host) }
- *
- * // A button of the app's own, in the page's header
+ * // The app's own button, here in the page's header: a composable in the app that draws it in the BoxScope over the page
  * setContent {
  *     WebViewScreen(host, debugButton = { onClick ->
  *         MyDebugButton(onClick, Modifier.align(Alignment.TopEnd).padding(end = 100.dp, top = 8.dp))
@@ -80,13 +77,11 @@ private enum class DebugRoute { Debug, Logs, Crashes, Network }
 @Composable
 fun WebViewScreen(
     host: WebViewHost,
+    debugButton: @Composable BoxScope.(onClick: () -> Unit) -> Unit,
     modifier: Modifier = Modifier,
     theme: DebugTheme = DebugTheme(),
     layoutSelectors: List<String> = emptyList(),
     layoutScript: String = "[]",
-    debugButton: @Composable BoxScope.(onClick: () -> Unit) -> Unit = { onClick ->
-        DebugGear(onClick, Modifier.align(Alignment.TopStart).padding(start = 16.dp, top = 16.dp))
-    },
 ) {
     val context = LocalContext.current
     var state by remember(host) { mutableStateOf(host.state) }
@@ -189,24 +184,6 @@ fun WebViewScreen(
                 }
             }
         }
-    }
-}
-
-/**
- * The library's default debug button: a small translucent gear, so it hides little of the page. An app that wants another look uses
- * this as a starting point, or draws its own in `WebViewScreen(debugButton = ...)`; only the `onClick` is the library's.
- */
-@Composable
-fun DebugGear(onClick: () -> Unit, modifier: Modifier = Modifier) {
-    Box(
-        modifier = modifier
-            .size(width = 40.dp, height = 32.dp)
-            .clip(RoundedCornerShape(6.dp))
-            .background(Color.Black.copy(alpha = 0.45f))
-            .clickable(role = Role.Button, onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        BasicText("⚙", style = TextStyle(color = Color.White.copy(alpha = 0.9f), fontSize = 18.sp))
     }
 }
 

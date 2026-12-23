@@ -1037,7 +1037,7 @@ class WebViewScaffold(unittest.TestCase):
         self.assertIn("agp = ", self.text("gradle/libs.versions.toml"))
 
     def test_it_is_one_activity_with_one_place_for_the_url_and_no_architecture(self):
-        self.assertEqual(["App.kt", "MainActivity.kt", "WebAppConfig.kt"], sorted(p.name for p in self.package.iterdir()))
+        self.assertEqual(["App.kt", "DebugButton.kt", "MainActivity.kt", "WebAppConfig.kt"], sorted(p.name for p in self.package.iterdir()))
         self.assertIn("const val URL = ", (self.package / "WebAppConfig.kt").read_text())
         everything = "\n".join(p.read_text() for p in self.dir.rglob("*") if p.suffix in (".kt", ".kts", ".toml", ".xml"))
         for absent in ("koin", "navigation3", "ViewModel", "AppTheme", "screenshot", "kotlinMultiplatform"):
@@ -1051,7 +1051,9 @@ class WebViewScaffold(unittest.TestCase):
         self.assertIn("DebugKit.init(DebugKitConfig(enabled = BuildConfig.DEBUG))", (self.package / "App.kt").read_text())
         main = (self.package / "MainActivity.kt").read_text()
         self.assertIn("WebViewHost(", main)
-        self.assertIn("setContent { WebViewScreen(host) }", main)
+        self.assertIn("setContent { WebViewScreen(host, debugButton = { onClick -> AppDebugButton(onClick) }) }", main)
+        # The debug button is the app's own: the library has no default one
+        self.assertIn("fun BoxScope.AppDebugButton(onClick: () -> Unit)", (self.package / "DebugButton.kt").read_text())
         self.assertIn("alias(libs.plugins.composeCompiler)", self.text("app/build.gradle.kts"))
         self.assertIn("implementation(libs.androidx.activity.compose)", self.text("app/build.gradle.kts"))
         self.assertIn("siteUrl = WebAppConfig.URL", main)
