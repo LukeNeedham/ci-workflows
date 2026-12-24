@@ -33,6 +33,9 @@ import com.lukeneedham.common.DebugKit
 import com.lukeneedham.common.appHubPrUrl
 import com.lukeneedham.common.readAppHubId
 import com.lukeneedham.common.readPrInfo
+import com.lukeneedham.common.notes.select.ProvideNotesCapture
+import com.lukeneedham.common.notes.select.hideFromSelection
+import com.lukeneedham.common.notes.select.recordForNotes
 import com.lukeneedham.common.resources.Res
 import com.lukeneedham.common.notes.DefaultNotesStore
 import com.lukeneedham.common.notes.NotesStore
@@ -59,18 +62,21 @@ internal fun DebugChrome(content: @Composable () -> Unit) {
     val topInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top)
     val notes = rememberNotesHostState()
     val notesStore: NotesStore = DefaultNotesStore
-    Box(Modifier.fillMaxSize()) {
-        Column(Modifier.fillMaxSize()) {
-            DebugBar(topInsets, onNotesClick = if (notesStore.available) notes::toggle else null)
-            // The bar took up the top of the screen: the content must not leave room for it a second time
-            val contentModifier = Modifier.weight(1f).fillMaxWidth().consumeWindowInsets(topInsets)
-            // While a note is typed the keyboard must not resize the app: the content sees it as already taken up, and the bubble moves above it
-            Box(if (notes.consumesKeyboard) contentModifier.consumeWindowInsets(WindowInsets.ime) else contentModifier) {
-                content()
+    // The capture holder wraps the whole chrome, so the notes overlay and select mode are inside it (the screenshots read it)
+    ProvideNotesCapture {
+        Box(Modifier.fillMaxSize()) {
+            Column(Modifier.fillMaxSize()) {
+                DebugBar(topInsets, onNotesClick = if (notesStore.available) notes::toggle else null)
+                // The bar took up the top of the screen: the content must not leave room for it a second time
+                val contentModifier = Modifier.weight(1f).fillMaxWidth().consumeWindowInsets(topInsets).recordForNotes()
+                // While a note is typed the keyboard must not resize the app: the content sees it as already taken up, and the bubble moves above it
+                Box(if (notes.consumesKeyboard) contentModifier.consumeWindowInsets(WindowInsets.ime) else contentModifier) {
+                    content()
+                }
             }
+            // After the content, so it is drawn over it; it only takes touches inside the bubble
+            if (notesStore.available) NotesOverlay(notes, notesStore)
         }
-        // After the content, so it is drawn over it; it only takes touches inside the bubble
-        if (notesStore.available) NotesOverlay(notes, notesStore)
     }
 }
 
@@ -83,7 +89,7 @@ private fun DebugBar(topInsets: WindowInsets, onNotesClick: (() -> Unit)?) {
         val appId = readAppHubId()
         if (info != null && appId != null) appHubPrUrl(appId, info.number) else null
     }
-    Box(Modifier.fillMaxWidth().background(theme.primary).windowInsetsPadding(topInsets)) {
+    Box(Modifier.fillMaxWidth().hideFromSelection().background(theme.primary).windowInsetsPadding(topInsets)) {
         Row(
             modifier = Modifier.fillMaxWidth().height(DebugBarHeight).padding(start = 16.dp, end = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
