@@ -34,6 +34,7 @@ kotlin {
             implementation(libs.compose.animation)
             implementation(libs.compose.components.resources)
             implementation(libs.compose.ui)
+            implementation(libs.compose.ui.tooling.preview) // the @Preview of the notes UI
             implementation(libs.kotlinx.serialization.json)
             implementation(libs.okio)
         }

@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -33,6 +34,11 @@ import com.lukeneedham.common.appHubPrUrl
 import com.lukeneedham.common.readAppHubId
 import com.lukeneedham.common.readPrInfo
 import com.lukeneedham.common.resources.Res
+import com.lukeneedham.common.notes.DefaultNotesStore
+import com.lukeneedham.common.notes.NotesStore
+import com.lukeneedham.common.notes.ui.NotesIconButton
+import com.lukeneedham.common.notes.ui.NotesOverlay
+import com.lukeneedham.common.notes.ui.rememberNotesHostState
 import com.lukeneedham.common.resources.apphub_icon
 import org.jetbrains.compose.resources.painterResource
 
@@ -51,17 +57,25 @@ internal fun DebugChrome(content: @Composable () -> Unit) {
         return
     }
     val topInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top)
-    Column(Modifier.fillMaxSize()) {
-        DebugBar(topInsets)
-        // The bar took up the top of the screen: the content must not leave room for it a second time
-        Box(Modifier.weight(1f).fillMaxWidth().consumeWindowInsets(topInsets)) {
-            content()
+    val notes = rememberNotesHostState()
+    val notesStore: NotesStore = DefaultNotesStore
+    Box(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize()) {
+            DebugBar(topInsets, onNotesClick = if (notesStore.available) notes::toggle else null)
+            // The bar took up the top of the screen: the content must not leave room for it a second time
+            val contentModifier = Modifier.weight(1f).fillMaxWidth().consumeWindowInsets(topInsets)
+            // While a note is typed the keyboard must not resize the app: the content sees it as already taken up, and the bubble moves above it
+            Box(if (notes.consumesKeyboard) contentModifier.consumeWindowInsets(WindowInsets.ime) else contentModifier) {
+                content()
+            }
         }
+        // After the content, so it is drawn over it; it only takes touches inside the bubble
+        if (notesStore.available) NotesOverlay(notes, notesStore)
     }
 }
 
 @Composable
-private fun DebugBar(topInsets: WindowInsets) {
+private fun DebugBar(topInsets: WindowInsets, onNotesClick: (() -> Unit)?) {
     val theme = LocalDebugTheme.current
     val uriHandler = LocalUriHandler.current
     val info = remember { readPrInfo() }
@@ -82,6 +96,7 @@ private fun DebugBar(topInsets: WindowInsets) {
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
+            if (onNotesClick != null) NotesIconButton(onClick = onNotesClick)
             if (prUrl != null) {
                 Box(
                     modifier = Modifier

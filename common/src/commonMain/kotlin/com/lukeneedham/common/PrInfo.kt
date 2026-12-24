@@ -3,9 +3,12 @@ package com.lukeneedham.common
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
-/** The pull request a debug build was made for: its number and the name of its branch. */
+/**
+ * The pull request a debug build was made for: its number and the name of its branch, and the `owner/name` of its [repo] when the
+ * build says it (feedback notes carry it; null while CI does not write it yet).
+ */
 @Serializable
-internal class PrInfo(val number: Int, val branch: String)
+internal class PrInfo(val number: Int, val branch: String, val repo: String? = null)
 
 private val prInfoJson = Json { ignoreUnknownKeys = true }
 
@@ -20,7 +23,7 @@ internal fun parsePrInfo(text: String): PrInfo? {
         return null
     }
     val branch = info.branch.trim()
-    return if (info.number > 0 && branch.isNotEmpty()) PrInfo(info.number, branch) else null
+    return if (info.number > 0 && branch.isNotEmpty()) PrInfo(info.number, branch, info.repo?.trim()?.ifEmpty { null }) else null
 }
 
 /**
