@@ -1,0 +1,8 @@
+{
+  "type": "llm",
+  "session": "https://claude.ai/code/session_011Hqj23QypZ9hZYsrocSfo7",
+  "description": "Documents why Library Release (and every other workflow) runs on Ubuntu: the iOS klibs of the library compile on Linux, so a release from Ubuntu has the same files as one from a Mac. Also says what would need a Mac (linking an iOS app, running iOS tests, or a cinterop/CocoaPods dependency in the library).",
+  "testing": [
+    "Docs only: nothing to check in an app."
+  ]
+}
