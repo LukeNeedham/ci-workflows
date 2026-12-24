@@ -31,4 +31,14 @@
   `git fetch origin` and check again, and do nothing else. CI pushes commits of its own to a PR branch after you push (the README,
   the screenshots), so your local copy of the remote branch is out of date and Git thinks commits are local only. Never amend, rebase or force-push to silence
   the hook, never edit the hook, and do not write about it at length. It reaches the apps through the managed `CLAUDE.md` block.
+- **Admin work on the app repos themselves** (settings, rulesets, branch protection, anything that changes the repo and not its code, for all apps or
+  some): when it needs a permission that this session cannot use (the proxy refuses writes to settings and rulesets, and the session's token has no
+  Administration), **do not ask the user to do it in each repo, and never widen `SYNC_TOKEN`** (it must not be able to change settings or delete repos).
+  Make it a **task** of [`scripts/repo_admin.py`](scripts/repo_admin.py) ([`docs/repo-admin.md`](docs/repo-admin.md#adding-a-task)): a module with `NAME`,
+  `PERMISSION` and an idempotent `task(call, app, dry_run)`, added to `TASKS`, with tests and a row in the table of the doc. Every run of the workflow *Repo Admin*
+  applies **every** task to **every** app, so keep the old tasks working and only ever make things true. Open the PR, and when it is merged **prompt the user to set up
+  the token**: a fine-grained token for the run, with the permission the task names in `PERMISSION` (Administration for rulesets), a one-day expiry and all repositories,
+  stored as the secret `ADMIN_TOKEN` of this repo ([the steps](docs/repo-admin.md#the-token)). Once they say it is there, you may start the workflow yourself
+  (`gh api -X POST repos/LukeNeedham/ci-workflows/actions/workflows/repo_admin.yml/dispatches -f ref=main -F 'inputs[dry-run]=true'`), read the summary in the log of
+  the run, then run it for real, and tell them what changed. Afterwards **remind them to delete the secret and the token**: you cannot.
 - **PR descriptions are generated** from `PRs/<branch>/pr.json` of the app by CI: [`docs/pr-description.md`](docs/pr-description.md).
