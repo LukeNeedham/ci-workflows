@@ -29,6 +29,7 @@ One note is one piece of feedback. Its fields (the same names in Kotlin, in the 
 | `route` | string | The screen the tester was on when the note was opened (the current route's name) |
 | `text` | string | What the tester typed |
 | `components` | list | The components the note is about, see below. May be empty |
+| `device` | object or null | The device and screen the note was written on, see below. `null` for a note made by a build that did not record it |
 | `createdAt` | long | Epoch milliseconds |
 | `status` | `open`, `sent` or `done` | `open` when created; `sent` once its directory is committed to the branch; `done` when that directory is gone from the branch |
 
@@ -47,8 +48,32 @@ Taken from the **unmerged semantics tree** when the tester selects it. There are
 | `bounds` | `left`, `top`, `right`, `bottom` in pixels of the root |
 | `componentImage` | File name of the cropped screenshot of just this component, **`c<index>.png`**, or null when it could not be captured |
 | `screenImage` | File name of the full-screen screenshot with the component outlined, **`c<index>-screen.png`**, or null |
+| `screenImageScale` | The pixels of `screenImage` over the pixels of the root `bounds` are in: `0.53` means the image is 53% of the real size. `1` when it was not scaled down. Default `1` |
+| `componentImageScale` | The same for `componentImage`. Default `1` |
+
+**The images are scaled down** so that they cost fewer tokens (an image costs by its area, and the model reads no more than about 1,500 pixels of it anyway): the full screenshot to at most **1280 pixels** on its longer side, the
+cropped one to at most **768**; a smaller image is never scaled up. The crop is taken from the full-size capture and scaled by itself, and the outline is drawn after the scaling. `bounds` stay in the pixels of the root, so divide a
+position in an image by its scale to get the root's pixel, and by `device.densityScale` as well for dp.
 
 The image names have no note id in them: they are only ever used inside the note's own directory (in the provider's file URI the note id is already in the path).
+
+### The device of a note
+
+One per note, read when the note is saved. It is what a visual report needs to be reproduced, and **nothing in it identifies the person or the device itself** (no serial, no account, no advertising id).
+
+| Field | Meaning |
+|---|---|
+| `densityDpi` | Dots per inch, `densityScale * 160`, for example `420` |
+| `densityScale` | Pixels per dp, for example `2.625` |
+| `fontScale` | The font size setting of the system, `1.0` by default. Large text is behind many truncation and overflow bugs |
+| `screenWidthPx`, `screenHeightPx` | The size of the root that `bounds` are in, in pixels |
+| `screenWidthDp`, `screenHeightDp` | The same in dp, which is what a layout reasons in (a split screen or a tablet shows here) |
+| `orientation` | `portrait` or `landscape` |
+| `theme` | The **system** theme, `light` or `dark`, or null. The app may choose its own, the screenshots show the one it used |
+| `locale` | A BCP 47 tag such as `en-GB`, or null |
+| `layoutDirection` | `ltr` or `rtl` |
+| `manufacturer`, `model` | For example `Google`, `Pixel 7`, or null |
+| `apiLevel` | The Android API level, for example `34`, or null |
 
 ## The provider (AppHub)
 
@@ -61,7 +86,7 @@ The image names have no note id in them: they are only ever used inside the note
   - serves everything only to AppHub itself.
   A caller that AppHub installed but has no record of (installed before the record existed) is refused with a `SecurityException` that says to install it again from AppHub.
 - URIs:
-  - `content://com.lukeneedham.apphub.notes/notes`: `insert`, `query`, `update`, `delete` on notes (columns are the field names above, and `repo`, which only AppHub writes; `components` is a JSON string)
+  - `content://com.lukeneedham.apphub.notes/notes`: `insert`, `query`, `update`, `delete` on notes (columns are the field names above, and `repo`, which only AppHub writes; `components` and `device` are JSON strings; `device` is null for a build that did not send it, and a provider that does not know the column ignores it)
   - `content://com.lukeneedham.apphub.notes/files/<noteId>/<fileName>`: `openFile` for the PNGs of a note, mode `r` or `w`. Note ids are UUIDs, so no other key is needed.
 - A note's images are written **before** the note row is inserted, so a note never points at a file that is not there.
 - When the provider cannot be reached (AppHub not installed, or the app was not installed by it), the app keeps the note in its **local queue** and tries again on the next launch.
@@ -96,14 +121,21 @@ PRs/<branch>/feedback/<noteId>/
 
 <text, as typed>
 
+## Device
+
+- Screen: 1080 x 2400 px, 411 x 914 dp, portrait
+- Density: 420 dpi (2.625 px per dp), font scale 1.3
+- Theme: dark (system), locale en-GB, left to right
+- Device: Google Pixel 7, Android API 34
+
 ## Components
 
 1. `HomePage > Column > Button 'Save'` (Button, "Save", sibling 2)
-   - Component: ![](c1.png)
-   - On screen: ![](c1-screen.png)
+   - Component: ![](c1.png) (shown at 50% of the real size)
+   - On screen: ![](c1-screen.png) (shown at 53% of the real size)
 ```
 
-A note without components has no "Components" section.
+A note without components has no "Components" section; a note without a `device` has no "Device" section, and a field that is null is left out of its line. The size note after an image is only there when its scale is below 1.
 
 ### The prompt
 

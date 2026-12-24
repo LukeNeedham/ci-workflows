@@ -15,9 +15,41 @@ data class Note(
     val components: List<NoteComponent>,
     val createdAt: Long,
     val status: NoteStatus = NoteStatus.Open,
+    /** The device and screen the note was written on, null for a note made before it was recorded. */
+    val device: NoteDevice? = null,
 )
 
 enum class NoteStatus { Open, Sent, Done }
+
+/**
+ * What the tester's device looked like, so that a visual report can be reproduced: the density and sizes to turn pixels into dp, the font scale,
+ * theme, language and direction that change a layout, and the device and Android version. Nothing in it identifies the person or the device itself.
+ */
+data class NoteDevice(
+    /** Dots per inch of the screen (`densityScale * 160`), for example 420. */
+    val densityDpi: Int,
+    /** Pixels per dp, for example 2.625. */
+    val densityScale: Float,
+    /** The user's font size setting, 1.0 by default. */
+    val fontScale: Float,
+    /** The size of the root the bounds are in, in pixels. */
+    val screenWidthPx: Int,
+    val screenHeightPx: Int,
+    val screenWidthDp: Int,
+    val screenHeightDp: Int,
+    /** `portrait` or `landscape`. */
+    val orientation: String,
+    /** The system theme: `light`, `dark`, or null when the platform cannot tell. The app may choose its own. */
+    val theme: String?,
+    /** A BCP 47 tag such as `en-GB`, or null. */
+    val locale: String?,
+    /** `ltr` or `rtl`. */
+    val layoutDirection: String,
+    val manufacturer: String?,
+    val model: String?,
+    /** The Android API level, or null on other platforms. */
+    val apiLevel: Int?,
+)
 
 /** A component of the app a note is about, read from the unmerged semantics tree. */
 data class NoteComponent(
@@ -32,6 +64,10 @@ data class NoteComponent(
     val componentImage: String?,
     /** `c<index>-screen.png`, or null. */
     val screenImage: String?,
+    /** The pixels of [screenImage] over the pixels of the root [bounds] are in: 1 when it was not scaled down. */
+    val screenImageScale: Float = 1f,
+    /** The same for [componentImage]. */
+    val componentImageScale: Float = 1f,
 )
 
 data class NoteBounds(val left: Int, val top: Int, val right: Int, val bottom: Int)
@@ -41,4 +77,6 @@ class SelectedComponent(
     val component: NoteComponent,
     val componentPng: ByteArray?,
     val screenPng: ByteArray?,
+    val screenScale: Float = 1f,
+    val componentScale: Float = 1f,
 )

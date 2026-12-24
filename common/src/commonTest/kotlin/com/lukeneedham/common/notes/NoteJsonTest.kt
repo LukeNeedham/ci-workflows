@@ -38,4 +38,37 @@ class NoteJsonTest {
         assertNull(noteFromJson("{}"))
         assertNull(noteFromJson("[1]"))
     }
+
+    @Test
+    fun theDeviceAndTheImageScalesSurviveTheirJson() {
+        val base = testNote()
+        val note = base.copy(
+            device = testDevice(),
+            components = base.components.map { it.copy(screenImageScale = 0.53f, componentImageScale = 0.5f) },
+        )
+        assertEquals(note, noteFromJson(noteToJson(note)))
+        assertEquals(testDevice(), deviceToJsonOrNull(testDevice())?.let { noteFromJson(noteToJson(note.copy(device = testDevice())))?.device })
+    }
+
+    @Test
+    fun aNoteWithoutADeviceHasNoColumnValue() {
+        assertNull(deviceToJsonOrNull(null))
+        assertNull(noteFromJson(noteToJson(testNote()))?.device)
+    }
+
+    @Test
+    fun aQueuedNoteOfAnOlderBuildStillReads() {
+        val old = noteToJson(testNote()).replace(",\"device\":null", "").replace(",\"screenImageScale\":1.0", "").replace(",\"componentImageScale\":1.0", "")
+        val note = noteFromJson(old)
+        assertEquals(testNote(), note)
+        assertEquals(1f, note?.components?.first()?.screenImageScale)
+    }
+
+    @Test
+    fun anUnreadableDeviceDropsOnlyTheDevice() {
+        val broken = noteToJson(testNote().copy(device = testDevice())).replace("\"densityDpi\":420", "\"densityDpi\":\"x\"")
+        val note = noteFromJson(broken)
+        assertEquals(testNote().id, note?.id)
+        assertNull(note?.device)
+    }
 }

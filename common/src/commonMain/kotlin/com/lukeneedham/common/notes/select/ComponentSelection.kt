@@ -80,7 +80,7 @@ internal fun ComponentSelection(onAdd: (SelectedComponent) -> Unit, onExit: () -
             scope.launch {
                 val pngs = capture?.captureComponent(n.bounds, SelectionColor, theme.background) ?: CapturedPngs(null, null)
                 adding = false
-                onAdd(SelectedComponent(t.toNoteComponent(n), pngs.componentPng, pngs.screenPng))
+                onAdd(SelectedComponent(t.toNoteComponent(n), pngs.componentPng, pngs.screenPng, pngs.screenScale, pngs.componentScale))
             }
         },
         onExit = onExit,

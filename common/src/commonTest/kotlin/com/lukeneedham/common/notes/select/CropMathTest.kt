@@ -27,4 +27,24 @@ class CropMathTest {
         assertEquals(3, outlineStroke(100, 100))
         assertEquals(9, outlineStroke(1080, 1800))
     }
+
+    @Test
+    fun anImageThatFitsIsNotScaled() {
+        assertEquals(1f, scaleToFit(720, 1280, ScreenImageMaxEdge))
+        assertEquals(1f, scaleToFit(300, 200, ComponentImageMaxEdge))
+    }
+
+    @Test
+    fun aBiggerImageIsScaledToItsLongerSide() {
+        assertEquals(1280f / 2400f, scaleToFit(1080, 2400, ScreenImageMaxEdge))
+        assertEquals(0.5f, scaleToFit(1536, 100, ComponentImageMaxEdge))
+        assertEquals(1f, scaleToFit(0, 0, ScreenImageMaxEdge))
+    }
+
+    @Test
+    fun scaledBoundsStayAtLeastOnePixel() {
+        assertEquals(NoteBounds(5, 10, 25, 30), NoteBounds(10, 20, 50, 60).scaled(0.5f))
+        assertEquals(NoteBounds(0, 0, 1, 1), NoteBounds(0, 0, 1, 1).scaled(0.1f))
+        assertEquals(NoteBounds(1, 2, 3, 4), NoteBounds(1, 2, 3, 4).scaled(1f))
+    }
 }

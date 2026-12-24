@@ -1,0 +1,11 @@
+{
+  "type": "llm",
+  "session": "https://claude.ai/code/session_011Hqj23EiBu2uLzQcY52mgR",
+  "description": "Feedback notes record the device and send smaller screenshots.\n\n- **Device** (`docs/feedback-notes.md`): each note gets a `device` with the density (dpi and px per dp), font scale, screen size in px and dp, orientation, system theme, locale, layout direction, manufacturer, model and Android API level. It is sent as a `device` JSON column of the provider, and a provider that does not know the column ignores it. Nothing in it identifies the person or the device.\n- **Smaller images**: the full screenshot is scaled to at most 1280 px on its longer side and the cropped one to 768 px (never scaled up), which cuts the tokens an image costs by about a third. The crop is taken from the full-size capture, the outline is drawn after scaling, and each component records `screenImageScale` and `componentImageScale`, so `bounds` (pixels of the root) can still be mapped onto an image.\n- Tests for the scaling, the device builder and the JSON; the doc and the skill say what a note now holds.",
+  "testing": [
+    "In a debug build of an app with this library, write a note, select a component on a screen and save it: the note is delivered to AppHub as before.",
+    "Open the note's `note.md` once it is sent (or its feedback item): it has a Device section with the screen in px and dp, density, font scale, theme, language, and the device model and Android version.",
+    "Set the system font size to Largest and the theme to dark, take a note, and check that the Device section says so.",
+    "Open the images of a note on a phone: the full screenshot is no more than 1280 px on its longer side, and the outline is still on the selected component."
+  ]
+}

@@ -26,6 +26,9 @@ import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.unit.IntOffset
@@ -36,7 +39,9 @@ import com.lukeneedham.common.nowMillis
 import com.lukeneedham.common.notes.CurrentRoute
 import com.lukeneedham.common.notes.NoteContext
 import com.lukeneedham.common.notes.NotesStore
+import com.lukeneedham.common.notes.NoteDevice
 import com.lukeneedham.common.notes.assembleNote
+import com.lukeneedham.common.notes.buildNoteDevice
 import com.lukeneedham.common.notes.newNoteId
 import com.lukeneedham.common.notes.readNoteContext
 import com.lukeneedham.common.notes.select.ComponentSelection
@@ -60,6 +65,10 @@ private val ScreenMargin = 12.dp
 internal fun NotesOverlay(state: NotesHostState, store: NotesStore, modifier: Modifier = Modifier) {
     val scope = rememberCoroutineScope()
     val context = remember { readNoteContext() }
+    // What the screen looks like, read here and used when the note is saved
+    val density = LocalDensity.current
+    val windowSize = LocalWindowInfo.current.containerSize
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
 
     // The notes that could not be handed over on an earlier run go out when the app starts.
     LaunchedEffect(store) { store.retryQueued() }
@@ -92,8 +101,9 @@ internal fun NotesOverlay(state: NotesHostState, store: NotesStore, modifier: Mo
             return
         }
         state.saving = true
+        val device = buildNoteDevice(windowSize.width, windowSize.height, density.density, density.fontScale, rtl)
         scope.launch {
-            val result = withContext(NonCancellable) { trySave(store, context, draft) }
+            val result = withContext(NonCancellable) { trySave(store, context, draft, device) }
             state.saving = false
             when (result) {
                 null -> state.status = "Could not save the note"
@@ -177,9 +187,9 @@ private sealed interface SaveResult {
 }
 
 /** Where the note went, or null when it could not even be kept. Never throws (except cancellation, which cannot happen here). */
-private suspend fun trySave(store: NotesStore, context: NoteContext, draft: NoteDraft): SaveResult? = try {
+private suspend fun trySave(store: NotesStore, context: NoteContext, draft: NoteDraft, device: NoteDevice?): SaveResult? = try {
     val id = newNoteId()
-    val assembled = assembleNote(id, context, draft.route ?: CurrentRoute.name ?: UNKNOWN_ROUTE, draft.text, draft.components, nowMillis())
+    val assembled = assembleNote(id, context, draft.route ?: CurrentRoute.name ?: UNKNOWN_ROUTE, draft.text, draft.components, nowMillis(), device)
     if (store.save(assembled.note, assembled.images)) SaveResult.Delivered else SaveResult.Waiting(store.lastProblem)
 } catch (e: CancellationException) {
     throw e

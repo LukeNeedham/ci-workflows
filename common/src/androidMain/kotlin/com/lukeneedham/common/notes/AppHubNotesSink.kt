@@ -22,7 +22,7 @@ internal fun notesFileUri(note: Note, fileName: String): Uri =
         .appendPath(fileName)
         .build()
 
-/** The columns of a note, named as the fields of the contract; `components` is a JSON string. */
+/** The columns of a note, named as the fields of the contract; `components` and `device` are JSON strings. */
 internal fun noteValues(note: Note): ContentValues = ContentValues().apply {
     put("id", note.id)
     put("appId", note.appId)
@@ -34,6 +34,8 @@ internal fun noteValues(note: Note): ContentValues = ContentValues().apply {
     put("components", componentsToJson(note.components))
     put("createdAt", note.createdAt)
     put("status", note.status.column())
+    // Older AppHub builds know no such column and leave it out
+    put("device", deviceToJsonOrNull(note.device))
 }
 
 /**

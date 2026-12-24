@@ -38,13 +38,20 @@ internal fun assembleNote(
     text: String,
     selected: List<SelectedComponent>,
     createdAt: Long,
+    device: NoteDevice? = null,
 ): AssembledNote {
     val images = linkedMapOf<String, ByteArray>()
     val components = selected.mapIndexed { position, item ->
         val index = position + 1
         val componentName = item.componentPng?.let { componentImageName(index).also { name -> images[name] = it } }
         val screenName = item.screenPng?.let { screenImageName(index).also { name -> images[name] = it } }
-        item.component.copy(index = index, componentImage = componentName, screenImage = screenName)
+        item.component.copy(
+            index = index,
+            componentImage = componentName,
+            screenImage = screenName,
+            screenImageScale = item.screenScale,
+            componentImageScale = item.componentScale,
+        )
     }
     val note = Note(
         id = id,
@@ -56,6 +63,7 @@ internal fun assembleNote(
         text = text.trim(),
         components = components,
         createdAt = createdAt,
+        device = device,
     )
     return AssembledNote(note, images)
 }

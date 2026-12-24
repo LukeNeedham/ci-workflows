@@ -69,4 +69,13 @@ class NoteFilesTest {
         assertEquals(NoteStatus.Open, note.status)
         assertEquals(5L, note.createdAt)
     }
+
+    @Test
+    fun carriesTheDeviceAndTheScaleOfEachImage() {
+        val selected = SelectedComponent(testNote().components.single(), byteArrayOf(1), byteArrayOf(2), screenScale = 0.53f, componentScale = 0.5f)
+        val note = assembleNote("n1", context, "Home", "x", listOf(selected), 5L, testDevice()).note
+        assertEquals(testDevice(), note.device)
+        assertEquals(0.53f, note.components.single().screenImageScale)
+        assertEquals(0.5f, note.components.single().componentImageScale)
+    }
 }
