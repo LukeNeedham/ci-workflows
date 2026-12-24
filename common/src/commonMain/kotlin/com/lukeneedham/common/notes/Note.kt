@@ -1,12 +1,10 @@
 package com.lukeneedham.common.notes
 
 /** One piece of feedback a tester wrote in a debug build. The fields are the contract of `docs/feedback-notes.md`. */
-data class Note(
+internal data class Note(
     /** A random lowercase UUID made when the note is created. Sort by [createdAt], never by id. */
     val id: String,
     val appId: String,
-    /** Not sent any more: AppHub knows the repo of a note from the app that sent it. Kept, empty, so that the public API does not change. */
-    val repo: String = "",
     val prNumber: Int?,
     val branch: String?,
     val build: String,
@@ -19,13 +17,13 @@ data class Note(
     val device: NoteDevice? = null,
 )
 
-enum class NoteStatus { Open, Sent, Done }
+internal enum class NoteStatus { Open, Sent, Done }
 
 /**
  * What the tester's device looked like, so that a visual report can be reproduced: the density and sizes to turn pixels into dp, the font scale,
  * theme, language and direction that change a layout, and the device and Android version. Nothing in it identifies the person or the device itself.
  */
-data class NoteDevice(
+internal data class NoteDevice(
     /** Dots per inch of the screen (`densityScale * 160`), for example 420. */
     val densityDpi: Int,
     /** Pixels per dp, for example 2.625. */
@@ -52,7 +50,7 @@ data class NoteDevice(
 )
 
 /** A component of the app a note is about, read from the unmerged semantics tree. */
-data class NoteComponent(
+internal data class NoteComponent(
     val index: Int,
     val path: List<String>,
     val role: String?,
@@ -70,10 +68,10 @@ data class NoteComponent(
     val componentImageScale: Float = 1f,
 )
 
-data class NoteBounds(val left: Int, val top: Int, val right: Int, val bottom: Int)
+internal data class NoteBounds(val left: Int, val top: Int, val right: Int, val bottom: Int)
 
 /** What select mode hands over when the tester confirms a component: the component and the PNG bytes of its two screenshots (file names are set when the note is saved). */
-class SelectedComponent(
+internal class SelectedComponent(
     val component: NoteComponent,
     val componentPng: ByteArray?,
     val screenPng: ByteArray?,

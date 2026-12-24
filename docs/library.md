@@ -60,6 +60,17 @@ pages to the navigation.
 - **Not covered:** native crashes and ANRs on Android (`ApplicationExitInfo` could add them), and
   sharing logs as a file.
 
+## The public API is small and deliberate
+
+Everything in `common/` is **`internal` unless an app has to call it**. A public class, function or property is a promise to every app: changing its shape (a new field on a data class, a new parameter, a renamed member) is a breaking change and
+CI releases it as a `major` ([library-auto-release.md](library-auto-release.md)), which stops the apps from updating by themselves. Internal code can change shape in any release.
+
+- **Models, state holders, stores, mappers and every helper are `internal`**, including the feedback notes' `Note`, `NoteComponent`, `NoteBounds`, `NoteStatus`, `NoteDevice` and `SelectedComponent`. A type that a public function takes or returns has to be public, so keep
+  public functions to simple parameters and results.
+- The aim is for the public API to live in **one package made for it**, so that what apps may use is in one place. The public declarations are today in the packages `debug`, `ui`, `logger`, `network`, `crash`, `notes`, `webview` and the root; moving them is a breaking change of its own for
+  every app's imports, so it is done once, on purpose, not as a side effect of another change.
+- Before a PR that touches `common/` is opened, ask whether each new declaration has to be public. The **Library API** check of the PR shows the release the merge will make; a `major` that nobody meant is a declaration that should have been `internal`.
+
 ## Releasing
 
 **A merge to `main` that changes the library is released by CI**, with the kind worked out from the public API ([library-auto-release.md](library-auto-release.md)). To release by hand instead, run **Library Release** (Actions tab) and choose `patch`, `minor` or `major` ([semver](bump-common.md#versions)). It
