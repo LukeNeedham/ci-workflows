@@ -11,6 +11,8 @@ Three parts share this page as their contract:
 | Storage | AppHub | A `ContentProvider` that every debug build writes to, a database, the notes list on the PR page |
 | Sending | AppHub | Commits the selected notes to the PR branch and opens Claude with a short prompt that lists them |
 
+**Back** (Android) closes what is on top: select mode first, back to the note, and then the open bubble (the draft is kept). A collapsed chip leaves Back to the app.
+
 Debug builds only: none of it is in a release build. There is no "round": which notes are sent together is only a choice in AppHub's UI.
 
 ## The note

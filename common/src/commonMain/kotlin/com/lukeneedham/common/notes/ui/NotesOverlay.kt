@@ -64,6 +64,9 @@ internal fun NotesOverlay(state: NotesHostState, store: NotesStore, modifier: Mo
     // The notes that could not be handed over on an earlier run go out when the app starts.
     LaunchedEffect(store) { store.retryQueued() }
 
+    // Only while it has something to close, so it is the newest Back handler and the app's screens do not get it first
+    if (state.handlesBack) NotesBackHandler(onBack = state::back)
+
     if (!state.visible) return
 
     if (state.selecting) {
