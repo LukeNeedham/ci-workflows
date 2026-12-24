@@ -14,7 +14,6 @@ internal fun <T> runSuspend(block: suspend () -> T): T {
 internal fun testNote(id: String = "n1", appId: String = "app", pr: Int? = 7, createdAt: Long = 1L) = Note(
     id = id,
     appId = appId,
-    repo = "owner/name",
     prNumber = pr,
     branch = "claude/x",
     build = "1.0 (3)",

@@ -26,7 +26,6 @@ internal fun notesFileUri(note: Note, fileName: String): Uri =
 internal fun noteValues(note: Note): ContentValues = ContentValues().apply {
     put("id", note.id)
     put("appId", note.appId)
-    put("repo", note.repo)
     if (note.prNumber != null) put("prNumber", note.prNumber) else putNull("prNumber")
     put("branch", note.branch)
     put("build", note.build)

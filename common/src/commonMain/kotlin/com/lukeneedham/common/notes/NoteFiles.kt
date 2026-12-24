@@ -19,8 +19,6 @@ internal fun sanitizeFileName(name: String): String = name.map { if (it.isLetter
 /** Where a note is written: the app it is in and the build it is of, which is the same for every note of a session. */
 internal class NoteContext(
     val appId: String,
-    /** `owner/name`, or empty when the build does not say (the provider can then find it from [appId]). */
-    val repo: String,
     val prNumber: Int?,
     val branch: String?,
     val build: String,
@@ -51,7 +49,6 @@ internal fun assembleNote(
     val note = Note(
         id = id,
         appId = context.appId,
-        repo = context.repo,
         prNumber = context.prNumber,
         branch = context.branch,
         build = context.build,

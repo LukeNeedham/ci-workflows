@@ -1,0 +1,8 @@
+{
+  "type": "llm",
+  "session": "https://claude.ai/code/session_011Hqj26vLjnXXUXs6oBFqUg",
+  "description": "A feedback note no longer says which repo it is for: AppHub works that out from the app that sent it (AppHub PR *Notes: each app has only its own notes*).\n\n- The note, its JSON (the app's local queue) and the provider row no longer carry `repo`; a note from an older build that still sends it is not harmed, AppHub ignores it.\n- `pr-info.json` no longer has a `repo` (it was only there for the notes): `pr_info.py` and `android_pr_build.yml` do not write it. Builds that have one still read fine.\n- `Note.repo` stays in the public class, empty and unused, so that the public API (and the library release) does not change.\n- `docs/feedback-notes.md` says what the provider does with the repo.",
+  "testing": [
+    "With the AppHub change and a build of an app with this library: save a note in the Notes bubble in a PR build and in a main build. Both say *Saved in AppHub* and are listed under the app in AppHub, the PR build's note on the PR's page too."
+  ]
+}

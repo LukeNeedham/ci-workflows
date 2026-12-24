@@ -6,7 +6,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
 class NoteFilesTest {
-    private val context = NoteContext("app", "owner/name", 7, "claude/x", "1.0 (3)")
+    private val context = NoteContext("app", 7, "claude/x", "1.0 (3)")
 
     private fun selected(name: String, png: ByteArray?, screen: ByteArray?) = SelectedComponent(
         component = NoteComponent(0, listOf("Root", name), "Button", name, null, 0, NoteBounds(0, 0, 1, 1), "wrong.png", "wrong-screen.png"),
