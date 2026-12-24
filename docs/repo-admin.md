@@ -46,3 +46,10 @@ which has the right to change the settings of your repos. A run that fails with 
 2. Add the module to `TASKS` in `scripts/repo_admin.py`, a row to the table above, and its tests (`tests/test_required_checks.py` is the model:
    a fake of the GitHub API, and a second run that writes nothing).
 3. Run it with `dry-run` first, then for real. The old tasks run again at the same time.
+
+## For Claude
+
+Admin work that Claude's session cannot do itself (its proxy refuses writes to repo settings, and its token has no Administration) is never done by hand in each
+repo and never by giving `SYNC_TOKEN` more power. It becomes a task here, in a PR; after the merge Claude asks the user to make the token for the run (the steps
+above, with the permission the task names), and once the secret `ADMIN_TOKEN` is there Claude starts the workflow with `dry-run`, reads the summary of the run in its log, runs
+it for real, says what changed, and reminds the user to delete the secret and the token. This is also in `CLAUDE.md`.

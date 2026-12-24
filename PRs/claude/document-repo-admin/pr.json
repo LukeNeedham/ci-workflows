@@ -1,0 +1,9 @@
+{
+  "type": "llm",
+  "session": "https://claude.ai/code/session_011Hqj241zUgyjweL5WnH9Zo",
+  "description": "Writes down what to do when admin work on the app repos comes up that Claude's session cannot do itself, so that it is not rediscovered each time.\n\n`CLAUDE.md` now says: make it a task of `scripts/repo_admin.py` (the workflow *Repo Admin*), never ask for it to be done by hand in each repo and never widen `SYNC_TOKEN`; keep the old tasks working, since every run applies every task to every app; open the PR; after the merge prompt the user to make a token for the run (the permission the task names, one day, all repositories) and store it as `ADMIN_TOKEN`; then start the workflow with a dry run, read its summary, run it for real, and remind the user to delete the secret and the token. `docs/repo-admin.md` has the same in a section *For Claude*.\n\nOnly documentation changes. The steps in it are the ones that were just used to put the required checks on all 19 apps.",
+  "testing": [
+    "Read the new bullet in `CLAUDE.md` and the section *For Claude* in `docs/repo-admin.md`: they say the same, and the commands and links in them are right.",
+    "Run `python3 -m unittest discover -s tests` from the repo root: all tests pass."
+  ]
+}
