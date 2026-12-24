@@ -9,6 +9,7 @@ is in [library.md](library.md); this page is the step-by-step.
 - [A new app](#a-new-app)
 - [An existing app](#an-existing-app)
 - [Wrap the UI in `DebugRoot`](#wrap-the-ui-in-debugroot) (optional)
+- [Notes in a debug build](#notes-in-a-debug-build)
 - [Wiring the pages into your navigation](#wiring-the-pages-into-your-navigation)
 - [Turning it off in release builds](#turning-it-off-in-release-builds)
 - [Check that it works](#check-that-it-works)
@@ -307,6 +308,20 @@ fun AppThemeValues.toDebugTheme() = DebugTheme(
 **For the library's maintainers:** any composition local that the library offers to an app must be
 provided inside `ProvideDebugSettings`, which `DebugRoot` calls, and nowhere else, so that an app only ever makes the one
 `DebugRoot` call. The steps for adding one are in the KDoc of `ProvideDebugSettings`.
+
+## Notes in a debug build
+
+In a debug build `DebugRoot` also gives the tester a **Notes** button in its bar, so that feedback is written where it is found. The contract of the
+feature, shared by the library, AppHub and the feedback items Claude receives, is [feedback-notes.md](feedback-notes.md); this is what the library and an app do.
+
+- The **Notes** button opens the notes of the PR build and a form for a new one. A new note opens a floating **bubble** (it stays above the app, so the tester can move
+  around and write at the same time), and the tester can switch on **select mode**: tapping the app then picks the component under the finger, from the unmerged
+  semantics tree (no test tags, the app adds nothing to its composables), and the note holds its path, role, text, bounds and two screenshots (the component, and the screen with the component outlined).
+- A note is stored by AppHub (a `ContentProvider` that only AppHub-installed builds may use), or kept in the app's local queue until it can be. A release build has none of this.
+- **What an app must do:** wrap its UI in `DebugRoot` as above, and nothing else. The one thing it can add is the name of the **current route**, so that a note says which screen
+  it was written on: call `ReportCurrentRoute(name)` once per screen in the `Router` (it sets the route while the screen is composed and clears it when it leaves). Without it the note's `route` is `unknown`.
+- The tester sends notes from AppHub as **feedback items**: one directory per note, `PRs/<branch>/feedback/<noteId>/` (`note.md` and its images), committed to the PR's branch. Claude fixes each item and deletes its directory in
+  the same PR ([feedback-notes.md](feedback-notes.md#a-feedback-item-the-files), [wishlist.md](wishlist.md#feedback-items)).
 
 ## Wiring the pages into your navigation
 

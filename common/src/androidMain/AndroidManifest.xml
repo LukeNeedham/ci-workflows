@@ -1,5 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Feedback notes of a debug build go to AppHub's provider (docs/feedback-notes.md): a signature permission, and the provider must be visible on Android 11+ -->
+    <uses-permission android:name="com.lukeneedham.apphub.permission.NOTES" />
+    <queries>
+        <provider android:authorities="com.lukeneedham.apphub.notes" />
+    </queries>
     <application>
         <!-- Captures the application context at start-up, so the library needs no Context passed in. -->
         <provider

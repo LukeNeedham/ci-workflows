@@ -26,6 +26,11 @@ class PrInfo(unittest.TestCase):
         path = pr_info.write_pr_info(self.app, 1, "a\nb  c")
         self.assertEqual("a b c", json.loads(path.read_text())["branch"])
 
+    def test_writes_the_repo_when_given(self):
+        (self.app / "app/src/androidMain/assets").mkdir(parents=True)
+        path = pr_info.write_pr_info(self.app, 42, "claude/x", "LukeNeedham/AppHub")
+        self.assertEqual({"number": 42, "branch": "claude/x", "repo": "LukeNeedham/AppHub"}, json.loads(path.read_text()))
+
     def test_a_branch_with_quotes_is_still_valid_json(self):
         (self.app / "app/src/main").mkdir(parents=True)
         path = pr_info.write_pr_info(self.app, 1, 'fix/"quoted"\\x')

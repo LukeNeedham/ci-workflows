@@ -84,7 +84,8 @@ jobs:
         env:
           PR_NUMBER: ${{ github.event.pull_request.number }}
           PR_BRANCH: ${{ github.head_ref }}
-        run: python3 "$CI_SCRIPTS/pr_info.py" --number "$PR_NUMBER" --branch "$PR_BRANCH"
+          PR_REPO: ${{ github.repository }}
+        run: python3 "$CI_SCRIPTS/pr_info.py" --number "$PR_NUMBER" --branch "$PR_BRANCH" --repo "$PR_REPO"
 
       - name: Build APK
         shell: bash

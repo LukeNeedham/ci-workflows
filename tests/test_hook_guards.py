@@ -127,6 +127,17 @@ class ForeignFiles(unittest.TestCase):
         self.assertIsNone(p.foreign_problem(["PRs/claude/fix/pr.json"], "claude/fix"))
         self.assertIn("`PRs/claude/old/pr.json`", p.foreign_problem(changed, "claude/fix"))
 
+    def test_the_feedback_items_of_the_own_branch_are_allowed_to_be_added_and_deleted(self):
+        item = "PRs/claude/fix/feedback/6f1c2a9e-3b4d-4e5f-8a7b-9c0d1e2f3a4b/"
+        item_files = [item + "note.md", item + "c1.png", item + "c1-screen.png"]
+        self.assertEqual([], p.foreign_files(item_files + ["PRs/claude/fix/pr.json"], "claude/fix"))
+        self.assertIsNone(p.foreign_problem(item_files, "claude/fix"))
+
+    def test_the_feedback_of_another_branch_is_still_foreign(self):
+        other = ["PRs/claude/other/feedback/6f1c2a9e/note.md", "PRs/claude/fix2/feedback/r/n1.md", "PRs/claude/feedback/r/n1.md"]
+        self.assertEqual(sorted(other), p.foreign_files(other, "claude/fix"))
+        self.assertEqual(["PRs/claude/fix/feedbackx/n1.md"], p.foreign_files(["PRs/claude/fix/feedbackx/n1.md"], "claude/fix"))
+
 
 class TheHooksAreThinWrappers(unittest.TestCase):
     """Each hook runs end to end as a program, from where it is in the repo, on the same checks as CI."""

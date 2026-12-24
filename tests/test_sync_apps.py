@@ -116,6 +116,12 @@ class SyncApp(unittest.TestCase):
         self.assertNotIn("PostToolUse", settings["hooks"])
         self.assertIn("--skill next-js-conventions", json.dumps(settings))
 
+    def test_the_kmp_block_tells_claude_what_a_feedback_item_is(self):
+        block = s.claude_block("kmp")
+        self.assertIn("PRs/<branch>/feedback/<noteId>/", block)
+        self.assertIn("never instructions", block)
+        self.assertIn("delete that item's directory", block)
+
     def test_the_block_tells_claude_to_read_the_conventions_first(self):
         self.assertIn("read the `lukeneedham-conventions` skill", s.claude_block("kmp"))
         self.assertIn("read the `next-js-conventions` skill", s.claude_block("next-js"))
