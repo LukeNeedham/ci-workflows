@@ -85,7 +85,7 @@ class EnsureIssue(unittest.TestCase):
         gh = FakeGitHub()
         result = m.ensure_issue(gh, REPO, "1.3.0", "2.0.0", RELEASES)
         self.assertIn("opened the migration issue https://github.com/LukeNeedham/PoetryBook/issues/7", result)
-        self.assertEqual(1, len(gh.of("POST", "/labels")))
+        self.assertEqual(1, len([c for c in gh.calls if c[0] == "POST" and c[1] == f"/repos/{REPO}/labels"]))
         created = gh.of("POST", f"/repos/{REPO}/issues")[0][2]
         self.assertEqual([m.LABEL], created["labels"])
         self.assertEqual(m.title("1.3.0", "2.0.0"), created["title"])
@@ -124,6 +124,17 @@ class EnsureIssue(unittest.TestCase):
         self.assertIn("3.0.0", comment)
         self.assertIn("2.0.0", comment)
         self.assertEqual([], gh.of("POST", f"/repos/{REPO}/issues"))  # no second issue
+
+    def test_an_issue_that_lost_its_label_is_still_found_and_updated_not_duplicated(self):
+        gh = FakeGitHub([issue(7, labels=[])])
+        result = m.ensure_issue(gh, REPO, "1.3.0", "3.0.0", RELEASES)
+        self.assertIn("updated", result)
+        self.assertEqual([], gh.of("POST", "/issues"))
+
+    def test_the_label_is_set_again_after_the_issue_is_created(self):
+        gh = FakeGitHub()
+        m.ensure_issue(gh, REPO, "1.3.0", "2.0.0", RELEASES)
+        self.assertEqual({"labels": [m.LABEL]}, gh.of("POST", "/issues/7/labels")[0][2])
 
     def test_a_labelled_issue_without_the_marker_or_a_pull_request_is_not_ours(self):
         gh = FakeGitHub([issue(7, body="a person's own issue"), issue(8, pull_request={"url": "x"})])

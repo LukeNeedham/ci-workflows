@@ -75,8 +75,12 @@ def body(current, target, sections):
 
 
 def own_issues(call, repo):
-    """The open issues of [repo] that this module made: labelled, with the marker, and not a pull request."""
-    issues = call("GET", f"/repos/{repo}/issues?labels={LABEL}&state=open&per_page=30") or []
+    """The open issues of [repo] that this module made: with the marker and not a pull request, whatever their labels.
+
+    Not looked up by the label: GitHub drops the labels of a new issue without a word when the token may not set them, and the three issues
+    of every app on the releases 3.0.0 to 3.0.2 came from exactly that (the label was never on them, so the next bump found none and opened another).
+    """
+    issues = call("GET", f"/repos/{repo}/issues?state=open&per_page=100") or []
     return [i for i in issues if "pull_request" not in i and MARKER in (i.get("body") or "")]
 
 
@@ -95,6 +99,10 @@ def ensure_issue(call, repo, current, target, releases):
     if not existing:
         ensure_label(call, repo)
         created = call("POST", f"/repos/{repo}/issues", {"title": wanted_title, "body": wanted_body, "labels": [LABEL]})
+        try:  # the label is only for people to filter by; but set it again on its own in case the create dropped it
+            call("POST", f"/repos/{repo}/issues/{created['number']}/labels", {"labels": [LABEL]})
+        except RuntimeError:
+            pass
         return f"opened the migration issue {created['html_url']}"
     issue, extra = existing[0], existing[1:]
     notes = []
