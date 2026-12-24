@@ -1,0 +1,8 @@
+{
+  "type": "llm",
+  "session": "https://claude.ai/code/session_011Hqj26vLjnXXUXs6oBFqUg",
+  "description": "The notes provider of AppHub no longer asks for a permission (AppHub PR: *Notes provider: drop the signature permission*): every app has a debug keystore of its own, so a `signature` permission could never be held by an app and every hand-over ended in *Permission Denial*.\n\n- `docs/feedback-notes.md`: the provider has no permission, the installer check is the only gate.\n- The library no longer declares `uses-permission` for it. Apps on older versions of the library still ask, which does no harm.",
+  "testing": [
+    "After the AppHub change is installed and a build of an app with this library, save a note in the Notes bubble: *Saved in AppHub*, and it is listed in AppHub."
+  ]
+}
