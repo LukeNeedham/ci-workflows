@@ -319,7 +319,7 @@ feature, shared by the library, AppHub and the feedback items Claude receives, i
   semantics tree (no test tags, the app adds nothing to its composables), and the note holds its path, role, text, bounds and two screenshots (the component, and the screen with the component outlined).
 - A note is stored by AppHub (a `ContentProvider` that only AppHub-installed builds may use), or kept in the app's local queue until it can be. A release build has none of this.
 - **What an app must do:** wrap its UI in `DebugRoot` as above, and nothing else. The one thing it can add is the name of the **current route**, so that a note says which screen
-  it was written on: an optional parameter (or composition local) of `DebugRoot`. *Placeholder: the exact name is filled in once the library API is final.* Without it the note's `route` is empty.
+  it was written on: call `ReportCurrentRoute(name)` once per screen in the `Router` (it sets the route while the screen is composed and clears it when it leaves). Without it the note's `route` is `unknown`.
 - The tester sends notes from AppHub as **feedback items**: one directory per note, `PRs/<branch>/feedback/<noteId>/` (`note.md` and its images), committed to the PR's branch. Claude fixes each item and deletes its directory in
   the same PR ([feedback-notes.md](feedback-notes.md#a-feedback-item-the-files), [wishlist.md](wishlist.md#feedback-items)).
 
