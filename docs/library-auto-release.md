@@ -42,6 +42,6 @@ A wrong version is not undone (a published version cannot be overwritten): the f
 ## When it fails
 
 - **`classify` fails in `apiDump`**: the Validator could not dump the library, for example after a Kotlin upgrade that the pinned version (`VALIDATOR` in `scripts/library_api.py`) does not support. Raise it there. Release by hand meanwhile.
-- **The release job is cancelled for lack of a runner** (it runs on macOS): nothing was published; re-run the failed jobs of the run. The result of `classify` is kept.
+- **The release job is cancelled for lack of a runner** (it runs on macOS): nothing was published; re-run the failed jobs of the run. The result of `classify` is kept. To get the Android and web artifacts at once, without the iOS ones (a version is immutable, so that version never gets them), dispatch *Library Release* by hand with the runner `ubuntu-latest`.
 - **A release the kind of which was wrong**: release again with the right kind by hand.
 - **The tag of the last release does not build** with the current Gradle files: the dump of the old tag fails the same way. Release by hand once; the next merge compares with the new tag.

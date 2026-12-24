@@ -1,0 +1,9 @@
+{
+  "type": "llm",
+  "session": "https://claude.ai/code/session_011Hqj23QypZ9hZYsrocSfo7",
+  "description": "The Library Release workflow gets a `runner` input: `macos-latest` (the default, so nothing changes) or `ubuntu-latest`. GitHub often has no Mac runner free and the release job is cancelled after 15 minutes. On Linux the iOS targets are skipped, so that version has no iOS artifacts, and as versions are immutable it never gets them.",
+  "testing": [
+    "Nothing to check in an app: the default runner is unchanged.",
+    "Dispatch Library Release with the runner ubuntu-latest only when a release without iOS is wanted."
+  ]
+}
