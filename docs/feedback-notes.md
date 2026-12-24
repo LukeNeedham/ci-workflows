@@ -51,10 +51,10 @@ The image names have no note id in them: they are only ever used inside the note
 
 ## The provider (AppHub)
 
-- Authority `com.lukeneedham.apphub.notes`. Permission `com.lukeneedham.apphub.permission.NOTES`, `protectionLevel="signature"`.
+- Authority `com.lukeneedham.apphub.notes`, exported, **with no permission**: every app has a debug keystore of its own, so a `signature` permission can never be held by an app (Android answers "Permission Denial" before the provider is reached).
 - It is exported. **It also checks the caller**: the caller's package (from `Binder.getCallingUid()`) must have been installed by AppHub
   (`getInstallSourceInfo(pkg).installingPackageName` from API 30, `getInstallerPackageName(pkg)` below) or be AppHub itself. Everything else is refused with a `SecurityException`.
-  The debug keystore is public, so the signature alone proves nothing: **the installer check is the real gate**. There is no allowlist of packages.
+  **The installer check is the only gate**. There is no allowlist of packages.
 - URIs:
   - `content://com.lukeneedham.apphub.notes/notes`: `insert`, `query`, `update`, `delete` on notes (columns are the field names above; `components` is a JSON string)
   - `content://com.lukeneedham.apphub.notes/files/<noteId>/<fileName>`: `openFile` for the PNGs of a note, mode `r` or `w`. Note ids are UUIDs, so no other key is needed.
