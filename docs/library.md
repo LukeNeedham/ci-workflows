@@ -69,6 +69,19 @@ touch `common/` are checked by **Library CI**. A published version cannot be ove
 One-time setup: Settings > Pages > Source "Deploy from a branch", branch `gh-pages`, folder `/ (root)`.
 The first release creates the branch.
 
+### Releases run on Ubuntu
+
+Every workflow of this repo runs on `ubuntu-latest`, **Library Release** included: no job needs a Mac. The iOS targets of the library
+(`iosArm64`, `iosSimulatorArm64`, `iosX64`) are compiled to `.klib` files, and Kotlin can do that on Linux as long as the library has no
+cinterop or CocoaPods dependency (this one has none; `platform.Foundation` comes with the compiler). So a release published from Ubuntu has the
+same files as one from a Mac: `common-2.1.0` (Mac) and `common-2.2.2` (Ubuntu) have the same set, and **Library CI** compiles all three iOS targets
+on every PR. Kotlin's general advice to publish from a Mac is for libraries that do depend on Xcode. A Mac runner was used at first, and it was
+often not available, so the release job was cancelled after 15 minutes.
+
+What does need a Mac is *linking* an iOS app (an `.ipa`, a framework, a simulator run), and no CI job does that. Nothing runs the library's iOS
+tests either. If either is added, that job is the one to put on `macos-latest`, and the library needs a Mac again only if it gains a cinterop or CocoaPods
+dependency.
+
 ### Why not use the release assets as the repository?
 
 A Kotlin Multiplatform library publishes one set of files per target (`common`, `common-android`,
