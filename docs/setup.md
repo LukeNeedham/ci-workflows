@@ -137,8 +137,8 @@ Assuming the project already builds an APK on pull requests with its own workflo
    job / shared wrapper job / build job), so `android / build / build` with the file above. If a
    rule requires the old check name, update it, or PRs will wait for a check that no longer exists. A PR that
    does not build (see [app-config.md](app-config.md#runs-that-do-nothing)) never reports `android / build / build`,
-   so require `android / build`. Require **`android / test`** as well (the unit tests, [app-config.md](app-config.md#unit-tests)):
-   the workflow makes a failing test fail the PR, but only a required check stops it from being merged by hand.
+   so do not require the build by name. The unit tests are required for you, by a ruleset that the workflow *Repo Admin* sets in every repo of
+   `apps.json` ([required-checks.md](required-checks.md)): run it again after adding the project to `apps.json`.
 5. **Replace the manual delete workflow**, if the project has one, with section 2.
 6. **Open a PR** and [check it works](#check-that-it-works).
 7. **Clear the old releases** once it works: run *Delete Pre-releases* (section 2) to remove builds
