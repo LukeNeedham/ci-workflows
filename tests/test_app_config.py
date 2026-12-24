@@ -100,11 +100,11 @@ class Skipping(unittest.TestCase):
     def test_a_pr_that_changes_only_its_description_file_is_skipped(self):
         self.assertEqual("true", self.skip(files=["PRs/claude/fix/pr.json"]))
 
-    def test_a_feedback_round_is_skipped_added_or_deleted_and_its_push_is_generated(self):
-        round_files = ["PRs/claude/fix/feedback/20261224-153000/n1.md", "PRs/claude/fix/feedback/20261224-153000/n1-c1.png"]
-        self.assertEqual("true", self.skip(files=round_files))
-        self.assertEqual("true", self.skip(files=["app/src/Main.kt", *round_files], push_files=round_files))
-        self.assertEqual("false", self.skip(files=["app/src/Main.kt", *round_files]))
+    def test_a_feedback_item_is_skipped_added_or_deleted_and_its_push_is_generated(self):
+        item_files = ["PRs/claude/fix/feedback/6f1c2a9e-3b4d-4e5f-8a7b-9c0d1e2f3a4b/note.md", "PRs/claude/fix/feedback/6f1c2a9e-3b4d-4e5f-8a7b-9c0d1e2f3a4b/c1.png"]
+        self.assertEqual("true", self.skip(files=item_files))
+        self.assertEqual("true", self.skip(files=["app/src/Main.kt", *item_files], push_files=item_files))
+        self.assertEqual("false", self.skip(files=["app/src/Main.kt", *item_files]))
 
     def test_markdown_in_a_src_folder_builds(self):
         self.assertEqual("false", self.skip(files=["README.md", "app/src/main/assets/help.md"]))

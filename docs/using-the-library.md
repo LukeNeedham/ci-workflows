@@ -312,7 +312,7 @@ provided inside `ProvideDebugSettings`, which `DebugRoot` calls, and nowhere els
 ## Notes in a debug build
 
 In a debug build `DebugRoot` also gives the tester a **Notes** button in its bar, so that feedback is written where it is found. The contract of the
-feature, shared by the library, AppHub and the feedback rounds Claude receives, is [feedback-notes.md](feedback-notes.md); this is what the library and an app do.
+feature, shared by the library, AppHub and the feedback items Claude receives, is [feedback-notes.md](feedback-notes.md); this is what the library and an app do.
 
 - The **Notes** button opens the notes of the PR build and a form for a new one. A new note opens a floating **bubble** (it stays above the app, so the tester can move
   around and write at the same time), and the tester can switch on **select mode**: tapping the app then picks the component under the finger, from the unmerged
@@ -320,8 +320,8 @@ feature, shared by the library, AppHub and the feedback rounds Claude receives, 
 - A note is stored by AppHub (a `ContentProvider` that only AppHub-installed builds may use), or kept in the app's local queue until it can be. A release build has none of this.
 - **What an app must do:** wrap its UI in `DebugRoot` as above, and nothing else. The one thing it can add is the name of the **current route**, so that a note says which screen
   it was written on: an optional parameter (or composition local) of `DebugRoot`. *Placeholder: the exact name is filled in once the library API is final.* Without it the note's `route` is empty.
-- The tester sends the notes from AppHub as a **feedback round**, committed to the PR's branch as `PRs/<branch>/feedback/<roundId>/`, and Claude fixes them and deletes the directory in
-  the same PR ([feedback-notes.md](feedback-notes.md#a-feedback-round-the-files), [wishlist.md](wishlist.md#feedback-rounds)).
+- The tester sends notes from AppHub as **feedback items**: one directory per note, `PRs/<branch>/feedback/<noteId>/` (`note.md` and its images), committed to the PR's branch. Claude fixes each item and deletes its directory in
+  the same PR ([feedback-notes.md](feedback-notes.md#a-feedback-item-the-files), [wishlist.md](wishlist.md#feedback-items)).
 
 ## Wiring the pages into your navigation
 

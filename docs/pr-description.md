@@ -23,8 +23,8 @@ All four fields are required for an `llm` PR (the `type` is [below](#the-type-of
 
 ## One file per PR
 
-A PR changes exactly one description file under `PRs/`: the one named after its own branch. The one exception is the **feedback rounds** of its own
-branch, `PRs/<branch>/feedback/<roundId>/` ([feedback-notes.md](feedback-notes.md)): AppHub commits them (any author) and the fixing PR deletes them, and
+A PR changes exactly one description file under `PRs/`: the one named after its own branch. The one exception is the **feedback items** of its own
+branch, `PRs/<branch>/feedback/<noteId>/` ([feedback-notes.md](feedback-notes.md)): AppHub commits them (any author) and the fixing PR deletes them, and
 any file under `PRs/<branch>/feedback/` is allowed, added or deleted. The feedback of another branch is still another PR's file. The `description` job fails a PR that adds, changes, renames or deletes
 any other (`pr_description.py check`, from the files of the PR), and the `check_pr_json.py` hook of a Claude Code session refuses the `git push` first
 ([hooks-and-checks.md](hooks-and-checks.md)). It happens when branches are merged into one: the file of each branch comes along, and is another
@@ -108,7 +108,7 @@ sources give the same description, whenever and by whichever job:
 - Two jobs can write at once, so `modify` reads the description after its write and, if another job replaced it, makes it again
   from the sources as they are then (five attempts).
 - `PRs/<branch>/` is **kept after the PR is merged**, as a small record (a few hundred bytes) of what each PR was for. The exception is
-  `PRs/<branch>/feedback/<roundId>/` ([feedback-notes.md](feedback-notes.md)): the PR that fixes a round deletes it, so it is gone from `main`. Only `pr.json` is
+  `PRs/<branch>/feedback/<noteId>/` ([feedback-notes.md](feedback-notes.md)): the PR that fixes an item deletes its directory, so it is gone from `main`. Only `pr.json` is
   read for the description; nothing under `feedback/` is a description, a screenshot or a preview, and a push of only feedback files is not built (`PRs/` is in `SKIPPED_PATHS` and `GENERATED_PATHS`).
 
 ## Hand edits are rewritten at once

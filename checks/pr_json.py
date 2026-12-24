@@ -45,7 +45,7 @@ def feedback_dir_of(branch):
 
 def foreign_files(changed, branch):
     """The paths of [changed] (the files a PR adds, changes, renames or deletes) under `PRs/` that are not the PR's own `PRs/<branch>/pr.json`
-    or a file of a feedback round of its own branch (`PRs/<branch>/feedback/<roundId>/`, which AppHub commits and the PR deletes: docs/feedback-notes.md).
+    or a file of a feedback item of its own branch (`PRs/<branch>/feedback/<noteId>/`, which AppHub commits and the PR deletes: docs/feedback-notes.md).
     A PR has exactly one description file, named after its branch: a second one is the description of another PR, which a merge of branches leaves."""
     own = path_of(branch)
     feedback = feedback_dir_of(branch)
