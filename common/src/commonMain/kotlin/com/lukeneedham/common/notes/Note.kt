@@ -2,6 +2,7 @@ package com.lukeneedham.common.notes
 
 /** One piece of feedback a tester wrote in a debug build. The fields are the contract of `docs/feedback-notes.md`. */
 data class Note(
+    /** A random lowercase UUID made when the note is created. Sort by [createdAt], never by id. */
     val id: String,
     val appId: String,
     val repo: String,
@@ -13,7 +14,6 @@ data class Note(
     val components: List<NoteComponent>,
     val createdAt: Long,
     val status: NoteStatus = NoteStatus.Open,
-    val roundId: String? = null,
 )
 
 enum class NoteStatus { Open, Sent, Done }
@@ -27,9 +27,9 @@ data class NoteComponent(
     val contentDescription: String?,
     val siblingIndex: Int,
     val bounds: NoteBounds,
-    /** `<noteId>-c<index>.png`, or null when it could not be captured. */
+    /** `c<index>.png`, or null when it could not be captured. */
     val componentImage: String?,
-    /** `<noteId>-c<index>-screen.png`, or null. */
+    /** `c<index>-screen.png`, or null. */
     val screenImage: String?,
 )
 
