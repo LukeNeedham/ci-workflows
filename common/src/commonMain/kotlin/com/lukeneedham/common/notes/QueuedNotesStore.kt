@@ -14,14 +14,32 @@ internal class QueuedNotesStore(
 ) : NotesStore {
     override val available: Boolean = true
 
-    override suspend fun save(note: Note, images: Map<String, ByteArray>) {
+    override var lastProblem: String? = null
+        private set
+
+    /** The sink, noting why it refused a note so that the bubble can say. */
+    private val recordingSink = NoteSink { note, images ->
+        try {
+            sink.deliver(note, images)
+            lastProblem = null
+        } catch (e: kotlin.coroutines.cancellation.CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            lastProblem = describeProblem(e)
+            throw e
+        }
+    }
+
+    override suspend fun save(note: Note, images: Map<String, ByteArray>): Boolean {
         withContext(io) { queue.enqueue(note, images) }
         retryQueued()
+        // Still in the queue: AppHub did not take it (yet)
+        return withContext(io) { queue.pending() }.none { it.id == note.id }
     }
 
     override suspend fun retryQueued() {
         try {
-            withContext(io) { queue.flush(sink) }
+            withContext(io) { queue.flush(recordingSink) }
         } catch (e: kotlin.coroutines.cancellation.CancellationException) {
             throw e
         } catch (_: Throwable) {
