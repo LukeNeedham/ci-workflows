@@ -41,7 +41,9 @@ Neither the images nor the comment need the app to do anything: the previews are
 androidx.compose.ui.tooling.preview.Preview`) and a *different annotation class*. The scanner of `AllPreviewsTest` looks for the
 androidx one only, so a preview with the JetBrains annotation is never rendered, never compared with `main`, and nothing fails: the
 `previews` job only reports a render that failed, and a preview that is not found cannot fail. The tell is the count in the description of
-the PR (`N previews rendered`) being lower than the number of previews of the app. The `preview-import` rule of the
+the PR (`N previews rendered`) being lower than the number of previews of the app. This is for the apps, which have the Android target only
+([app-shell.md](app-shell.md)): the androidx annotation does not exist for the web targets, so the `common` library of this repo (which has
+them, and whose previews CI does not render) keeps the JetBrains one. The `preview-import` rule of the
 [conventions check](conventions-check.md) fails the PR on the old import.
 
 ## Every preview must render

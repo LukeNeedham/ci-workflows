@@ -24,7 +24,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.lukeneedham.common.ui.DebugText
 import com.lukeneedham.common.ui.LocalDebugTheme
-import androidx.compose.ui.tooling.preview.Preview
+import org.jetbrains.compose.ui.tooling.preview.Preview
 
 /** What the info bubble shows about the selected node, and which moves are possible from it. */
 internal class SelectionInfo(
