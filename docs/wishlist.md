@@ -49,7 +49,7 @@ authority, permission, `<queries>` entry and the same gate (only apps that AppHu
 
 - **The app keeps the request until AppHub has it.** `submit` writes the request to the app's own **outbox** (`filesDir/common/wishlist-queue`, the same mechanism as the feedback notes' queue, `common/outbox`) and then tries to
   `insert` it, so a request made with no AppHub, no signal or an app AppHub did not install is **not lost and not an error**: it waits and goes out on the next `retryQueued()` (call it when the app starts), `status` or `submit`.
-  `status(id)` is `pending` (error "Waiting to reach AppHub") while the request is in the outbox, then what AppHub says.
+  `status(id)` is `pending` while the request is in the outbox, with the reason AppHub did not take it as its `error` (like the notes' "Saved on this phone: AppHub has not taken it yet"), then what AppHub says.
 - `insert` stores the request as `pending` and AppHub starts on it at once; AppHub tries the pending ones again on every start. `query` with `id = ?` reads the outcome.
 - AppHub writes `wishlist/<file>` with `WishlistText.fileText`. If the file already exists **with that very text** (a retry whose answer was lost) the request is `added`; if it exists with another text it is `failed`.
 - A missing or invalid token and a lost connection leave the request `pending`; a repo that is not an app, a title with no letters or digits, and a file that exists with another text are `failed`.

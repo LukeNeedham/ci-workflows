@@ -45,7 +45,7 @@ class QueuedWishlistClientTest {
         assertEquals(1, outbox.pending().size)
         val status = client.status("r1")!!
         assertEquals(WishlistRequestStatus.Pending, status.status)
-        assertEquals(QueuedWishlistClient.waiting, status.error)
+        assertEquals("IOException: AppHub is not installed", status.error)
     }
 
     @Test

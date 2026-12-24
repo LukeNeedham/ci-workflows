@@ -9,7 +9,9 @@ import com.lukeneedham.common.outbox.QueuedOutbox
 internal class QueuedNotesStore(private val outbox: QueuedOutbox<Note>) : NotesStore {
     override val available: Boolean = true
 
-    override suspend fun save(note: Note, images: Map<String, ByteArray>) = outbox.submit(note, images)
+    override val lastProblem: String? get() = outbox.lastProblem
+
+    override suspend fun save(note: Note, images: Map<String, ByteArray>): Boolean = outbox.submit(note, images)
 
     override suspend fun retryQueued() = outbox.retry()
 }

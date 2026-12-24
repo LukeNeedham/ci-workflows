@@ -19,6 +19,7 @@ internal actual fun createNotesStore(): NotesStore {
             outbox = Outbox(FileSystem.SYSTEM, queueDir, NoteCodec),
             sink = AppHubNotesSink(AppContext.app),
             io = Dispatchers.IO,
+            describeProblem = { describeProblem(it) },
         ),
     )
 }

@@ -24,7 +24,7 @@ internal class QueuedWishlistClient(
 
     override suspend fun status(id: String): WishlistRequest? {
         outbox.retry()
-        outbox.pending().firstOrNull { it.id == id }?.let { return it.toRequest(error = waiting) }
+        outbox.pending().firstOrNull { it.id == id }?.let { return it.toRequest(error = outbox.lastProblem ?: waiting) }
         return remote.query(id)
     }
 

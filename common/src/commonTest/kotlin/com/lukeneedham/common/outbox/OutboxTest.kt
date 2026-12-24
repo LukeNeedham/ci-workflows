@@ -85,6 +85,19 @@ class OutboxTest {
     }
 
     @Test
+    fun submitSaysWhetherTheSinkTookTheItemAndWhyNot() = runSuspend {
+        val sink = Sink(failFor = setOf("a"))
+        val queued = QueuedOutbox(outbox, sink, EmptyCoroutineContext)
+        assertEquals(false, queued.submit(Item("a", 1)))
+        assertEquals("IllegalStateException: not there", queued.lastProblem)
+        sink.failFor = emptySet()
+        queued.retry()
+        assertEquals(null, queued.lastProblem)
+        assertEquals(true, queued.submit(Item("b", 2)))
+        assertEquals(null, queued.lastProblem)
+    }
+
+    @Test
     fun namesAreMadeSafeForAFileName() {
         assertEquals("a_b_c.d-e", OutboxNames.sanitize("a/b c.d-e"))
     }

@@ -21,7 +21,7 @@ One note is one piece of feedback. Its fields (the same names in Kotlin, in the 
 |---|---|---|
 | `id` | string | A random UUID, lowercase (`3f2b8c1e-...`), made when the note is created. Unique everywhere, so two devices never collide. Sort by `createdAt`, never by `id` |
 | `appId` | string | The AppHub id of the app (`apphub-id.txt`) |
-| `repo` | string | `owner/name` of the app's repo |
+| `repo` | string | `owner/name` of the app's repo. **May be empty**: a main build has no `pr-info.json`, and a PR build made before CI wrote the repo has none. AppHub then finds it from `appId` (`apps.json`) |
 | `prNumber` | int or null | The PR the build is of; `null` for the main build |
 | `branch` | string or null | The branch of the build; `null` for the main build |
 | `build` | string | The version name or commit the build was made from, as the debug bar knows it |
@@ -74,7 +74,8 @@ PRs/<branch>/feedback/<noteId>/
   ...
 ```
 
-- Only notes with a branch (a PR) can be sent. Sending a note again (it is `sent`, its directory still there) overwrites its directory.
+- Notes of a PR go to the PR's branch. Sending a note again (it is `sent`, its directory still there) overwrites its directory.
+- **Notes of the main build** (no PR, no branch) go to a **new branch**, made at the moment of sending: `claude/feedback-<yyyyMMdd-HHmmss>` (UTC), created by AppHub from the head of `main`, with the commit of the directories on it. It has no `pr.json`: the fix PR that Claude opens from that branch adds its own (`PRs/<that branch>/pr.json`), and the directories are `PRs/<that branch>/feedback/...`, which that PR may delete. AppHub writes the branch into the notes (so `done` can be found), and sending them again (all `sent` to the same branch) goes to that branch. Notes of the main build and of a PR are never sent together.
 - The branch can contain a `/` (`claude/fix`): the directory is then `PRs/claude/fix/feedback/<noteId>/`.
 
 ### The `note.md` of a note
@@ -105,8 +106,10 @@ Like the wishlist's, it knows nothing of the content, only where the items are. 
 
 > Work on these feedback items of this repo, one directory each: `PRs/<branch>/feedback/<noteId>/` (one line per item). In each, read `note.md` and look at the images next to it, fix or answer it, and delete that item's directory in the same PR.
 
+For a new branch the prompt starts with a line that says so: "The feedback items are on the branch `<branch>`, which is in no PR yet: work on that branch, and open the PR from it into `main`."
+
 AppHub opens `https://claude.ai/code?repo=<repo>&prompt=<prompt>` and copies the prompt to the clipboard, as for the wishlist.
 
 ## Done
 
-AppHub marks a note `done` when its directory is no longer on the branch (the PR deleted it), and `sent` while it is. Items are independent: a PR may finish only some.
+AppHub marks a note `done` when its directory is no longer on the branch (the PR deleted it), and `sent` while it is. It looks when the PR page or the notes page of the app is opened. Items are independent: a PR may finish only some.

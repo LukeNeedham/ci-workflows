@@ -30,6 +30,9 @@ internal class Outbox<T : Any>(
     /** The items that wait, oldest first. */
     suspend fun pending(): List<T> = mutex.withLock { entries().map { it.second } }
 
+    /** Whether an item with the id of [item] still waits. */
+    suspend fun isPending(item: T): Boolean = mutex.withLock { entries().any { codec.idOf(it.second) == codec.idOf(item) } }
+
     /**
      * Gives every waiting item to [sink], oldest first, and removes the ones it accepts. One that fails stays (and the next
      * ones are still tried: an item must not be stuck behind another). Returns how many were accepted. Never throws for a sink's failure.
