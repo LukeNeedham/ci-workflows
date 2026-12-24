@@ -1,6 +1,7 @@
 package com.lukeneedham.common.ui
 
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.ProvidableCompositionLocal
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
@@ -14,7 +15,7 @@ import androidx.compose.ui.text.font.FontFamily
  * passing the app's own values so the pages match.
  */
 @Immutable
-data class DebugTheme(
+public data class DebugTheme(
     /** Behind everything. */
     val background: Color = Color(0xFFFFFFFF),
     /** Text and icons on [background]. */
@@ -41,4 +42,4 @@ data class DebugTheme(
  * The theme of the library's pages. Provided by [ProvideDebugSettings]; holds the default theme
  * until that is above the reader in the composition.
  */
-val LocalDebugTheme = compositionLocalOf { DebugTheme() }
+public val LocalDebugTheme: ProvidableCompositionLocal<DebugTheme> = compositionLocalOf { DebugTheme() }

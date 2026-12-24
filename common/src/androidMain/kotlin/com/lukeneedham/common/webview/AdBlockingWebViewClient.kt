@@ -24,7 +24,7 @@ import com.lukeneedham.common.logger.Logger
  * @param onMainFrameFailed the page itself (not an image or a tracker on it) failed to load; it is logged too.
  * @param onHistoryChanged the history changed: whether Back can go back in the page.
  */
-open class AdBlockingWebViewClient(
+public open class AdBlockingWebViewClient(
     private val context: Context,
     siteUrl: String,
     private val siteCss: String = "",

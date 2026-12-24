@@ -241,8 +241,7 @@ entry that opens its own debug page, keep that.
 ## Wrap the UI in `DebugRoot`
 
 `DebugRoot` is the single call that the library needs at the root of an app: it hands the composition locals to the app
-(`LocalDebugSettings`, every debug setting that applies to the UI as one value, and a local for each setting that has its own,
-today `LocalAnimationSpeed`; it calls `ProvideDebugSettings` inside, which apps no longer call themselves), and in a debug build it
+(a local for each setting that has its own, today `LocalAnimationSpeed`; it calls `ProvideDebugSettings` inside, which apps no longer call themselves), and in a debug build it
 shows **what is being tested** on every page: the name of the PR's branch and a button that opens the PR in AppHub. A release build
 shows only the app's content.
 

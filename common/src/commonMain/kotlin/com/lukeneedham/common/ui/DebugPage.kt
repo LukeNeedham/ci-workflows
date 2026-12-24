@@ -35,7 +35,7 @@ import org.jetbrains.compose.resources.painterResource
  * that opens this one. An app with none can open this page directly.
  */
 @Composable
-fun DebugPage(
+public fun DebugPage(
     onBack: () -> Unit,
     onOpenLogs: () -> Unit,
     onOpenCrashes: () -> Unit,

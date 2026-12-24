@@ -46,7 +46,7 @@ import kotlinx.coroutines.launch
  * selection); "Copy" copies the selected lines, or every line shown (after the level filter) when none is selected.
  */
 @Composable
-fun LogsPage(onBack: () -> Unit, modifier: Modifier = Modifier) {
+public fun LogsPage(onBack: () -> Unit, modifier: Modifier = Modifier) {
     var entries by remember { mutableStateOf(Logger.entries().asReversed()) }
     var minLevel by remember { mutableStateOf(LogLevel.Debug) }
     val shown = entries.filter { it.level >= minLevel }

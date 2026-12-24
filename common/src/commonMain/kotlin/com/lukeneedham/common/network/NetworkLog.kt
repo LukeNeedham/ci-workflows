@@ -9,7 +9,7 @@ import com.lukeneedham.common.storage.createLock
  * Record into it from whichever HTTP client the app uses; the library ships an OkHttp interceptor
  * on Android ([NetworkLogInterceptor]). Nothing is recorded unless debugging is enabled.
  */
-class NetworkLog internal constructor(
+public class NetworkLog internal constructor(
     private val maxEntries: Int = 100,
     private val maxBodyChars: Int = 100_000,
     private val enabled: () -> Boolean = { true },
@@ -19,10 +19,10 @@ class NetworkLog internal constructor(
     private var nextId = 1L
 
     /** Whether calls are being recorded. Clients can skip reading bodies when it is false. */
-    val isRecording: Boolean get() = enabled()
+    public val isRecording: Boolean get() = enabled()
 
     /** Adds [entry] (its `id` is replaced) and returns the stored one. Bodies are cut to the size limit. */
-    fun record(entry: NetworkEntry): NetworkEntry? {
+    public fun record(entry: NetworkEntry): NetworkEntry? {
         if (!enabled()) return null
         return lock.withLock {
             val stored = entry.copy(
@@ -36,9 +36,9 @@ class NetworkLog internal constructor(
     }
 
     /** Newest first. */
-    fun entries(): List<NetworkEntry> = lock.withLock { entries }
+    public fun entries(): List<NetworkEntry> = lock.withLock { entries }
 
-    fun clear() = lock.withLock { entries = emptyList() }
+    public fun clear(): Unit = lock.withLock { entries = emptyList() }
 
     private fun String.truncated(): String =
         if (length <= maxBodyChars) this else take(maxBodyChars) + "\n… truncated (${length - maxBodyChars} more characters)"

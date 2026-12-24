@@ -14,7 +14,7 @@ internal object AppContext {
     val isInitialized: Boolean get() = ::app.isInitialized
 }
 
-class CommonInitProvider : ContentProvider() {
+public class CommonInitProvider : ContentProvider() {
     override fun onCreate(): Boolean {
         AppContext.app = requireNotNull(context).applicationContext
         return true

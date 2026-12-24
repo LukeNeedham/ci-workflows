@@ -12,7 +12,7 @@ import okio.Buffer
  * Add it as an application interceptor. For a Ktor client on the OkHttp engine, add it in `engine { addInterceptor(NetworkLogInterceptor()) }`. It does nothing unless debugging is enabled. Streaming
  * bodies (one-shot, duplex or event streams) and binary bodies are not read; they show as a note.
  */
-class NetworkLogInterceptor : Interceptor {
+public class NetworkLogInterceptor : Interceptor {
     override fun intercept(chain: Interceptor.Chain): Response {
         val log = DebugKit.networkLog
         val request = chain.request()

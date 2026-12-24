@@ -32,7 +32,7 @@ import com.lukeneedham.common.resources.ic_delete
 
 /** The crashes saved to disk, newest first. Tap one to see its stack trace and the logs before it. */
 @Composable
-fun CrashesPage(onBack: () -> Unit, modifier: Modifier = Modifier) {
+public fun CrashesPage(onBack: () -> Unit, modifier: Modifier = Modifier) {
     var crashes by remember { mutableStateOf(DebugKit.crashes()) }
 
     DebugScaffold(

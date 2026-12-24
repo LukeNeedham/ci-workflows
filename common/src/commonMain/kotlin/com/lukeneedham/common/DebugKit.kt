@@ -12,30 +12,30 @@ import com.lukeneedham.common.logger.LogRepository
 import com.lukeneedham.common.network.NetworkLog
 import com.lukeneedham.common.storage.createDefaultFileStore
 
-class DebugKitConfig(
+public class DebugKitConfig(
     /**
      * Whether the debug UI is on: the debug button, and the saved debug settings taking effect.
      * Pass whether this is a debug build. Logging and crash capture work either way.
      */
-    val enabled: Boolean = false,
+    public val enabled: Boolean = false,
     /** Log calls below this level are dropped. */
-    val minLogLevel: LogLevel = LogLevel.Debug,
+    public val minLogLevel: LogLevel = LogLevel.Debug,
     /** The log file is trimmed to its newest half once it passes this many characters. */
-    val maxLogChars: Int = 512_000,
+    public val maxLogChars: Int = 512_000,
     /** How many crashes to keep. */
-    val maxCrashes: Int = 20,
+    public val maxCrashes: Int = 20,
 )
 
 /**
  * Entry point: call [init] once, as early as you can, from `Application.onCreate` on Android or the
  * app's start-up on iOS and web.
  */
-object DebugKit {
+public object DebugKit {
 
-    var config: DebugKitConfig = DebugKitConfig()
+    public var config: DebugKitConfig = DebugKitConfig()
         private set
 
-    val enabled: Boolean get() = config.enabled
+    public val enabled: Boolean get() = config.enabled
 
     private var initialized = false
 
@@ -53,7 +53,7 @@ object DebugKit {
      * Call it first thing in `Application.onCreate`: [com.lukeneedham.common.logger.Logger] drops
      * everything logged before it.
      */
-    fun init(config: DebugKitConfig = DebugKitConfig()) {
+    public fun init(config: DebugKitConfig = DebugKitConfig()) {
         this.config = config
         if (initialized) return
         initialized = true
@@ -69,15 +69,15 @@ object DebugKit {
     }
 
     /** The crashes on disk, newest first. */
-    fun crashes(): List<CrashEntry> = crashes.entries()
+    internal fun crashes(): List<CrashEntry> = crashes.entries()
 
-    fun clearCrashes() = crashes.clear()
+    internal fun clearCrashes() = crashes.clear()
 
     /** The network calls made since the app started, recorded only while [enabled]. See [NetworkLog]. */
-    val networkLog: NetworkLog by lazy { NetworkLog(enabled = { enabled }) }
+    public val networkLog: NetworkLog by lazy { NetworkLog(enabled = { enabled }) }
 
     /** Debug-only settings, such as the animation speed. */
-    val settings: DebugSettings by lazy { DebugSettings(fileStore) }
+    internal val settings: DebugSettings by lazy { DebugSettings(fileStore) }
 
     private val fileStore by lazy { createDefaultFileStore() }
 

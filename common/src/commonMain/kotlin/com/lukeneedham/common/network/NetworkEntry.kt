@@ -1,7 +1,7 @@
 package com.lukeneedham.common.network
 
 /** One HTTP call the app made, as recorded by [NetworkLog]. */
-data class NetworkEntry(
+public data class NetworkEntry(
     val id: Long,
     val timeMs: Long,
     val method: String,

@@ -37,7 +37,7 @@ import com.lukeneedham.common.network.prettyIfJson
  * selectable, and "Copy" puts the whole call on the clipboard.
  */
 @Composable
-fun NetworkPage(onBack: () -> Unit, modifier: Modifier = Modifier) {
+public fun NetworkPage(onBack: () -> Unit, modifier: Modifier = Modifier) {
     var entries by remember { mutableStateOf(DebugKit.networkLog.entries()) }
 
     DebugScaffold(

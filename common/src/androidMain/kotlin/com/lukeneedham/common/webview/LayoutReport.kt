@@ -10,13 +10,13 @@ import android.widget.TextView
 import org.json.JSONTokener
 
 /** Debug-only: describes what sits at the bottom of the page and every fixed or sticky element, in a dialog whose text can be copied. */
-object LayoutReport {
+public object LayoutReport {
 
     /**
      * @param selectors elements of the site to describe, besides the ones at the bottom of the page.
      * @param extraScript a JavaScript expression that gives an array of more lines for the report, for a site's own values.
      */
-    fun show(context: Context, webView: WebView, selectors: List<String> = emptyList(), extraScript: String = "[]") {
+    public fun show(context: Context, webView: WebView, selectors: List<String> = emptyList(), extraScript: String = "[]") {
         webView.evaluateJavascript(script(selectors, extraScript)) { raw ->
             val report = runCatching { JSONTokener(raw).nextValue() as? String }.getOrNull() ?: raw
             val text = TextView(context).apply {

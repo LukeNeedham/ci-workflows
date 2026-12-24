@@ -11,7 +11,7 @@ import java.io.ByteArrayInputStream
  * This is the setup of every WebView wrapper app (docs/webview-app.md in ci-workflows). What is specific to one site (its own ad
  * slots, a layout that reserves room for them) is not here: it is the `siteCss` the app passes.
  */
-object AdBlocker {
+public object AdBlocker {
 
     /** A request to one of these hosts, or any subdomain of them, is blocked. */
     private val AD_HOSTS = listOf(
@@ -65,20 +65,20 @@ object AdBlocker {
     )
 
     /** Whether [host] is an ad host, or a subdomain of one. */
-    fun isAdHost(host: String): Boolean {
+    public fun isAdHost(host: String): Boolean {
         val h = host.lowercase()
         return AD_HOSTS.any { h == it || h.endsWith(".$it") }
     }
 
     /** The answer to a blocked request: an empty text file, so nothing is downloaded or shown. */
-    fun emptyResponse() = WebResourceResponse("text/plain", "utf-8", ByteArrayInputStream(ByteArray(0)))
+    public fun emptyResponse(): WebResourceResponse = WebResourceResponse("text/plain", "utf-8", ByteArrayInputStream(ByteArray(0)))
 
     /**
      * The JavaScript that hides the usual ad containers with a stylesheet, and any empty bar left pinned to the bottom of the screen
      * where a blocked ad slot was. Safe to run more than once per page. [siteCss] is added to the stylesheet: the rules of one site (the
      * selectors of its own ad slots, a layout fix), written as plain CSS.
      */
-    fun hideAdsScript(siteCss: String = ""): String = HIDE_ADS_SCRIPT.replace("__SITE_CSS__", jsString(siteCss))
+    public fun hideAdsScript(siteCss: String = ""): String = HIDE_ADS_SCRIPT.replace("__SITE_CSS__", jsString(siteCss))
 
     /** [text] as the body of a single quoted JavaScript string. */
     private fun jsString(text: String): String =

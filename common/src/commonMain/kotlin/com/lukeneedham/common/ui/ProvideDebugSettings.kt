@@ -2,6 +2,7 @@ package com.lukeneedham.common.ui
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.ProvidableCompositionLocal
 import androidx.compose.runtime.compositionLocalOf
 import com.lukeneedham.common.DebugKit
 import com.lukeneedham.common.debug.AnimationSpeed
@@ -14,7 +15,7 @@ import com.lukeneedham.common.debug.DebugSettings
  *
  * Add a property here, with a neutral default, for every new debug setting that the UI needs to read.
  */
-data class AppliedDebugSettings(
+internal data class AppliedDebugSettings(
     /** How fast animations play. See [LocalAnimationSpeed]. */
     val animationSpeed: AnimationSpeed = AnimationSpeed.X1,
 )
@@ -24,7 +25,7 @@ data class AppliedDebugSettings(
  * [LocalAnimationSpeed], or read this for all of them. It holds the neutral defaults until
  * [ProvideDebugSettings] is above the reader in the composition.
  */
-val LocalDebugSettings = compositionLocalOf { AppliedDebugSettings() }
+internal val LocalDebugSettings = compositionLocalOf { AppliedDebugSettings() }
 
 /**
  * The animation speed to apply. Read it where you build animation specs, and pass every duration
@@ -36,7 +37,7 @@ val LocalDebugSettings = compositionLocalOf { AppliedDebugSettings() }
  *
  * Provided by [ProvideDebugSettings], from [LocalDebugSettings].
  */
-val LocalAnimationSpeed = compositionLocalOf { AnimationSpeed.X1 }
+public val LocalAnimationSpeed: ProvidableCompositionLocal<AnimationSpeed> = compositionLocalOf { AnimationSpeed.X1 }
 
 /**
  * The one place where this library provides composition locals to the app.
@@ -61,7 +62,7 @@ val LocalAnimationSpeed = compositionLocalOf { AnimationSpeed.X1 }
  * defaults, so a setting saved while debugging can never change a release build.
  */
 @Composable
-fun ProvideDebugSettings(theme: DebugTheme = DebugTheme(), content: @Composable () -> Unit) {
+public fun ProvideDebugSettings(theme: DebugTheme = DebugTheme(), content: @Composable () -> Unit) {
     // Not enabled (including before DebugKit.init): do not even open the settings store.
     val applied = if (DebugKit.enabled) DebugKit.settings.applied(enabled = true) else AppliedDebugSettings()
     CompositionLocalProvider(
