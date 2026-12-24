@@ -2,5 +2,8 @@
   "type": "llm",
   "session": "https://claude.ai/code/session_011Hqj25gbyFVycjvikdpnBv",
   "description": "Bans the deprecated `org.jetbrains.compose.ui.tooling.preview.Preview` import.\n\nIt is a different annotation class from `androidx.compose.ui.tooling.preview.Preview`, and the render of every preview in CI (`AllPreviewsTest`) only finds the androidx one. In the Gym app every `commonMain` preview used the JetBrains one, so only the 4 screenshot previews were rendered and compared with `main` and nothing failed.\n\n- New `preview-import` rule in the conventions check (code and tests), with tests; it fails the PR on the old import.\n- The new-app template's `SettingsPageContent` uses the androidx import, and the template test no longer bans it in `commonMain` (it compiles there: the Gym build passed with it).\n- `common` uses the androidx import in its notes UI previews.\n- `docs/previews.md` (new section *The preview annotation*), `docs/conventions-check.md` and the conventions skill say to use the androidx import and why.",
-  "testing": []
+  "testing": [
+    "Run `python3 -m unittest discover -s tests` from the repo root: all tests pass, including the new `preview-import` cases of `test_check_conventions`.",
+    "Add `import org.jetbrains.compose.ui.tooling.preview.Preview` to a `.kt` file of an app and run `python3 scripts/check_conventions.py <app>`: it reports a `preview-import` violation on that line; with the androidx import it does not."
+  ]
 }
