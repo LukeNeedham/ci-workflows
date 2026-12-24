@@ -1,0 +1,48 @@
+name: Required Checks
+
+# Makes the tests of every app in apps.json a required check: a repository ruleset on the default branch of each app, which GitHub
+# will not merge a PR past while the check fails (docs/required-checks.md). It runs when apps.json changes (so a new app gets its rule
+# at once, and a removed one leaves nothing to do), when the script changes, and by hand. Safe to run again: a rule that is right is
+# left alone. Needs the secret SYNC_TOKEN with the permission Administration (docs/sync.md). The logic is scripts/required_checks.py.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'apps.json'
+      - 'scripts/required_checks.py'
+  workflow_dispatch:
+    inputs:
+      apps:
+        description: Only these apps, comma-separated names or repos. Empty does all
+        type: string
+        default: ''
+      dry-run:
+        description: Only say what would change
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  required-checks:
+    runs-on: ubuntu-latest
+    concurrency:
+      group: required-checks
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+
+      - run: pip install --quiet pyyaml pynacl
+
+      - name: Require the tests of the apps
+        env:
+          SYNC_TOKEN: ${{ secrets.SYNC_TOKEN }}
+          APPS: ${{ inputs.apps }}
+          DRY_RUN: ${{ inputs.dry-run }}
+        run: |
+          args=()
+          if [ -n "$APPS" ]; then args+=(--apps "$APPS"); fi
+          if [ "$DRY_RUN" = "true" ]; then args+=(--dry-run); fi
+          python3 scripts/required_checks.py "${args[@]}"

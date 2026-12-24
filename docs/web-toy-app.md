@@ -30,8 +30,8 @@ edits of `README.md` in the other stacks is turned off here.
 [`web_pr.yml`](../.github/workflows/web_pr.yml) without the rest:
 
 1. **`test`**: when the toy has a `test` script, installs from the lockfile and runs it, and fails the PR when a test fails. It also fails when
-   the toy has test files but no `test` script, or one that runs nothing. A toy without tests passes at once. Require `test` so that a
-   failing test blocks the merge.
+   the toy has test files but no `test` script, or one that runs nothing. A toy without tests passes at once. The check `web / test` is a required
+   check, set by [required-checks.md](required-checks.md), so a failing test blocks the merge.
 2. **`preview`**: waits for the preview that Vercel deploys for the commit, checks that it **opens without a login**, and puts the preview
    in the generated description of the PR ([pr-description.md](pr-description.md)), with the URL, as for every website. A toy that
    Vercel cannot build has a failed deployment, which fails this job: that is the whole check.

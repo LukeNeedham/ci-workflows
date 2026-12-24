@@ -73,12 +73,13 @@ Every app's unit tests run on every PR, in the job **`test`** of [`android_pr.ym
 It runs with `--rerun`, so the tests always execute: without it Gradle's build cache returns the result of an earlier run with the same inputs (`FROM-CACHE`) and a PR could pass with no test run. The job is in the `needs` of `automerge`, so a failing test stops the sync PRs from merging, and the HTML reports of a failed run are
 the artifact `test-reports`. [`android_main_build.yml`](../.github/workflows/android_main_build.yml) runs the same task on each push to
 `main` and fails the run when a test fails (a merge of two PRs can break what each passed). Never skip, disable or delete a test to get
-green. The rule below applies to this job too: require `android / test` (not `android / test / test`) so that a PR that changes no source,
-for which the job is *skipped*, is not stuck.
+green. The job is a required check, set in every app by [required-checks.md](required-checks.md): `android / test`, which is the name whether the job ran or was *skipped*
+(a PR that changes no source), and a skipped check passes, so such a PR is not stuck.
 
 A skipped run still starts (the `config` job runs) and shows `android / build` and the other jobs as *skipped*, which a
-required check on them accepts. A rule that requires the job *inside* the call (`android / build / build`) would never
-see it reported and wait for ever, so require `android / build` instead. A PR that is closed is only skipped for the
+required check on them accepts. A run that builds reports the job inside the call as `android / build / build` and not as `android / build`,
+so a rule on either of them would wait for ever for the other case: [required-checks.md](required-checks.md) only requires jobs that are in
+the workflow itself (`android / test`), whose name is the same whether they ran or not. A PR that is closed is only skipped for the
 branch rule: its cleanup finds no releases when nothing was built. Manual runs are never skipped. If the list of the PR's
 files cannot be read, the PR is built.
 
