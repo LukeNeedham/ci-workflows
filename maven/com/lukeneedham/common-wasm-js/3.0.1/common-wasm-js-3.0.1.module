@@ -1,0 +1,246 @@
+{
+  "formatVersion": "1.1",
+  "component": {
+    "url": "../../common/3.0.1/common-3.0.1.module",
+    "group": "com.lukeneedham",
+    "module": "common",
+    "version": "3.0.1",
+    "attributes": {
+      "org.gradle.status": "release"
+    }
+  },
+  "createdBy": {
+    "gradle": {
+      "version": "8.14.3"
+    }
+  },
+  "variants": [
+    {
+      "name": "wasmJsApiElements-published",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.jvm.environment": "non-jvm",
+        "org.gradle.usage": "kotlin-api",
+        "org.jetbrains.kotlin.platform.type": "wasm",
+        "org.jetbrains.kotlin.wasm.target": "js"
+      },
+      "dependencies": [
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.2.21"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "common-wasm-js-3.0.1.klib",
+          "url": "common-wasm-js-3.0.1.klib",
+          "size": 432714,
+          "sha512": "85ac716f698503e7b5f559422bd34eec32403394bbdce31f3a4ffaf8bce2c99ad1412980a04909092194393f954e8ec101d653d9caec23807f109389fb99e787",
+          "sha256": "0e526b9c8dae6dc953d12d1bfab3c878ee335b1663110d4055360c5c0d133ff0",
+          "sha1": "873ed335f5b77a04e1eed50335fa323c3ba7006c",
+          "md5": "0cca6b104278bdd55fe6372f33705d51"
+        }
+      ]
+    },
+    {
+      "name": "wasmJsRuntimeElements-published",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.jvm.environment": "non-jvm",
+        "org.gradle.usage": "kotlin-runtime",
+        "org.jetbrains.kotlin.platform.type": "wasm",
+        "org.jetbrains.kotlin.wasm.target": "js"
+      },
+      "dependencies": [
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.2.21"
+          }
+        },
+        {
+          "group": "org.jetbrains.compose.runtime",
+          "module": "runtime",
+          "version": {
+            "requires": "1.10.3"
+          }
+        },
+        {
+          "group": "org.jetbrains.compose.foundation",
+          "module": "foundation",
+          "version": {
+            "requires": "1.10.3"
+          }
+        },
+        {
+          "group": "org.jetbrains.compose.animation",
+          "module": "animation",
+          "version": {
+            "requires": "1.10.3"
+          }
+        },
+        {
+          "group": "org.jetbrains.compose.components",
+          "module": "components-resources",
+          "version": {
+            "requires": "1.10.3"
+          }
+        },
+        {
+          "group": "org.jetbrains.compose.ui",
+          "module": "ui",
+          "version": {
+            "requires": "1.10.3"
+          }
+        },
+        {
+          "group": "org.jetbrains.compose.components",
+          "module": "components-ui-tooling-preview",
+          "version": {
+            "requires": "1.10.3"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlinx",
+          "module": "kotlinx-serialization-json",
+          "version": {
+            "requires": "1.7.3"
+          }
+        },
+        {
+          "group": "com.squareup.okio",
+          "module": "okio",
+          "version": {
+            "requires": "3.16.4"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "common-wasm-js-3.0.1.klib",
+          "url": "common-wasm-js-3.0.1.klib",
+          "size": 432714,
+          "sha512": "85ac716f698503e7b5f559422bd34eec32403394bbdce31f3a4ffaf8bce2c99ad1412980a04909092194393f954e8ec101d653d9caec23807f109389fb99e787",
+          "sha256": "0e526b9c8dae6dc953d12d1bfab3c878ee335b1663110d4055360c5c0d133ff0",
+          "sha1": "873ed335f5b77a04e1eed50335fa323c3ba7006c",
+          "md5": "0cca6b104278bdd55fe6372f33705d51"
+        }
+      ]
+    },
+    {
+      "name": "wasmJsSourcesElements-published",
+      "attributes": {
+        "org.gradle.category": "documentation",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.docstype": "sources",
+        "org.gradle.jvm.environment": "non-jvm",
+        "org.gradle.usage": "kotlin-runtime",
+        "org.jetbrains.kotlin.platform.type": "wasm",
+        "org.jetbrains.kotlin.wasm.target": "js"
+      },
+      "files": [
+        {
+          "name": "common-wasm-js-3.0.1-sources.jar",
+          "url": "common-wasm-js-3.0.1-sources.jar",
+          "size": 75038,
+          "sha512": "f72bb0615a00c48060b44fa171ff8750c67cabbd9d070bdf2eb972b28e8797f03ceb433869ac187f653c1b72ff21d607c9b0711c3712b042ebe4dc63c6d3f165",
+          "sha256": "5f49cbf4ce957e7ca81045b5f666abe9c82fb14e31cad8023531ebdbc3d9397a",
+          "sha1": "0f67ca374efeed30744737639e5eaf7819a871a7",
+          "md5": "d4cdddd24abace2bbb9069293729a5e9"
+        }
+      ]
+    },
+    {
+      "name": "wasmJsResourcesElements-published",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.jvm.environment": "non-jvm",
+        "org.gradle.libraryelements": "kotlin-multiplatformresourcesjs",
+        "org.gradle.usage": "kotlin-multiplatformresourcesjs",
+        "org.jetbrains.kotlin.platform.type": "wasm",
+        "org.jetbrains.kotlin.wasm.target": "js"
+      },
+      "dependencies": [
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.2.21"
+          }
+        },
+        {
+          "group": "org.jetbrains.compose.runtime",
+          "module": "runtime",
+          "version": {
+            "requires": "1.10.3"
+          }
+        },
+        {
+          "group": "org.jetbrains.compose.foundation",
+          "module": "foundation",
+          "version": {
+            "requires": "1.10.3"
+          }
+        },
+        {
+          "group": "org.jetbrains.compose.animation",
+          "module": "animation",
+          "version": {
+            "requires": "1.10.3"
+          }
+        },
+        {
+          "group": "org.jetbrains.compose.components",
+          "module": "components-resources",
+          "version": {
+            "requires": "1.10.3"
+          }
+        },
+        {
+          "group": "org.jetbrains.compose.ui",
+          "module": "ui",
+          "version": {
+            "requires": "1.10.3"
+          }
+        },
+        {
+          "group": "org.jetbrains.compose.components",
+          "module": "components-ui-tooling-preview",
+          "version": {
+            "requires": "1.10.3"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlinx",
+          "module": "kotlinx-serialization-json",
+          "version": {
+            "requires": "1.7.3"
+          }
+        },
+        {
+          "group": "com.squareup.okio",
+          "module": "okio",
+          "version": {
+            "requires": "3.16.4"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "common-3.0.1.kotlin_resources.zip",
+          "url": "common-wasm-js-3.0.1-kotlin_resources.kotlin_resources.zip",
+          "size": 24336,
+          "sha512": "627a20a4ff739dba734968be9cd10585fbb37be6bff202101aab1c3505bb9d5373662b27b1ee85932893e0d1e4022de3c078f35e60b3421da7ae0e5e750cff30",
+          "sha256": "e0b526ca86852e45a00c06c758a97753d3216286349d624370616be26082eeda",
+          "sha1": "f67139f7e2f990ea6379c63198cfb4daf75a7c4b",
+          "md5": "903ec74b92ca32d55c64daabfabc1d14"
+        }
+      ]
+    }
+  ]
+}
