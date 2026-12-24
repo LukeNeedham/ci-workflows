@@ -27,7 +27,7 @@ When the work is done, remove wishlist/<file> from the repo in the same pull req
 
 An app that is installed by AppHub adds an item with `AppHubWishlist.client.submit(repo, title, text)` of the `common` library (`com.lukeneedham.common.wishlist`). **No app needs a GitHub token**: it
 hands a *request* to AppHub, which holds the token and makes the commit. This is the second route of the provider of the feedback notes ([feedback-notes.md](feedback-notes.md#the-provider-apphub)), with the same
-authority, permission, `<queries>` entry and the same gate (only apps that AppHub installed; everything else gets a `SecurityException`, which the client reports as an `okio.IOException`).
+authority, permission, `<queries>` entry and the same gate (only apps that AppHub installed; everything else gets a `SecurityException`, which the outbox treats as "not yet").
 
 | Part | Repo | What it does |
 |---|---|---|
@@ -47,6 +47,9 @@ authority, permission, `<queries>` entry and the same gate (only apps that AppHu
 | `fileName` | Set by AppHub when `added`: the file in `wishlist/` |
 | `error` | Set by AppHub: why it is not added yet, or at all |
 
+- **The app keeps the request until AppHub has it.** `submit` writes the request to the app's own **outbox** (`filesDir/common/wishlist-queue`, the same mechanism as the feedback notes' queue, `common/outbox`) and then tries to
+  `insert` it, so a request made with no AppHub, no signal or an app AppHub did not install is **not lost and not an error**: it waits and goes out on the next `retryQueued()` (call it when the app starts), `status` or `submit`.
+  `status(id)` is `pending` (error "Waiting to reach AppHub") while the request is in the outbox, then what AppHub says.
 - `insert` stores the request as `pending` and AppHub starts on it at once; AppHub tries the pending ones again on every start. `query` with `id = ?` reads the outcome.
 - AppHub writes `wishlist/<file>` with `WishlistText.fileText`. If the file already exists **with that very text** (a retry whose answer was lost) the request is `added`; if it exists with another text it is `failed`.
 - A missing or invalid token and a lost connection leave the request `pending`; a repo that is not an app, a title with no letters or digits, and a file that exists with another text are `failed`.

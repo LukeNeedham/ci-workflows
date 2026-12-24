@@ -6,42 +6,29 @@ import android.net.Uri
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okio.IOException
-import kotlin.uuid.ExperimentalUuidApi
-import kotlin.uuid.Uuid
 
 /**
  * The wishlist route of AppHub's provider, `content://com.lukeneedham.apphub.notes/wishlist` (`docs/wishlist.md`). The permission and the
  * `<queries>` entry are the notes' (this library's manifest), and the provider lets in only the apps AppHub installed: an app it did not install gets a
  * `SecurityException`, which is reported as an `IOException` here.
  */
-internal class AppHubWishlistClient(private val context: Context) : WishlistClient {
+internal class AppHubWishlistProvider(private val context: Context) : WishlistRemote {
     private val uri: Uri = Uri.Builder().scheme("content").authority(WishlistContract.authority).appendPath(WishlistContract.path).build()
 
-    override val available: Boolean
-        get() = try {
-            // ContentProviderClient is only AutoCloseable from API 24, and the library's minSdk is 23
-            val client = context.contentResolver.acquireContentProviderClient(uri)
-            client?.release()
-            client != null
-        } catch (e: SecurityException) {
-            false
-        }
-
-    @OptIn(ExperimentalUuidApi::class)
-    override suspend fun submit(repo: String, title: String, text: String): WishlistRequest = withContext(Dispatchers.IO) {
-        val id = Uuid.random().toString()
+    /** Hands the request to AppHub. A request with the id of an earlier one is the same request, so a repeat is harmless. Throws an `IOException` when AppHub does not take it. */
+    suspend fun insert(draft: WishlistDraft) = withContext(Dispatchers.IO) {
         val values = ContentValues().apply {
-            put(WishlistContract.id, id)
-            put(WishlistContract.repo, repo)
-            put(WishlistContract.title, title)
-            put(WishlistContract.text, text)
-            put(WishlistContract.createdAt, System.currentTimeMillis())
+            put(WishlistContract.id, draft.id)
+            put(WishlistContract.repo, draft.repo)
+            put(WishlistContract.title, draft.title)
+            put(WishlistContract.text, draft.text)
+            put(WishlistContract.createdAt, draft.createdAt)
         }
         guarded { context.contentResolver.insert(uri, values) } ?: throw IOException("AppHub did not take the request")
-        WishlistRequest(id = id, repo = repo, title = title, text = text, status = WishlistRequestStatus.Pending)
+        Unit
     }
 
-    override suspend fun status(id: String): WishlistRequest? = withContext(Dispatchers.IO) {
+    override suspend fun query(id: String): WishlistRequest? = withContext(Dispatchers.IO) {
         val cursor = guarded { context.contentResolver.query(uri, null, "${WishlistContract.id} = ?", arrayOf(id), null) } ?: return@withContext null
         cursor.use {
             if (!it.moveToFirst()) return@withContext null
@@ -62,7 +49,7 @@ internal class AppHubWishlistClient(private val context: Context) : WishlistClie
         return if (index < 0 || isNull(index)) null else getString(index)
     }
 
-    /** A provider that is not there or that refuses this app is an `IOException`, which the caller can wait out or report. */
+    /** A provider that is not there or that refuses this app is an `IOException`, which the outbox waits out. */
     private fun <T> guarded(call: () -> T): T = try {
         call()
     } catch (e: SecurityException) {

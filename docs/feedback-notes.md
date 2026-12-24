@@ -59,7 +59,7 @@ The image names have no note id in them: they are only ever used inside the note
   - `content://com.lukeneedham.apphub.notes/notes`: `insert`, `query`, `update`, `delete` on notes (columns are the field names above; `components` is a JSON string)
   - `content://com.lukeneedham.apphub.notes/files/<noteId>/<fileName>`: `openFile` for the PNGs of a note, mode `r` or `w`. Note ids are UUIDs, so no other key is needed.
 - A note's images are written **before** the note row is inserted, so a note never points at a file that is not there.
-- When the provider cannot be reached (AppHub not installed, or the app was not installed by it), the app keeps the note in its **local queue** and tries again on the next launch.
+- When the provider cannot be reached (AppHub not installed, or the app was not installed by it), the app keeps the note in its **local queue** and tries again on the next launch. The queue is the library's **outbox** (`common/outbox`), which the wishlist requests of [wishlist.md](wishlist.md#adding-an-item-from-an-app) use too.
 
 ## A feedback item (the files)
 

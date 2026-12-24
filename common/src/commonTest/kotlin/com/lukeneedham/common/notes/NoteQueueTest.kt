@@ -1,5 +1,8 @@
 package com.lukeneedham.common.notes
 
+import com.lukeneedham.common.outbox.Outbox
+import com.lukeneedham.common.outbox.OutboxSink
+import com.lukeneedham.common.outbox.QueuedOutbox
 import okio.Path.Companion.toPath
 import okio.fakefilesystem.FakeFileSystem
 import kotlin.coroutines.EmptyCoroutineContext
@@ -11,13 +14,13 @@ import kotlin.test.assertTrue
 class NoteQueueTest {
     private val fs = FakeFileSystem()
     private val dir = "/queue".toPath()
-    private val queue = NoteQueue(fs, dir)
+    private val queue = Outbox(fs, dir, NoteCodec)
 
-    private class RecordingSink(var failFor: Set<String> = emptySet()) : NoteSink {
+    private class RecordingSink(var failFor: Set<String> = emptySet()) : OutboxSink<Note> {
         val delivered = mutableListOf<Pair<Note, Map<String, ByteArray>>>()
-        override suspend fun deliver(note: Note, images: Map<String, ByteArray>) {
-            if (note.id in failFor) error("AppHub is not there")
-            delivered += note to images
+        override suspend fun deliver(item: Note, files: Map<String, ByteArray>) {
+            if (item.id in failFor) error("AppHub is not there")
+            delivered += item to files
         }
     }
 
@@ -63,7 +66,7 @@ class NoteQueueTest {
     @Test
     fun theStoreKeepsTheNoteWhenTheProviderIsOutOfReach() = runSuspend {
         val sink = RecordingSink(failFor = setOf("n1"))
-        val store = QueuedNotesStore(queue, sink, EmptyCoroutineContext)
+        val store = QueuedNotesStore(QueuedOutbox(queue, sink, EmptyCoroutineContext))
         store.save(testNote("n1"), emptyMap()) // does not throw
         assertEquals(1, queue.pending().size)
 
