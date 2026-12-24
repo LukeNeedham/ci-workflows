@@ -1,11 +1,9 @@
 {
   "type": "llm",
   "session": "https://claude.ai/code/session_011Hqj26vLjnXXUXs6oBFqUg",
-  "description": "Fixes feedback notes that were saved but never reached AppHub, and makes the bubble say where a note went (AppHub side: LukeNeedham/AppHub, `claude/feedback-notes-fix`).\n\n- **The bubble no longer says just \"Saved\":** `NotesStore.save` now returns whether AppHub took the note. The bubble says *Saved in AppHub*, or *Saved on this phone: AppHub has not taken it yet* when the note waits in the local queue (it is retried on the next launch and after each save).\n- **Why notes were not arriving (found in the code):** the app writes a note's images to `files/<noteId>/<name>`, as `docs/feedback-notes.md` says, but AppHub's provider still required `repo` and `pr` parameters on that address, so every note with a component screenshot failed the hand-over. A note from a build that does not know its repo (a main build, or a PR build made before CI wrote it) was refused too. The AppHub PR fixes both: images are kept by note id, and a note without a repo is found by its AppHub id.\n- `docs/feedback-notes.md` says the `repo` of a note may be empty.",
+  "description": "The bump job opened a new `[common migration]` issue in every app for each breaking release (three per app for common 3.0.0, 3.0.1 and 3.0.2) instead of updating the one it had made.\n\nCause: it looked for its own issue by the label `common-migration`, but the issues it created never had the label (their events show no `labeled` entry, while the label exists in the repo): GitHub drops the labels of a new issue without an error when the token may not set them. So every bump found no issue and opened another. The runs were not a race: `bump-common` is serialised.\n\nNow the issue is found by the marker in its body, whatever its labels, and the label is set again in a separate call after the issue is created (best effort). The existing duplicates are closed already (each app's migration PR said `Fixes`).",
   "testing": [
-    "Install the AppHub build of this change and a debug build of an app that has this library version, through AppHub, then add a note with a component screenshot and Save: the bubble says *Saved in AppHub* and the note appears in the notes list in AppHub.",
-    "Add a note in a main build of an app: it appears in the notes page of that app in AppHub, with its screenshots.",
-    "Install the app with `adb install` (not through AppHub) and Save a note: the bubble says *Saved on this phone: AppHub has not taken it yet*, and nothing crashes.",
-    "Reinstall the app through AppHub and open it: the waiting note arrives in AppHub."
+    "Unit tests: an open issue with the marker and no label is found and updated, not duplicated; the label is set again after a create.",
+    "On the next breaking release, each app should get one migration issue, edited by the following breaking release."
   ]
 }

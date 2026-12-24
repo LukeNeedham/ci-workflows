@@ -48,7 +48,7 @@ the time or random data.
 A major release (or any version before `1.0.0`) bumps no app, but the bump still runs and gives **each app that uses `common` and is held back one issue**
 in its own repo ([`scripts/common_migration.py`](../scripts/common_migration.py)):
 
-- Titled `[common migration] Update common 1.3.0 → 2.0.0 (breaking)`, labelled **`common-migration`**, and marked in its body, so the bump never touches an issue a person made. It says what to do and lists the breaking changes of
+- Titled `[common migration] Update common 1.3.0 → 2.0.0 (breaking)`, labelled **`common-migration`**, and marked in its body, so the bump never touches an issue a person made. The bump finds its issue **by the marker, not by the label** (GitHub drops the labels of a new issue silently when the token may not set them, which once made every release open a new issue). It says what to do and lists the breaking changes of
   the release: they are in the release's notes between `<!-- breaking-changes:begin -->` and `<!-- breaking-changes:end -->`, written by the auto release ([library-auto-release.md](library-auto-release.md)).
 - **One issue per app, always.** If another breaking release comes before the app is migrated, the next bump **edits that issue** to aim at the newest version (a new title, and the breaking changes of every release in between), with a comment saying so.
   An issue is edited rather than closed and opened again, so its number, its discussion and a PR that links to it stay.
