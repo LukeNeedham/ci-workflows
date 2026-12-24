@@ -1,0 +1,9 @@
+{
+  "type": "llm",
+  "session": "https://claude.ai/code/session_011Hqj23QypZ9hZYsrocSfo7",
+  "description": "The PR info that the debug bar shows is now a JSON asset, `pr-info.json` (`{\"number\": 42, \"branch\": \"...\"}`), instead of two lines of text, so more fields can be added later without changing the format.\n\nThis is phase 1 of 2, so no app breaks while the apps update:\n- **Library**: reads `pr-info.json` first, and falls back to the old `pr-info.txt` (marked TEMPORARY). The public API is the same: a patch release.\n- **CI** (`scripts/pr_info.py`): writes both files.\n\nPhase 2 (the next PR, once every app is on this release) makes CI write only the JSON and removes the fallback.",
+  "testing": [
+    "Open a PR debug build of an app that has the new `common` release and a `DebugRoot`.",
+    "Check that the bar at the top still shows the PR's branch and that the AppHub button opens the PR."
+  ]
+}

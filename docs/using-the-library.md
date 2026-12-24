@@ -248,7 +248,7 @@ shows only the app's content.
 How that is shown (today a 50 dp bar above the content) is the library's to change and **not part of the API**: the content gets
 the space that is left, so an app never assumes it is the whole screen, and applies the system bars and the keyboard as always
 (`Scaffold`, `safeDrawingPadding`; the top inset that the bar takes up is already consumed). The branch and the PR number come from
-the asset `pr-info.txt` that the PR build of CI writes before it builds the APK ([`scripts/pr_info.py`](../scripts/pr_info.py)), and the
+the asset `pr-info.json` (`{"number": 42, "branch": "…"}`) that the PR build of CI writes before it builds the APK ([`scripts/pr_info.py`](../scripts/pr_info.py)), and the
 button needs the AppHub id asset that the sync writes; a build without them (a local build) shows "Not a pull request build" and no button.
 
 **An app that shows the debug pages wraps its content in it once, near the root, even if it reads no setting yet.**
