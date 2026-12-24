@@ -1,24 +1,18 @@
 #!/usr/bin/env python3
-"""Makes the tests of every app a required check, in every repo of apps.json (docs/required-checks.md).
+"""The admin task *required-checks* of repo_admin.py: the tests of every app are a required check (docs/required-checks.md).
 
 For each app it keeps one repository ruleset, named RULESET_NAME, on the default branch, that requires the check of the tests
 of its stack: a PR cannot be merged while a test fails. It makes the ruleset when there is none, changes it when it differs, and
 leaves it alone when it is right, so it is safe to run again and again. Other rulesets and branch protection are never touched.
 
-    RULESETS_TOKEN=... python3 required_checks.py [--apps NAME,REPO,...] [--dry-run]
-    GH_TOKEN=$(gh auth token) python3 required_checks.py          # with your own login, from your machine
-
-Needs a token with the repository permission **Administration** (read and write) on the apps: RULESETS_TOKEN, a token that is made for this
-and thrown away after the run, or GH_TOKEN. It is never SYNC_TOKEN: that one must not be able to change settings or delete repos
-(docs/required-checks.md#the-token).
+Token permission it needs: **Administration** (read and write).
 """
 
-import argparse
 import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from sync_apps import api, load_apps, stack_of
+from sync_apps import stack_of
 
 RULESET_NAME = "Required checks (ci-workflows)"
 
@@ -103,44 +97,10 @@ def ensure(call, repo, stack, dry_run=False):
     return f"{repo}: changed its ruleset to require {required}"
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--apps", help="comma-separated names or repos (default: all)")
-    parser.add_argument("--dry-run", action="store_true", help="only say what would change")
-    args = parser.parse_args()
-
-    token = os.environ.get("RULESETS_TOKEN") or os.environ.get("GH_TOKEN")
-    if not token:
-        print("::error::Set RULESETS_TOKEN (or GH_TOKEN) to a token with the permission Administration. See docs/required-checks.md.")
-        sys.exit(1)
-    print(f"::add-mask::{token}")
-    apps = load_apps()
-    if args.apps:
-        wanted = {a.strip() for a in args.apps.split(",")}
-        apps = [a for a in apps if a["name"] in wanted or a["repo"] in wanted]
-        if not apps:
-            sys.exit(f"No app in apps.json matches {args.apps}")
-
-    def call(method, path, body=None):
-        return api(token, method, path, body)
-
-    lines = []
-    failures = 0
-    for app in apps:
-        try:
-            lines.append(ensure(call, app["repo"], stack_of(app), args.dry_run))
-        except Exception as e:  # one repo that cannot be changed must not stop the others
-            failures += 1
-            hint = " (the token needs the repository permission Administration, read and write: docs/required-checks.md#the-token)" if " 403" in str(e) or " 404" in str(e) else ""
-            lines.append(f"{app['repo']}: FAILED {e}{hint}")
-
-    print("\n".join(lines))
-    summary = os.environ.get("GITHUB_STEP_SUMMARY")
-    if summary:
-        with open(summary, "a") as f:
-            f.write("### Required checks\n\n" + "\n".join(f"- {l.splitlines()[0]}" for l in lines) + "\n")
-    sys.exit(1 if failures else 0)
+NAME = "required-checks"
+PERMISSION = "Administration (read and write)"
 
 
-if __name__ == "__main__":
-    main()
+def task(call, app, dry_run=False):
+    """The task as repo_admin.py runs it: makes the ruleset of [app] (an entry of apps.json) right and says what it did."""
+    return ensure(call, app["repo"], stack_of(app), dry_run)

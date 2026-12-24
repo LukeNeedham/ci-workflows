@@ -144,19 +144,16 @@ class Ensure(unittest.TestCase):
         self.assertEqual([], github.writes())
 
 
-class Workflow(unittest.TestCase):
-    text = (TOOLS / ".github/workflows/required_checks.yml").read_text()
+class AsATask(unittest.TestCase):
+    def test_it_is_a_task_of_the_runner_with_a_name_and_a_permission(self):
+        self.assertEqual("required-checks", r.NAME)
+        self.assertIn("Administration", r.PERMISSION)
 
-    def test_it_only_runs_when_it_is_started_by_hand(self):
-        self.assertIn("workflow_dispatch", self.text)
-        self.assertNotIn("push:", self.text)
-        self.assertNotIn("schedule:", self.text)
-
-    def test_it_never_uses_the_token_of_the_sync(self):
-        """SYNC_TOKEN must not be able to change settings or delete repos: docs/create-app.md. Neither workflow nor script may ask for it."""
-        self.assertIn("RULESETS_TOKEN", self.text)
-        self.assertNotIn("SYNC_TOKEN", self.text)
-        self.assertNotIn("environ.get(\"SYNC_TOKEN\")", (TOOLS / "scripts/required_checks.py").read_text())
+    def test_the_task_reads_the_stack_of_the_app(self):
+        github = FakeGithub()
+        line = r.task(github, {"name": "Site", "repo": "LukeNeedham/Site", "id": "site", "stack": "next-js"})
+        self.assertIn("web / check", line)
+        self.assertEqual([("POST", "/repos/LukeNeedham/Site/rulesets", r.ruleset_body("next-js"))], github.writes())
 
 
 if __name__ == "__main__":
