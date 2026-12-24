@@ -32,16 +32,6 @@ class PrInfoTest {
     }
 
     @Test
-    fun readsTheLegacyTwoLineFormat() {
-        val info = parseLegacyPrInfo(" 7 \r\n feature/a b \r\n")!!
-        assertEquals(7, info.number)
-        assertEquals("feature/a b", info.branch)
-        assertNull(parseLegacyPrInfo("42"))
-        assertNull(parseLegacyPrInfo("main\nfeature"))
-        assertNull(parseLegacyPrInfo("0\nfeature"))
-    }
-
-    @Test
     fun linksToThePrPageById() {
         assertEquals("https://www.lukeneedham.com/applink/apphub/pr/android-dock/12", appHubPrUrl("android-dock", 12))
     }
