@@ -74,7 +74,6 @@ internal fun componentsFromJson(text: String): List<NoteComponent> =
 internal fun noteToJson(note: Note): String = buildJsonObject {
     put("id", note.id)
     put("appId", note.appId)
-    put("repo", note.repo)
     put("prNumber", note.prNumber?.let(::JsonPrimitive) ?: JsonNull)
     put("branch", note.branch.orNull())
     put("build", note.build)
@@ -91,7 +90,6 @@ internal fun noteFromJson(text: String): Note? = try {
     Note(
         id = obj.getValue("id").jsonPrimitive.content,
         appId = obj.getValue("appId").jsonPrimitive.content,
-        repo = obj.getValue("repo").jsonPrimitive.content,
         prNumber = (obj["prNumber"] as? JsonPrimitive)?.intOrNull,
         branch = obj.string("branch"),
         build = obj.getValue("build").jsonPrimitive.content,

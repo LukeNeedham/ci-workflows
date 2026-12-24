@@ -18,7 +18,7 @@ import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 /**
- * Select mode: a full screen overlay that catches the touches, so the app is not clicked. A tap selects the topmost node of
+ * Select mode: a full screen overlay that catches the taps, so the app is not clicked (a drag is still the app's, so it scrolls as normal). A tap selects the topmost node of
  * the unmerged semantics tree at that point; the card moves around the tree and "Add" calls [onAdd] with the component and its two
  * PNGs. [onExit] leaves the mode. Meant to fill the whole root, drawn above the app.
  */
@@ -84,6 +84,11 @@ internal fun ComponentSelection(onAdd: (SelectedComponent) -> Unit, onExit: () -
             }
         },
         onExit = onExit,
+        // A drag goes on to the app, which scrolls: the screen then moves, so the selection is no longer where it was
+        onDrag = {
+            tree = null
+            selected = null
+        },
         modifier = Modifier.onGloballyPositioned {
             origin = it.positionInRoot()
             size = it.size

@@ -5,7 +5,8 @@ data class Note(
     /** A random lowercase UUID made when the note is created. Sort by [createdAt], never by id. */
     val id: String,
     val appId: String,
-    val repo: String,
+    /** Not sent any more: AppHub knows the repo of a note from the app that sent it. Kept, empty, so that the public API does not change. */
+    val repo: String = "",
     val prNumber: Int?,
     val branch: String?,
     val build: String,

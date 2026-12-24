@@ -14,7 +14,6 @@ internal fun readNoteContext(): NoteContext? {
     val appId = readAppHubId() ?: appInfo?.id ?: return null
     return NoteContext(
         appId = appId,
-        repo = prInfo?.repo.orEmpty(),
         prNumber = prInfo?.number,
         branch = prInfo?.branch,
         build = appInfo?.version ?: "unknown",
