@@ -129,7 +129,7 @@ Robolectric native runtime aborted at random.
 
 Only this, once:
 
-- `androidx.compose.ui:ui-tooling-preview` as an `implementation` dependency (for `@Preview`), and `ui-tooling` as
+- `org.jetbrains.compose.ui:ui-tooling-preview` (`libs.compose.ui.tooling.preview`) as an `implementation` dependency (for `@Preview`; not the `compose.components.uiToolingPreview` accessor, which is the deprecated JetBrains annotation), and `ui-tooling` as
   `debugImplementation` for Android Studio. Nothing else: no Roborazzi, Robolectric or test dependencies, no plugin,
   no test class.
 - The `screenshot` package, with its `order.txt` (its README is generated).

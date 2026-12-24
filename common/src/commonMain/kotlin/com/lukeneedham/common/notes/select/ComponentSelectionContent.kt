@@ -25,7 +25,7 @@ import androidx.compose.ui.unit.dp
 import com.lukeneedham.common.notes.NoteBounds
 import com.lukeneedham.common.ui.DebugText
 import com.lukeneedham.common.ui.LocalDebugTheme
-import org.jetbrains.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.tooling.preview.Preview
 
 /** The colour of the border of the selected component, on screen and in the screenshot. */
 internal val SelectionColor = Color(0xFFE91E63)

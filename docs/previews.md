@@ -35,16 +35,28 @@ Neither the images nor the comment need the app to do anything: the previews are
 
 ## The preview annotation
 
-**`@Preview` is always `androidx.compose.ui.tooling.preview.Preview`**, in `commonMain` too: the `ui-tooling-preview` dependency
-(`compose.components.uiToolingPreview` in a Kotlin Multiplatform app) provides it. **Never import
+**`@Preview` is always `androidx.compose.ui.tooling.preview.Preview`**, in `commonMain` and on every target. It comes from the
+`org.jetbrains.compose.ui:ui-tooling-preview` dependency (`libs.compose.ui.tooling.preview` in the version catalog), which publishes that
+package in its common metadata and for the Android, iOS, web and desktop targets alike. **Never import
 `org.jetbrains.compose.ui.tooling.preview.Preview`**: that is the old JetBrains annotation, deprecated (the compiler warns `Use
-androidx.compose.ui.tooling.preview.Preview`) and a *different annotation class*. The scanner of `AllPreviewsTest` looks for the
-androidx one only, so a preview with the JetBrains annotation is never rendered, never compared with `main`, and nothing fails: the
-`previews` job only reports a render that failed, and a preview that is not found cannot fail. The tell is the count in the description of
-the PR (`N previews rendered`) being lower than the number of previews of the app. This is for the apps, which have the Android target only
-([app-shell.md](app-shell.md)): the androidx annotation does not exist for the web targets, so the `common` library of this repo (which has
-them, and whose previews CI does not render) keeps the JetBrains one. The `preview-import` rule of the
-[conventions check](conventions-check.md) fails the PR on the old import.
+androidx.compose.ui.tooling.preview.Preview`) and a *different annotation class*, from the artifact `components-ui-tooling-preview`, which
+is what the `compose.components.uiToolingPreview` accessor of the Compose plugin resolves to: **do not use that accessor either**, take the
+dependency from the catalog. The scanner of `AllPreviewsTest` looks for the androidx annotation only, so a preview with the JetBrains one
+is never rendered and never compared with `main`. The `preview-import` rule of the [conventions check](conventions-check.md) fails the PR on
+the old import, and [the count of the previews](#the-number-of-previews-must-match-the-source) fails it for any other reason a preview is
+not found.
+
+## The number of previews must match the source
+
+A preview that the scanner never finds cannot fail to render, and the `previews` job (below) only reports a render that failed, so
+the render also checks the **count**. After it, `previews.py render` lists the `@Preview` functions of the source (the source sets
+`commonMain`, `androidMain`, `main`, `debug` and `androidDebug`: what the Android target compiles, tests excluded; any annotation named
+`@Preview...`) and the images it made (the drawables aside), and **fails the build when they differ**: a function with no image
+(`Preview not rendered`, usually the wrong annotation) or an image that no function explains (`Preview not in the source`). A
+function with a parameter provider is one function however many images it makes, and an `internal` function (`name$app_debug`) is
+the function it comes from. A `@Preview` in the source set of another target (`iosMain`, `wasmJsMain`) is not counted, as the render
+does not compile it. The check reads the source with the same finder as the conventions check (`PREVIEW_FUN` of
+`checks/conventions.py`), so they cannot disagree about what a preview is.
 
 ## Every preview must render
 

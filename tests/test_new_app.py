@@ -554,7 +554,7 @@ class RenderedApp(unittest.TestCase):
         build = self.text("app/build.gradle.kts")
         for needle in (
             "libs.common", "compose.runtime", "compose.foundation", "compose.ui)", "compose.components.resources",
-            "compose.components.uiToolingPreview", "libs.androidx.activity.compose",
+            "libs.compose.ui.tooling.preview", "libs.androidx.activity.compose",
             "libs.jetbrains.navigation3.ui", "libs.jetbrains.lifecycle.viewmodel.navigation3", "libs.jetbrains.lifecycle.runtime.compose",
             "libs.koin.core", "libs.koin.compose.viewmodel", "libs.koin.android", "platform(libs.koin.bom)",
             "libs.coil.compose",
