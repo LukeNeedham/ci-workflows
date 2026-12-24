@@ -57,7 +57,8 @@ def diff(base, head):
 
 
 def composable_of(name):
-    """`com.app.ui.HomePageContentKt.PreviewEmpty` -> `HomePageContent`: the file of the previews, so the composable."""
+    """`com.app.ui.HomePageContentKt.PreviewEmpty` -> `HomePageContent`: the file of the previews, so the composable.
+    A drawable (`res.drawable.ic_auto_merge`, rendered by AllPreviewsTest too) has the group `drawable`."""
     cls, _, _ = name.rpartition(".")
     return cls.rpartition(".")[2].removesuffix("Kt")
 
@@ -197,6 +198,10 @@ def render(app_dir, gradle_args):
         print(f"{len(failures)} preview(s) could not be rendered: a preview that does not render does not work in "
               f"Android Studio either. Fix it, or mock what it needs (docs/app-conventions.md).", file=sys.stderr)
         return 1
+    skipped = rendered / "skipped.txt"
+    if skipped.exists():
+        for line in skipped.read_text().splitlines():
+            print(f"::notice title=Drawable not shown::{line}")
     if not list(rendered.glob("*.png")):
         # An app with no @Preview at all: nothing to render, and nothing to compare
         print("::notice::The app has no previews, so there is nothing to render.")

@@ -10,6 +10,11 @@ changed, with the image from `main` next to the image from the PR.
   Roborazzi and Robolectric like the README screenshots, to `app/build/previews/<class>.<function>.png`.
   [`scripts/previews.py`](../scripts/previews.py) runs it and hashes the images into a manifest. A preview that cannot be
   rendered is an error that **fails the PR** (below): a preview that does not render does not work in Android Studio either.
+- **Drawables.** The same test renders the drawables of the app too: every `src/*/res/drawable*/*.xml` whose root is `vector`, `shape`,
+  `layer-list` or `inset`, once per file name. Each is drawn 96dp wide on a mid grey (so white and black icons both show; a vector is drawn at that
+  size, so it is sharp, not an enlarged small image) to `res.drawable.<name>.png`, and compared with `main` like a preview: the description lists it as
+  `drawable · <name>` (new, modified, removed). It is found by its file, never by a naming guess. A drawable that cannot be rendered (it needs a theme
+  attribute, say) is listed in `skipped.txt` and a notice, and is not an error. Selectors, animations and the drawables of library modules are not rendered.
 - **Main.** On each push to the default branch the main build ([`android_main_build.yml`](../.github/workflows/android_main_build.yml),
   [setup.md](setup.md#4-the-main-build-every-push-to-main)) renders the previews and keeps them as the
   assets of the pre-release `previews-main` (and `previews-manifest.json`). It also builds the APK, which does not stop the previews.

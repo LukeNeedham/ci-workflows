@@ -38,6 +38,10 @@ class Failed(unittest.TestCase):
 
 
 class Names(unittest.TestCase):
+    def test_a_drawable_is_named_drawable_and_its_file(self):
+        self.assertEqual(p.short_name("res.drawable.ic_auto_merge"), "drawable · ic_auto_merge")
+        self.assertEqual(p.composable_of("res.drawable.ic_auto_merge"), "drawable")
+
     def test_short_name_is_file_and_function(self):
         self.assertEqual(p.short_name("com.app.ui.HomePageContentKt.PreviewEmpty"), "HomePageContent · PreviewEmpty")
 
