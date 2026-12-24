@@ -1,0 +1,10 @@
+{
+  "type": "llm",
+  "session": "https://claude.ai/code/session_011Hqj26YBzRs6nDWTKfeJcz",
+  "description": "A convention for every app: **split every UI into small stateless composables, each with several previews**, not only the page.\n\nEvery section of a page that has a look of its own (a search box, a filter row, a card, a header) is its own `internal` stateless composable in its own file, with several `private` previews of its different setups and mock data (empty, filled, one item, many, long text, picked, error). The state a section needs is a parameter of it; the page keeps the `remember` and only puts the sections together, and its content may take the starting state as parameters with defaults so its previews can show each mode (for example search open).\n\nIt is written in the three places the apps read:\n\n- `docs/app-conventions.md` (Composables and previews) and a line in `docs/pages.md`;\n- the skill `lukeneedham-conventions`;\n- the managed block of `CLAUDE.md` (`scripts/sync_apps.py`), so the sync puts it in every app.\n\nIt is guidance for Claude, not a check of the `conventions` job: no app goes red from it. It comes from the search mode of Home in AppHub, which had no preview until its search box was extracted.",
+  "testing": [
+    "Run `python3 -m unittest discover -s tests` in ci-workflows: all the tests pass.",
+    "Open `docs/app-conventions.md`, section Composables and previews: it has the bullet that says to split every UI into small stateless composables with several previews.",
+    "Run `python3 scripts/sync_apps.py` in dry-run mode, or read the next Sync from ci-workflows PR of an app: its `CLAUDE.md` managed block has the same rule, above the one about a preview for every composable."
+  ]
+}
