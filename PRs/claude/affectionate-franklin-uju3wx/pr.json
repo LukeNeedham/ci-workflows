@@ -1,0 +1,11 @@
+{
+  "type": "llm",
+  "session": "https://claude.ai/code/session_011Hqj23JqDt2fxsULRn1tkZ",
+  "description": "The AppHub buttons of the debug bar and of the debug page now open AppHub in its **own task**, not inside the task of the app being tested.\n\nBefore, `LocalUriHandler.openUri` started AppHub's activity in the tested app's task, so Back and the recents screen mixed the two apps. Now a new `rememberAppHubOpener()` starts the link with the application context and `FLAG_ACTIVITY_NEW_TASK` on Android: the tested app is left unchanged, and an existing AppHub task is brought to the front and navigated to the page. iOS and web keep the uri handler.\n\nThe other place that starts an activity, `AdBlockingWebViewClient` (links out of a WebView app), already used `FLAG_ACTIVITY_NEW_TASK`; nothing else in the repo opens a link in the same task.\n\nThis is a new public-API-free change inside `common` (internal function): a patch release.",
+  "testing": [
+    "Open a PR debug build of an app (for example Lyric Tutor) with the new `common` release, then tap the round AppHub button in the bar at the top: AppHub opens on the PR's page.",
+    "Press Recents: the tested app and AppHub are two separate tasks, and the tested app is on the same screen as before.",
+    "Go back to the tested app, tap the AppHub button again: the existing AppHub task comes to the front and shows the page; no second AppHub task appears.",
+    "Open the app's debug page and tap Open in AppHub: the same, on the app's page."
+  ]
+}

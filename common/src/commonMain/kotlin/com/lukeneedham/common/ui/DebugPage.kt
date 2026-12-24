@@ -12,7 +12,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -20,6 +19,7 @@ import com.lukeneedham.common.DebugKit
 import com.lukeneedham.common.debug.AnimationSpeed
 import com.lukeneedham.common.appHubUrl
 import com.lukeneedham.common.readAppHubId
+import com.lukeneedham.common.rememberAppHubOpener
 import com.lukeneedham.common.readAppInfo
 import com.lukeneedham.common.resources.Res
 import com.lukeneedham.common.resources.apphub_icon
@@ -44,7 +44,7 @@ fun DebugPage(
 ) {
     val settings = DebugKit.settings
     val appInfo = remember { readAppInfo() }
-    val uriHandler = LocalUriHandler.current
+    val openAppHub = rememberAppHubOpener()
     val appHubUrl = remember { readAppHubId()?.let(::appHubUrl) }
     DebugScaffold(title = "Debug", onBack = onBack, modifier = modifier) { padding ->
         Column(
@@ -77,7 +77,7 @@ fun DebugPage(
             appHubUrl?.let {
                 DebugOutlinedButton(
                     text = "Open in AppHub",
-                    onClick = { uriHandler.openUri(it) },
+                    onClick = { openAppHub(it) },
                     modifier = Modifier.fillMaxWidth(),
                     // A copy of AppHub's app-icon.png: replace it when AppHub's icon changes (docs/app-icon.md)
                     icon = painterResource(Res.drawable.apphub_icon),

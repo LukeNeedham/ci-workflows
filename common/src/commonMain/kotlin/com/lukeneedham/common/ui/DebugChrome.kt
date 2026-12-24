@@ -24,7 +24,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -32,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import com.lukeneedham.common.DebugKit
 import com.lukeneedham.common.appHubPrUrl
 import com.lukeneedham.common.readAppHubId
+import com.lukeneedham.common.rememberAppHubOpener
 import com.lukeneedham.common.readPrInfo
 import com.lukeneedham.common.notes.select.ProvideNotesCapture
 import com.lukeneedham.common.notes.select.hideFromSelection
@@ -83,7 +83,7 @@ internal fun DebugChrome(content: @Composable () -> Unit) {
 @Composable
 private fun DebugBar(topInsets: WindowInsets, onNotesClick: (() -> Unit)?) {
     val theme = LocalDebugTheme.current
-    val uriHandler = LocalUriHandler.current
+    val openAppHub = rememberAppHubOpener()
     val info = remember { readPrInfo() }
     val prUrl = remember(info) {
         val appId = readAppHubId()
@@ -108,7 +108,7 @@ private fun DebugBar(topInsets: WindowInsets, onNotesClick: (() -> Unit)?) {
                     modifier = Modifier
                         .size(48.dp)
                         .clip(CircleShape)
-                        .clickable(role = Role.Button, onClick = { uriHandler.openUri(prUrl) }),
+                        .clickable(role = Role.Button, onClick = { openAppHub(prUrl) }),
                     contentAlignment = Alignment.Center,
                 ) {
                     Image(
