@@ -15,6 +15,9 @@ internal interface NotesStore {
      */
     suspend fun save(note: Note, images: Map<String, ByteArray>): Boolean
 
+    /** Why AppHub did not take the last note it was offered, in words for the tester; null when it took it or nothing was offered. */
+    val lastProblem: String? get() = null
+
     /** Tries again to hand over the notes that are still waiting. Called on every launch and after each [save]. Never throws. */
     suspend fun retryQueued()
 }

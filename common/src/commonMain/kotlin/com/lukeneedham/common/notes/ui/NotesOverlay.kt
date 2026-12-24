@@ -89,9 +89,9 @@ internal fun NotesOverlay(state: NotesHostState, store: NotesStore, modifier: Mo
                     state.draft = NoteDraft()
                     state.status = "Saved in AppHub"
                 }
-                SaveResult.Waiting -> {
+                is SaveResult.Waiting -> {
                     state.draft = NoteDraft()
-                    state.status = "Saved on this phone: AppHub has not taken it yet"
+                    state.status = "Saved on this phone: AppHub has not taken it yet. " + (result.problem ?: "No reason was given.")
                 }
             }
         }
@@ -159,13 +159,16 @@ internal fun NotesOverlay(state: NotesHostState, store: NotesStore, modifier: Mo
 }
 
 /** Where a saved note is. */
-private enum class SaveResult { Delivered, Waiting }
+private sealed interface SaveResult {
+    data object Delivered : SaveResult
+    data class Waiting(val problem: String?) : SaveResult
+}
 
 /** Where the note went, or null when it could not even be kept. Never throws (except cancellation, which cannot happen here). */
 private suspend fun trySave(store: NotesStore, context: NoteContext, draft: NoteDraft): SaveResult? = try {
     val id = newNoteId()
     val assembled = assembleNote(id, context, draft.route ?: CurrentRoute.name ?: UNKNOWN_ROUTE, draft.text, draft.components, nowMillis())
-    if (store.save(assembled.note, assembled.images)) SaveResult.Delivered else SaveResult.Waiting
+    if (store.save(assembled.note, assembled.images)) SaveResult.Delivered else SaveResult.Waiting(store.lastProblem)
 } catch (e: CancellationException) {
     throw e
 } catch (_: Throwable) {

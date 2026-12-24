@@ -76,8 +76,11 @@ class NoteQueueTest {
         assertFalse(store.save(testNote("n1"), emptyMap())) // does not throw, and says it is still waiting
         assertEquals(1, queue.pending().size)
 
+        assertTrue(store.lastProblem.orEmpty().contains("IllegalStateException"))
+
         sink.failFor = emptySet()
         store.retryQueued()
+        assertEquals(null, store.lastProblem)
         assertEquals(0, queue.pending().size)
         assertEquals(1, sink.delivered.size)
     }
