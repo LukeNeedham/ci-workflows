@@ -8,8 +8,8 @@ import kotlinx.coroutines.withContext
 import okio.IOException
 
 /**
- * The wishlist route of AppHub's provider, `content://com.lukeneedham.apphub.notes/wishlist` (`docs/wishlist.md`). The permission and the
- * `<queries>` entry are the notes' (this library's manifest), and the provider lets in only the apps AppHub installed: an app it did not install gets a
+ * The wishlist route of AppHub's provider, `content://com.lukeneedham.apphub.notes/wishlist` (`docs/wishlist.md`). The
+ * `<queries>` entry is the notes' (this library's manifest); there is no permission, and the provider lets in only the apps AppHub installed: an app it did not install gets a
  * `SecurityException`, which is reported as an `IOException` here.
  */
 internal class AppHubWishlistProvider(private val context: Context) : WishlistRemote {

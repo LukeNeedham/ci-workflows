@@ -27,7 +27,7 @@ When the work is done, remove wishlist/<file> from the repo in the same pull req
 
 An app that is installed by AppHub adds an item with `AppHubWishlist.client.submit(repo, title, text)` of the `common` library (`com.lukeneedham.common.wishlist`). **No app needs a GitHub token**: it
 hands a *request* to AppHub, which holds the token and makes the commit. This is the second route of the provider of the feedback notes ([feedback-notes.md](feedback-notes.md#the-provider-apphub)), with the same
-authority, permission, `<queries>` entry and the same gate (only apps that AppHub installed; everything else gets a `SecurityException`, which the outbox treats as "not yet").
+authority and `<queries>` entry and the same gate (there is no permission: every app has a keystore of its own, so the installer check is the only gate, [feedback-notes.md](feedback-notes.md#the-provider-apphub)) (only apps that AppHub installed; everything else gets a `SecurityException`, which the outbox treats as "not yet").
 
 | Part | Repo | What it does |
 |---|---|---|
