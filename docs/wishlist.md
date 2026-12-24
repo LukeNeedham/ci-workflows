@@ -21,3 +21,9 @@ AppHub starts the session with this prompt (`<repo>` is `owner/name`, `<file>` t
 Pick up the wishlist item "<file>" in the repo <repo>: read wishlist/<file>, then implement it.
 When the work is done, remove wishlist/<file> from the repo in the same pull request, so the PR that implements the item also removes it from the wishlist.
 ```
+
+## Feedback rounds
+
+A tester's notes from a debug build ([feedback-notes.md](feedback-notes.md)) reach Claude the same way, with a prompt that knows nothing of the content, but they are
+committed to the PR's branch, not the app's `wishlist/`: `PRs/<branch>/feedback/<roundId>/`, one `.md` per note and its images next to it. And the same rule holds:
+**done means deleted**, the PR that fixes the round deletes its directory.
