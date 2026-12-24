@@ -1,16 +1,12 @@
 name: Required Checks
 
 # Makes the tests of every app in apps.json a required check: a repository ruleset on the default branch of each app, which GitHub
-# will not merge a PR past while the check fails (docs/required-checks.md). It runs when apps.json changes (so a new app gets its rule
-# at once, and a removed one leaves nothing to do), when the script changes, and by hand. Safe to run again: a rule that is right is
-# left alone. Needs the secret SYNC_TOKEN with the permission Administration (docs/sync.md). The logic is scripts/required_checks.py.
+# will not merge a PR past while the check fails (docs/required-checks.md). Started by hand only (*Actions -> Required Checks -> Run workflow*),
+# because it needs a token that can change the settings of the apps, which no secret of this repo should be able to do all the time: make
+# a token for the run, store it as RULESETS_TOKEN, run this, and delete both (docs/required-checks.md#the-token). Safe to run again: a rule
+# that is right is left alone. The logic is scripts/required_checks.py.
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'apps.json'
-      - 'scripts/required_checks.py'
   workflow_dispatch:
     inputs:
       apps:
@@ -38,7 +34,7 @@ jobs:
 
       - name: Require the tests of the apps
         env:
-          SYNC_TOKEN: ${{ secrets.SYNC_TOKEN }}
+          RULESETS_TOKEN: ${{ secrets.RULESETS_TOKEN }}
           APPS: ${{ inputs.apps }}
           DRY_RUN: ${{ inputs.dry-run }}
         run: |
