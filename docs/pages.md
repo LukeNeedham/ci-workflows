@@ -118,6 +118,9 @@ needed, or passes it to `XPageContent` as a plain parameter ([app-conventions.md
 
 ## Why
 
+**The sections of a page are stateless composables of their own too**, each with several previews of its own mock data
+([app-conventions.md](app-conventions.md#composables-and-previews)): `XPageContent` mostly puts them together.
+
 State goes down and events go up, so the whole UI of a page is a function of its state: it can be previewed, rendered
 for a screenshot and tested without Koin, a ViewModel or a network. All the wiring is in one small place, `XPage`.
 Because the split and the names are the same in every app, a person or Claude can open any page of any app and know
