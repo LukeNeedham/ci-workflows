@@ -1,0 +1,10 @@
+{
+  "type": "llm",
+  "session": "https://claude.ai/code/session_011Hqj26vLjnXXUXs6oBFqUg",
+  "description": "Back now closes the feedback notes UI of the debug build: in select mode it leaves select mode (back to the note), and with the note open it hides the bubble (the draft is kept). A collapsed chip leaves Back to the app.\n\nThe handler is in the composition only while there is something to close, so it is the newest and goes before the Back handlers of the app's screens. The rules are in `NotesHostState` (`handlesBack`, `back`) and are unit tested; the Back itself is an `expect`/`actual` (`NotesBackHandler`, Android only).",
+  "testing": [
+    "Open the Notes bubble from the debug bar and press Back: the bubble hides (if the keyboard is up, the first Back closes the keyboard); open it again: what was typed is still there.",
+    "Tap Add component, then press Back: select mode ends and the note is back.",
+    "Collapse the bubble to the chip and press Back: the app goes back as usual."
+  ]
+}

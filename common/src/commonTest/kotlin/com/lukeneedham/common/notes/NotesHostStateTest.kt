@@ -32,4 +32,42 @@ class NotesHostStateTest {
         assertFalse(state.selecting)
         assertEquals(1, state.draft.components.size)
     }
+
+    @Test
+    fun backHidesTheBubbleWhileItIsOpenToWriteInAndKeepsTheDraft() {
+        val state = NotesHostState()
+        state.toggle()
+        state.draft = state.draft.withText("Looks off", "Home")
+        assertTrue(state.handlesBack)
+
+        state.back()
+        assertFalse(state.visible)
+        assertFalse(state.handlesBack)
+        assertEquals("Looks off", state.draft.text)
+    }
+
+    @Test
+    fun backLeavesSelectModeFirstAndThenTheBubble() {
+        val state = NotesHostState()
+        state.toggle()
+        state.startSelecting()
+        assertTrue(state.handlesBack)
+
+        state.back()
+        assertFalse(state.selecting)
+        assertTrue(state.visible)
+
+        state.back()
+        assertFalse(state.visible)
+    }
+
+    @Test
+    fun backIsTheAppsWhileTheBubbleIsHiddenOrCollapsed() {
+        val state = NotesHostState()
+        assertFalse(state.handlesBack)
+
+        state.toggle()
+        state.collapsed = true
+        assertFalse(state.handlesBack)
+    }
 }

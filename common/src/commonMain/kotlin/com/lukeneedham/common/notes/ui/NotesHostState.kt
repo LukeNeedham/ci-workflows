@@ -52,6 +52,14 @@ internal class NotesHostState {
         selecting = false
     }
 
+    /** Back has something to close: select mode, or else the bubble while it is open to write in (a collapsed chip is left alone, Back is the app's then). */
+    val handlesBack: Boolean get() = visible && (selecting || !collapsed)
+
+    /** Back: leaves select mode, back to the note; or else hides the bubble (the draft is kept). */
+    fun back() {
+        if (selecting) selecting = false else visible = false
+    }
+
     /** The Notes button: opens the bubble, or hides it (the draft is kept). */
     fun toggle() {
         if (visible) {
