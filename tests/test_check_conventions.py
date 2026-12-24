@@ -106,6 +106,14 @@ class CatalogRulesTest(unittest.TestCase):
         self.assertEqual(2, len(found))
         self.assertTrue(all("no-inline-plugin" in f for f in found))
 
+    def test_the_preview_accessor_fails_but_the_catalog_dependency_and_a_comment_pass(self):
+        bad = 'kotlin {\n    sourceSets {\n        commonMain.dependencies {\n            implementation(compose.components.uiToolingPreview)\n        }\n    }\n}\n'
+        found = messages(with_files(app__build_dot_gradle_dot_kts=bad))
+        self.assertEqual(1, len(found))
+        self.assertTrue(found[0].startswith("app/build.gradle.kts:4 no-preview-accessor"))
+        good = 'dependencies {\n    implementation(libs.compose.ui.tooling.preview) // not compose.components.uiToolingPreview\n}\n'
+        self.assertEqual([], rules(with_files(app__build_dot_gradle_dot_kts=good)))
+
     def test_id_outside_the_plugins_block_is_not_looked_at(self):
         build = 'plugins {\n    alias(libs.plugins.kotlinAndroid)\n}\nandroid {\n    id("x")\n}\n'
         self.assertEqual([], rules(with_files(app__build_dot_gradle_dot_kts=build)))
