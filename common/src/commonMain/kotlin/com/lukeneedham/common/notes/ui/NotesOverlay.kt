@@ -83,11 +83,16 @@ internal fun NotesOverlay(state: NotesHostState, store: NotesStore, modifier: Mo
         scope.launch {
             val result = withContext(NonCancellable) { trySave(store, context, draft) }
             state.saving = false
-            if (result != null) {
-                state.draft = NoteDraft()
-                state.status = "Saved"
-            } else {
-                state.status = "Could not save the note"
+            when (result) {
+                null -> state.status = "Could not save the note"
+                SaveResult.Delivered -> {
+                    state.draft = NoteDraft()
+                    state.status = "Saved in AppHub"
+                }
+                SaveResult.Waiting -> {
+                    state.draft = NoteDraft()
+                    state.status = "Saved on this phone: AppHub has not taken it yet"
+                }
             }
         }
     }
@@ -153,12 +158,14 @@ internal fun NotesOverlay(state: NotesHostState, store: NotesStore, modifier: Mo
     }
 }
 
-/** The id of the saved note, or null when it could not be kept. Never throws (except cancellation, which cannot happen here). */
-private suspend fun trySave(store: NotesStore, context: NoteContext, draft: NoteDraft): String? = try {
+/** Where a saved note is. */
+private enum class SaveResult { Delivered, Waiting }
+
+/** Where the note went, or null when it could not even be kept. Never throws (except cancellation, which cannot happen here). */
+private suspend fun trySave(store: NotesStore, context: NoteContext, draft: NoteDraft): SaveResult? = try {
     val id = newNoteId()
     val assembled = assembleNote(id, context, draft.route ?: CurrentRoute.name ?: UNKNOWN_ROUTE, draft.text, draft.components, nowMillis())
-    store.save(assembled.note, assembled.images)
-    id
+    if (store.save(assembled.note, assembled.images)) SaveResult.Delivered else SaveResult.Waiting
 } catch (e: CancellationException) {
     throw e
 } catch (_: Throwable) {

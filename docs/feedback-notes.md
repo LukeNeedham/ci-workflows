@@ -21,7 +21,7 @@ One note is one piece of feedback. Its fields (the same names in Kotlin, in the 
 |---|---|---|
 | `id` | string | A random UUID, lowercase (`3f2b8c1e-...`), made when the note is created. Unique everywhere, so two devices never collide. Sort by `createdAt`, never by `id` |
 | `appId` | string | The AppHub id of the app (`apphub-id.txt`) |
-| `repo` | string | `owner/name` of the app's repo |
+| `repo` | string | `owner/name` of the app's repo. **May be empty**: a main build has no `pr-info.json`, and a PR build made before CI wrote the repo has none. AppHub then finds it from `appId` (`apps.json`) |
 | `prNumber` | int or null | The PR the build is of; `null` for the main build |
 | `branch` | string or null | The branch of the build; `null` for the main build |
 | `build` | string | The version name or commit the build was made from, as the debug bar knows it |

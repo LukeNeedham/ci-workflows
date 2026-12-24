@@ -10,9 +10,10 @@ internal interface NotesStore {
 
     /**
      * Saves [note] with its PNGs, keyed by file name (the names [Note.components] point to; see [assembleNote]).
+     * Returns true when AppHub accepted the note, false when it is only kept on the device and waits for the next [retryQueued].
      * Throws only when the note could not even be kept on the device. That the provider is out of reach does not throw.
      */
-    suspend fun save(note: Note, images: Map<String, ByteArray>)
+    suspend fun save(note: Note, images: Map<String, ByteArray>): Boolean
 
     /** Tries again to hand over the notes that are still waiting. Called on every launch and after each [save]. Never throws. */
     suspend fun retryQueued()
@@ -21,7 +22,7 @@ internal interface NotesStore {
 /** A store for a platform that cannot take notes. */
 internal object UnavailableNotesStore : NotesStore {
     override val available: Boolean = false
-    override suspend fun save(note: Note, images: Map<String, ByteArray>) = Unit
+    override suspend fun save(note: Note, images: Map<String, ByteArray>): Boolean = false
     override suspend fun retryQueued() = Unit
 }
 

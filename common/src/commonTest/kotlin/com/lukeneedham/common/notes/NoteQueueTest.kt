@@ -6,6 +6,7 @@ import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class NoteQueueTest {
@@ -61,10 +62,18 @@ class NoteQueueTest {
     }
 
     @Test
+    fun theStoreSaysWhenTheProviderTookTheNote() = runSuspend {
+        val sink = RecordingSink()
+        val store = QueuedNotesStore(queue, sink, EmptyCoroutineContext)
+        assertTrue(store.save(testNote("n1"), emptyMap()))
+        assertEquals(0, queue.pending().size)
+    }
+
+    @Test
     fun theStoreKeepsTheNoteWhenTheProviderIsOutOfReach() = runSuspend {
         val sink = RecordingSink(failFor = setOf("n1"))
         val store = QueuedNotesStore(queue, sink, EmptyCoroutineContext)
-        store.save(testNote("n1"), emptyMap()) // does not throw
+        assertFalse(store.save(testNote("n1"), emptyMap())) // does not throw, and says it is still waiting
         assertEquals(1, queue.pending().size)
 
         sink.failFor = emptySet()

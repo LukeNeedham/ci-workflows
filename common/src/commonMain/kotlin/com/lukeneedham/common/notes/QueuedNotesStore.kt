@@ -14,9 +14,11 @@ internal class QueuedNotesStore(
 ) : NotesStore {
     override val available: Boolean = true
 
-    override suspend fun save(note: Note, images: Map<String, ByteArray>) {
+    override suspend fun save(note: Note, images: Map<String, ByteArray>): Boolean {
         withContext(io) { queue.enqueue(note, images) }
         retryQueued()
+        // Still in the queue: AppHub did not take it (yet)
+        return withContext(io) { queue.pending() }.none { it.id == note.id }
     }
 
     override suspend fun retryQueued() {
