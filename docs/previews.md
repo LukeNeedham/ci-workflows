@@ -33,6 +33,17 @@ changed, with the image from `main` next to the image from the PR.
 
 Neither the images nor the comment need the app to do anything: the previews are the ones the app already has.
 
+## The preview annotation
+
+**`@Preview` is always `androidx.compose.ui.tooling.preview.Preview`**, in `commonMain` too: the `ui-tooling-preview` dependency
+(`compose.components.uiToolingPreview` in a Kotlin Multiplatform app) provides it. **Never import
+`org.jetbrains.compose.ui.tooling.preview.Preview`**: that is the old JetBrains annotation, deprecated (the compiler warns `Use
+androidx.compose.ui.tooling.preview.Preview`) and a *different annotation class*. The scanner of `AllPreviewsTest` looks for the
+androidx one only, so a preview with the JetBrains annotation is never rendered, never compared with `main`, and nothing fails: the
+`previews` job only reports a render that failed, and a preview that is not found cannot fail. The tell is the count in the description of
+the PR (`N previews rendered`) being lower than the number of previews of the app. The `preview-import` rule of the
+[conventions check](conventions-check.md) fails the PR on the old import.
+
 ## Every preview must render
 
 **The Android jar comes from a mirror and is cached.** Robolectric needs an Android jar (`android-all-instrumented`, 151 MB) and

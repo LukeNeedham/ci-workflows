@@ -595,9 +595,11 @@ class RenderedApp(unittest.TestCase):
         self.assertIn("docs/app-shell.md", self.text("app/build.gradle.kts"))
 
     def test_commonmain_uses_only_what_every_target_has(self):
+        # `androidx.compose.ui.tooling.preview.Preview` is not banned: ui-tooling-preview has it in commonMain, and it is the only
+        # `@Preview` the render of the previews in CI finds (docs/previews.md#the-preview-annotation)
         banned_imports = (
             "android.", "androidx.activity", "java.", "javax.", "org.koin.android", "kotlinx.coroutines.android",
-            "androidx.compose.ui.tooling.preview", "androidx.compose.ui.res", "coil3.network.okhttp", "io.ktor.client.engine.okhttp",
+            "androidx.compose.ui.res", "coil3.network.okhttp", "io.ktor.client.engine.okhttp",
             "androidx.room", "androidx.datastore", "androidx.media3",
         )
         for path in self.shared:
@@ -755,6 +757,9 @@ class RenderedApp(unittest.TestCase):
         self.assertEqual("SettingsPage\n", (screenshot.parent / "order.txt").read_text())
         # The Preview of ui-tooling-preview: the one the scanner of CI looks for
         self.assertIn("import androidx.compose.ui.tooling.preview.Preview", screenshot.read_text())
+        # The whole generated app, commonMain included: the JetBrains annotation is never found by the render of the previews
+        from checks import conventions
+        self.assertEqual([], [v for v in conventions.check(self.dir, structure=False) if v.rule == "preview-import"])
 
     def test_the_resources_are_well_formed_and_the_manifest_resolves_into_them(self):
         import xml.etree.ElementTree as ET

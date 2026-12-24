@@ -292,6 +292,18 @@ class CheckTest(unittest.TestCase):
         self.assertIn("koin-view-model", rules({**GOOD, "app/src/test/java/a/XTest.kt":
             "package a\nimport androidx.lifecycle.viewmodel.compose.viewModel\n"}))
 
+    def test_the_jetbrains_preview_import_fails(self):
+        for code in ("import org.jetbrains.compose.ui.tooling.preview.Preview\n",
+                     "import org.jetbrains.compose.ui.tooling.preview.*\n"):
+            self.assertIn("preview-import", rules({**GOOD, "app/src/main/java/a/XPageContent.kt": "package a\n" + code}), code)
+        self.assertIn("preview-import", rules({**GOOD, "app/src/test/java/a/XTest.kt":
+            "package a\nimport org.jetbrains.compose.ui.tooling.preview.Preview\n"}))
+
+    def test_the_androidx_preview_import_and_a_mention_pass(self):
+        self.assertNotIn("preview-import", rules({**GOOD, "app/src/main/java/a/XPageContent.kt":
+            "package a\nimport androidx.compose.ui.tooling.preview.Preview\n"
+            "// import org.jetbrains.compose.ui.tooling.preview.Preview is deprecated\n"}))
+
     def test_koin_view_model_and_a_helper_named_view_model_pass(self):
         self.assertEqual([], rules({**GOOD, "app/src/main/java/a/XPage.kt":
             "package a\nimport org.koin.compose.viewmodel.koinViewModel\nfun f() { val vm = koinViewModel<XViewModel>() }\n",
