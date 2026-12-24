@@ -23,6 +23,9 @@ on:
       notes:
         type: string
         default: ''
+      runner:
+        type: string
+        default: macos-latest
   workflow_dispatch:
     inputs:
       bump:
@@ -34,6 +37,11 @@ on:
         description: 'Only to set the version by hand, as major.minor.patch (e.g. 1.0.0). Empty: the next one after the latest release'
         type: string
         default: ''
+      runner:
+        description: 'Where it runs. macos-latest builds the iOS artifacts too, but GitHub often has no Mac runner free (the job is then cancelled after 15 minutes). ubuntu-latest publishes everything but the iOS artifacts, at once'
+        type: choice
+        options: [macos-latest, ubuntu-latest]
+        default: macos-latest
 
 permissions:
   contents: write
@@ -46,8 +54,9 @@ jobs:
   release:
     outputs:
       version: ${{ steps.version.outputs.version }}
-    # macOS so the iOS targets are built on a Mac, as Kotlin recommends for publishing them.
-    runs-on: macos-latest
+    # macOS builds the iOS targets too, as Kotlin recommends for publishing them. On ubuntu-latest the iOS targets are skipped, so the
+    # release has the Android and the web artifacts only (docs/library.md#releasing).
+    runs-on: ${{ inputs.runner }}
     steps:
       - uses: actions/checkout@v4
 
