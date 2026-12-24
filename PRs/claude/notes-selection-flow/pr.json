@@ -1,0 +1,11 @@
+{
+  "type": "llm",
+  "session": "https://claude.ai/code/session_011Hqj26vLjnXXUXs6oBFqUg",
+  "description": "Select mode of the feedback notes is easier to use:\n\n- **Adding a component ends select mode** and goes back to the note, with the component in it. Before, the tester had to tap exit.\n- **The keyboard closes when select mode starts**, so more of the app can be seen, and nothing can be typed while selecting (the note's field is not there, and the focus is cleared). Going back to the note puts the cursor in the field again.",
+  "testing": [
+    "In a debug build, open the Notes button, tap into the note's text and let the keyboard come up, then tap *Add component*: the keyboard closes at once and the app is seen in full.",
+    "While selecting, tap the text field of the app's own screen, if it has one: it is not focused and no keyboard comes up (the overlay catches the touch).",
+    "Pick a component and tap *Add*: select mode ends by itself, the note is back with the component chip, and the keyboard returns with the cursor in the field.",
+    "Tap *Exit* in select mode without adding anything: back to the note, nothing added."
+  ]
+}

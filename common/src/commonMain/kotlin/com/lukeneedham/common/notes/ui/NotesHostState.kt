@@ -7,6 +7,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
+import com.lukeneedham.common.notes.SelectedComponent
 
 /** Everything the notes bubble remembers, above the app's screens, so it survives navigation and being hidden. */
 @Stable
@@ -38,6 +39,18 @@ internal class NotesHostState {
      * from the app then, and the bubble moves above the keyboard itself.
      */
     val consumesKeyboard: Boolean get() = visible && !collapsed && !selecting && textFocused
+
+    /** Select mode starts: the note's text field is gone, so nothing can be typed, and the keyboard is closed (see [NotesOverlay]). */
+    fun startSelecting() {
+        selecting = true
+        textFocused = false
+    }
+
+    /** A component was picked: it joins the draft and select mode ends, back to the note. */
+    fun addSelected(component: SelectedComponent, route: String?) {
+        draft = draft.withComponent(component, route)
+        selecting = false
+    }
 
     /** The Notes button: opens the bubble, or hides it (the draft is kept). */
     fun toggle() {
