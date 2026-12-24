@@ -19,15 +19,12 @@ from sync_apps import app_id_path
 PR_INFO_FILE = "pr-info.json"
 
 
-def write_pr_info(app_dir, number, branch, repo=None):
-    """Writes the asset and returns its path. A branch name is one line, so a newline in it is a space.
-    `repo` (`owner/name`) is optional: the Notes of the debug bar say which repo they are for."""
+def write_pr_info(app_dir, number, branch):
+    """Writes the asset and returns its path. A branch name is one line, so a newline in it is a space."""
     target = app_id_path(Path(app_dir)).with_name(PR_INFO_FILE)
     target.parent.mkdir(parents=True, exist_ok=True)
     branch = " ".join(branch.split())
     info = {"number": int(number), "branch": branch}
-    if repo:
-        info["repo"] = " ".join(repo.split())
     target.write_text(json.dumps(info, indent=2) + "\n")
     return target
 
@@ -36,10 +33,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--number", required=True, type=int)
     parser.add_argument("--branch", required=True)
-    parser.add_argument("--repo", default=None, help="owner/name, written to the JSON when given")
     parser.add_argument("--app-dir", default=".")
     args = parser.parse_args()
-    print(f"wrote {write_pr_info(args.app_dir, args.number, args.branch, args.repo)}")
+    print(f"wrote {write_pr_info(args.app_dir, args.number, args.branch)}")
     return 0
 
 

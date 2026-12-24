@@ -21,7 +21,6 @@ One note is one piece of feedback. Its fields (the same names in Kotlin, in the 
 |---|---|---|
 | `id` | string | A random UUID, lowercase (`3f2b8c1e-...`), made when the note is created. Unique everywhere, so two devices never collide. Sort by `createdAt`, never by `id` |
 | `appId` | string | The AppHub id of the app (`apphub-id.txt`) |
-| `repo` | string | `owner/name` of the app's repo. **May be empty**: a main build has no `pr-info.json`, and a PR build made before CI wrote the repo has none. AppHub then finds it from `appId` (`apps.json`) |
 | `prNumber` | int or null | The PR the build is of; `null` for the main build |
 | `branch` | string or null | The branch of the build; `null` for the main build |
 | `build` | string | The version name or commit the build was made from, as the debug bar knows it |
@@ -54,9 +53,13 @@ The image names have no note id in them: they are only ever used inside the note
 - Authority `com.lukeneedham.apphub.notes`, exported, **with no permission**: every app has a debug keystore of its own, so a `signature` permission can never be held by an app (Android answers "Permission Denial" before the provider is reached).
 - It is exported. **It also checks the caller**: the caller's package (from `Binder.getCallingUid()`) must have been installed by AppHub
   (`getInstallSourceInfo(pkg).installingPackageName` from API 30, `getInstallerPackageName(pkg)` below) or be AppHub itself. Everything else is refused with a `SecurityException`.
-  **The installer check is the only gate**. There is no allowlist of packages.
+- **Each app only has its own notes.** The note has **no `repo` field**: AppHub knows the repo of an app, as it recorded the package of each app it downloaded for a repo. The provider works out the caller's repo from that record and
+  - fills it in on `insert` (a `repo` an app sends is ignored, so older builds that still send it do no harm),
+  - narrows `query`, `update` and `delete` to the caller's repo, and refuses the files of another repo's notes,
+  - serves everything only to AppHub itself.
+  A caller that AppHub installed but has no record of (installed before the record existed) is refused with a `SecurityException` that says to install it again from AppHub.
 - URIs:
-  - `content://com.lukeneedham.apphub.notes/notes`: `insert`, `query`, `update`, `delete` on notes (columns are the field names above; `components` is a JSON string)
+  - `content://com.lukeneedham.apphub.notes/notes`: `insert`, `query`, `update`, `delete` on notes (columns are the field names above, and `repo`, which only AppHub writes; `components` is a JSON string)
   - `content://com.lukeneedham.apphub.notes/files/<noteId>/<fileName>`: `openFile` for the PNGs of a note, mode `r` or `w`. Note ids are UUIDs, so no other key is needed.
 - A note's images are written **before** the note row is inserted, so a note never points at a file that is not there.
 - When the provider cannot be reached (AppHub not installed, or the app was not installed by it), the app keeps the note in its **local queue** and tries again on the next launch.
