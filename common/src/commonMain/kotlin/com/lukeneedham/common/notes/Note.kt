@@ -66,6 +66,10 @@ internal data class NoteComponent(
     val screenImageScale: Float = 1f,
     /** The same for [componentImage]. */
     val componentImageScale: Float = 1f,
+    /** What [componentImage] shows, in words a person reads: the component's name as the note refers to it, for example `Button 'Save'`. Null when there is no image. */
+    val componentImageTitle: String? = null,
+    /** What [screenImage] shows, for example `Full screen with Button 'Save' highlighted`. Null when there is no image. */
+    val screenImageTitle: String? = null,
 )
 
 internal data class NoteBounds(val left: Int, val top: Int, val right: Int, val bottom: Int)

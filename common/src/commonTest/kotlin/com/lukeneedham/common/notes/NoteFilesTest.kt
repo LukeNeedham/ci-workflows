@@ -78,4 +78,28 @@ class NoteFilesTest {
         assertEquals(0.53f, note.components.single().screenImageScale)
         assertEquals(0.5f, note.components.single().componentImageScale)
     }
+
+    @Test
+    fun eachImageGetsATitleInWordsAPersonReads() {
+        val component = testNote().components.single()
+        val selected = SelectedComponent(component, byteArrayOf(1), byteArrayOf(2))
+        val result = assembleNote("n1", context, "Home", "x", listOf(selected), 5L).note.components.single()
+        assertEquals("Button 'Save'", result.componentImageTitle)
+        assertEquals("Full screen with Button 'Save' highlighted", result.screenImageTitle)
+    }
+
+    @Test
+    fun aMissingImageHasNoTitle() {
+        val selected = SelectedComponent(testNote().components.single(), null, byteArrayOf(2))
+        val result = assembleNote("n1", context, "Home", "x", listOf(selected), 5L).note.components.single()
+        assertNull(result.componentImageTitle)
+        assertEquals("Full screen with Button 'Save' highlighted", result.screenImageTitle)
+    }
+
+    @Test
+    fun aComponentWithNoPathIsNamedByItsIndex() {
+        val component = testNote().components.single().copy(path = emptyList())
+        val result = assembleNote("n1", context, "Home", "x", listOf(SelectedComponent(component, byteArrayOf(1), null)), 5L).note.components.single()
+        assertEquals("Component 1", result.componentImageTitle)
+    }
 }

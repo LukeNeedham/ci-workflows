@@ -50,10 +50,15 @@ Taken from the **unmerged semantics tree** when the tester selects it. There are
 | `screenImage` | File name of the full-screen screenshot with the component outlined, **`c<index>-screen.png`**, or null |
 | `screenImageScale` | The pixels of `screenImage` over the pixels of the root `bounds` are in: `0.53` means the image is 53% of the real size. `1` when it was not scaled down. Default `1` |
 | `componentImageScale` | The same for `componentImage`. Default `1` |
+| `componentImageTitle` | What `componentImage` shows, in words a person reads: the component's name as the note refers to it (the last part of `path`), for example `Button 'Save'`. Null when there is no image |
+| `screenImageTitle` | What `screenImage` shows: `Full screen with <name> highlighted`, for example `Full screen with Button 'Save' highlighted`. Null when there is no image |
 
 **The images are scaled down** so that they cost fewer tokens (an image costs by its area, and the model reads no more than about 1,500 pixels of it anyway): the full screenshot to at most **1280 pixels** on its longer side, the
 cropped one to at most **768**; a smaller image is never scaled up. The crop is taken from the full-size capture and scaled by itself, and the outline is drawn after the scaling. `bounds` stay in the pixels of the root, so divide a
 position in an image by its scale to get the root's pixel, and by `device.densityScale` as well for dp.
+
+The **titles** are made when the note is saved, so they are the same in the app, in AppHub (which shows them under the thumbnails and in the full-screen viewer, with a page indicator for the images of the note) and in `note.md`, where they
+are the alt text of the images. An older note has none, and AppHub makes the same words from `path`. The file names stay `c<index>.png` and `c<index>-screen.png`: they are for machines, the titles for people.
 
 The image names have no note id in them: they are only ever used inside the note's own directory (in the provider's file URI the note id is already in the path).
 
@@ -131,8 +136,8 @@ PRs/<branch>/feedback/<noteId>/
 ## Components
 
 1. `HomePage > Column > Button 'Save'` (Button, "Save", sibling 2)
-   - Component: ![](c1.png) (shown at 50% of the real size)
-   - On screen: ![](c1-screen.png) (shown at 53% of the real size)
+   - Component: ![Button 'Save'](c1.png) (shown at 50% of the real size)
+   - On screen: ![Full screen with Button 'Save' highlighted](c1-screen.png) (shown at 53% of the real size)
 ```
 
 A note without components has no "Components" section; a note without a `device` has no "Device" section, and a field that is null is left out of its line. The size note after an image is only there when its scale is below 1.

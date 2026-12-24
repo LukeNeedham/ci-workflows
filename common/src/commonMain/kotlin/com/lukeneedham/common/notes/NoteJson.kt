@@ -44,6 +44,8 @@ internal fun componentToJson(component: NoteComponent): JsonObject = buildJsonOb
     put("screenImage", component.screenImage.orNull())
     put("screenImageScale", component.screenImageScale)
     put("componentImageScale", component.componentImageScale)
+    put("componentImageTitle", component.componentImageTitle.orNull())
+    put("screenImageTitle", component.screenImageTitle.orNull())
 }
 
 private fun deviceToJson(device: NoteDevice): JsonObject = buildJsonObject {
@@ -108,6 +110,8 @@ private fun componentFromJson(obj: JsonObject): NoteComponent {
         screenImage = obj.string("screenImage"),
         screenImageScale = (obj["screenImageScale"] as? JsonPrimitive)?.floatOrNull ?: 1f,
         componentImageScale = (obj["componentImageScale"] as? JsonPrimitive)?.floatOrNull ?: 1f,
+        componentImageTitle = obj.string("componentImageTitle"),
+        screenImageTitle = obj.string("screenImageTitle"),
     )
 }
 

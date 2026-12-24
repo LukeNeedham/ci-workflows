@@ -9,6 +9,16 @@ internal fun componentImageName(index: Int): String = "c$index.png"
 /** `c<index>-screen.png`: the full-screen screenshot with that component outlined. */
 internal fun screenImageName(index: Int): String = "c$index-screen.png"
 
+/** The name of [component] as the note refers to it (the last part of its path, for example `Button 'Save'`), on one line. */
+internal fun componentName(component: NoteComponent): String =
+    component.path.lastOrNull()?.replace(Regex("\\s+"), " ")?.trim()?.takeIf { it.isNotEmpty() } ?: "Component ${component.index}"
+
+/** The title of the cropped image of [component], in words a person reads. */
+internal fun componentImageTitle(component: NoteComponent): String = componentName(component)
+
+/** The title of the full-screen image of [component]. */
+internal fun screenImageTitle(component: NoteComponent): String = "Full screen with ${componentName(component)} highlighted"
+
 /** A new note id: a random lowercase UUID, unique everywhere. Sort notes by `createdAt`, never by id. */
 @OptIn(ExperimentalUuidApi::class)
 internal fun newNoteId(): String = Uuid.random().toString()
@@ -43,12 +53,14 @@ internal fun assembleNote(
     val images = linkedMapOf<String, ByteArray>()
     val components = selected.mapIndexed { position, item ->
         val index = position + 1
-        val componentName = item.componentPng?.let { componentImageName(index).also { name -> images[name] = it } }
-        val screenName = item.screenPng?.let { screenImageName(index).also { name -> images[name] = it } }
+        val componentFile = item.componentPng?.let { componentImageName(index).also { name -> images[name] = it } }
+        val screenFile = item.screenPng?.let { screenImageName(index).also { name -> images[name] = it } }
         item.component.copy(
             index = index,
-            componentImage = componentName,
-            screenImage = screenName,
+            componentImage = componentFile,
+            screenImage = screenFile,
+            componentImageTitle = componentFile?.let { componentImageTitle(item.component) },
+            screenImageTitle = screenFile?.let { screenImageTitle(item.component) },
             screenImageScale = item.screenScale,
             componentImageScale = item.componentScale,
         )
