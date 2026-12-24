@@ -34,6 +34,7 @@ kotlin {
             implementation(libs.compose.animation)
             implementation(libs.compose.components.resources)
             implementation(libs.compose.ui)
+            implementation(compose.components.uiToolingPreview) // @Preview of the debug UI
             implementation(libs.kotlinx.serialization.json)
             implementation(libs.okio)
         }

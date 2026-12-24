@@ -32,6 +32,8 @@ import com.lukeneedham.common.DebugKit
 import com.lukeneedham.common.appHubPrUrl
 import com.lukeneedham.common.readAppHubId
 import com.lukeneedham.common.readPrInfo
+import com.lukeneedham.common.notes.select.ProvideNotesCapture
+import com.lukeneedham.common.notes.select.recordForNotes
 import com.lukeneedham.common.resources.Res
 import com.lukeneedham.common.resources.apphub_icon
 import org.jetbrains.compose.resources.painterResource
@@ -51,11 +53,13 @@ internal fun DebugChrome(content: @Composable () -> Unit) {
         return
     }
     val topInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top)
-    Column(Modifier.fillMaxSize()) {
-        DebugBar(topInsets)
-        // The bar took up the top of the screen: the content must not leave room for it a second time
-        Box(Modifier.weight(1f).fillMaxWidth().consumeWindowInsets(topInsets)) {
-            content()
+    ProvideNotesCapture {
+        Column(Modifier.fillMaxSize()) {
+            DebugBar(topInsets)
+            // The bar took up the top of the screen: the content must not leave room for it a second time
+            Box(Modifier.weight(1f).fillMaxWidth().consumeWindowInsets(topInsets).recordForNotes()) {
+                content()
+            }
         }
     }
 }
