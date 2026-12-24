@@ -26,17 +26,6 @@ internal fun parsePrInfo(text: String): PrInfo? {
     return if (info.number > 0 && branch.isNotEmpty()) PrInfo(info.number, branch, info.repo?.trim()?.ifEmpty { null }) else null
 }
 
-/**
- * TEMPORARY, removed once every app is on a release that reads the JSON: the first format, the asset [LEGACY_PR_INFO_ASSET],
- * the PR number on the first line and the branch name on the second.
- */
-internal fun parseLegacyPrInfo(text: String): PrInfo? {
-    val lines = text.lines()
-    val number = lines.getOrNull(0)?.trim()?.toIntOrNull()?.takeIf { it > 0 } ?: return null
-    val branch = lines.getOrNull(1)?.trim().orEmpty().ifEmpty { return null }
-    return PrInfo(number, branch)
-}
-
 /** The page of a pull request of the app with this AppHub id in the AppHub app. */
 internal fun appHubPrUrl(appId: String, prNumber: Int): String =
     "https://www.lukeneedham.com/applink/apphub/pr/$appId/$prNumber"
@@ -44,11 +33,6 @@ internal fun appHubPrUrl(appId: String, prNumber: Int): String =
 /** The text of the app's asset [name]. Null where there is none (any build that CI did not make for a PR, iOS and web). */
 internal expect fun readPrInfoAsset(name: String): String?
 
-internal fun readPrInfo(): PrInfo? =
-    readPrInfoAsset(PR_INFO_ASSET)?.let(::parsePrInfo)
-        ?: readPrInfoAsset(LEGACY_PR_INFO_ASSET)?.let(::parseLegacyPrInfo)
+internal fun readPrInfo(): PrInfo? = readPrInfoAsset(PR_INFO_ASSET)?.let(::parsePrInfo)
 
 internal const val PR_INFO_ASSET = "pr-info.json"
-
-/** TEMPORARY, see [parseLegacyPrInfo]. */
-internal const val LEGACY_PR_INFO_ASSET = "pr-info.txt"

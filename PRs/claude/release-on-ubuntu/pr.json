@@ -1,0 +1,9 @@
+{
+  "type": "llm",
+  "session": "https://claude.ai/code/session_011Hqj23QypZ9hZYsrocSfo7",
+  "description": "Library Release always runs on `ubuntu-latest`, and the `runner` option of #149 is removed. The iOS targets of the library are `.klib` files that compile on Linux (no cinterop), and `library_ci.yml` already compiles them on Ubuntu on every PR. The releases 2.2.0 and 2.2.1 were published from Ubuntu and have the same iOS artifacts as 2.1.0. A Mac runner was often not available, and the release job was cancelled after 15 minutes.",
+  "testing": [
+    "Nothing to check in an app.",
+    "The next change to common/ is released from Ubuntu: check that the release has the iosArm64, iosSimulatorArm64 and iosX64 klibs."
+  ]
+}

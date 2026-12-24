@@ -36,10 +36,10 @@ class PrInfo(unittest.TestCase):
         path = pr_info.write_pr_info(self.app, 1, 'fix/"quoted"\\x')
         self.assertEqual('fix/"quoted"\\x', json.loads(path.read_text())["branch"])
 
-    def test_the_first_format_is_still_written_for_apps_on_an_older_library(self):
+    def test_no_other_file_is_written(self):
         (self.app / "app/src/main").mkdir(parents=True)
         path = pr_info.write_pr_info(self.app, 5, "feature/x")
-        self.assertEqual("5\nfeature/x\n", path.with_name("pr-info.txt").read_text())
+        self.assertEqual(["pr-info.json"], [f.name for f in path.parent.iterdir()])
 
 
 if __name__ == "__main__":

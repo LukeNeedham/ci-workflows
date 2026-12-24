@@ -1,0 +1,9 @@
+{
+  "type": "llm",
+  "session": "https://claude.ai/code/session_011Hqj23QypZ9hZYsrocSfo7",
+  "description": "Phase 2 of 2 for the PR info asset. Every app is now on `common` 2.2.0, which reads `pr-info.json`, so the first format is removed:\n- **CI** (`scripts/pr_info.py`): writes only `pr-info.json`.\n- **Library**: no longer reads `pr-info.txt`. Only internal code goes, the public API is the same.",
+  "testing": [
+    "Open a PR debug build of an app on the new `common` release.",
+    "Check that the bar still shows the PR's branch and that the AppHub button opens the PR."
+  ]
+}
