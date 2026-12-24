@@ -26,6 +26,8 @@ import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -65,8 +67,15 @@ internal fun NotesOverlay(state: NotesHostState, store: NotesStore, modifier: Mo
     if (!state.visible) return
 
     if (state.selecting) {
+        // The app is to be seen and picked from: the keyboard goes, and with the note's field gone nothing can be typed
+        val keyboard = LocalSoftwareKeyboardController.current
+        val focusManager = LocalFocusManager.current
+        LaunchedEffect(Unit) {
+            focusManager.clearFocus(force = true)
+            keyboard?.hide()
+        }
         ComponentSelection(
-            onAdd = { state.draft = state.draft.withComponent(it, CurrentRoute.name) },
+            onAdd = { state.addSelected(it, CurrentRoute.name) },
             onExit = { state.selecting = false },
         )
         return
@@ -141,7 +150,7 @@ internal fun NotesOverlay(state: NotesHostState, store: NotesStore, modifier: Mo
                     state.draft = state.draft.withText(it, CurrentRoute.name)
                 },
                 onSave = ::save,
-                onAddComponent = { state.selecting = true },
+                onAddComponent = state::startSelecting,
                 onRemoveComponent = { state.draft = state.draft.withoutComponent(it) },
                 onCollapse = { state.collapsed = true },
                 onClose = { state.visible = false },
