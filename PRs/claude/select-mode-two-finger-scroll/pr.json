@@ -1,11 +1,12 @@
 {
   "type": "llm",
   "session": "https://claude.ai/code/session_011Hqj26vLjnXXUXs6oBFqUg",
-  "description": "In select mode of the feedback notes, a scroll with two fingers now scrolls the app as normal; one finger still picks a component and never clicks the app.\n\nThe first finger stays with the select mode overlay. Compose hit tests each finger as it goes down, so while one finger is down on the overlay, a second finger is shared with the app below it (`Modifier.passSecondFingerThrough`, a pointer input node that shares with its siblings), and the app's scroll follows that finger.\n\nThe screen moves when this happens, so the selected component (its border and card) is cleared: tap again to pick one.\n\nNot tried on a phone: there is no test of Compose's pointer dispatch in this library.",
+  "description": "In select mode of the feedback notes, only a tap is taken: a drag goes on to the app, which scrolls as normal (one finger or two), and a tap picks the component under it and clicks nothing in the app.\n\nThe touches are shared with the app below (`Modifier.tapOnlyOverSiblings`, a pointer input node that shares with its siblings), and the down is consumed before the app looks at it: a click, a press and a long press need an unconsumed down, a drag does not. The overlay is now three layers side by side (scrim, border, buttons) so that the buttons are not shared with the app.\n\nWhen a touch turns into a drag the selection is cleared (the screen moves, so the border and the card would be out of date): tap again to pick a component.\n\nNot tried on a phone: there is no test of Compose's pointer dispatch in this library.",
   "testing": [
-    "In an app with a scrolling list, open the Notes bubble, tap Add component, and scroll the list with two fingers: it scrolls.",
-    "Tap a component, then scroll with two fingers: the border and the card are cleared; tap a component again to pick it.",
-    "Touch with one finger only (tap, or drag): nothing in the app is clicked or scrolled, and a tap still picks the component under it.",
-    "The Exit select mode button and the card buttons still work."
+    "In an app with a scrolling list, open the Notes bubble, tap Add component, and drag the list with one finger: it scrolls, and the list's items are not clicked.",
+    "Scroll the list with two fingers: it scrolls as well.",
+    "Tap a component, then drag the list: the border and the card are cleared; tap a component again to pick it.",
+    "Tap a button or an item of the app: it is picked, and nothing happens in the app (no click, no ripple, no long press).",
+    "The Exit select mode button and the card buttons work, and tapping them does nothing in the app under them."
   ]
 }
