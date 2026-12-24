@@ -1,3 +1,3 @@
 package com.lukeneedham.common
 
-internal actual fun readPrInfoText(): String? = null
+internal actual fun readPrInfoAsset(name: String): String? = null

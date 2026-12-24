@@ -78,7 +78,7 @@ jobs:
           cache-read-only: ${{ github.event_name == 'pull_request' && github.base_ref == github.event.repository.default_branch }}
 
       # The debug bar of the library (DebugRoot) shows the branch and links to the PR in AppHub: the build is told which PR it is for,
-      # by an asset that exists only in this checkout and is never committed (scripts/pr_info.py)
+      # by an asset (pr-info.json) that exists only in this checkout and is never committed (scripts/pr_info.py)
       - name: Tell the build which pull request it is for
         if: github.event_name == 'pull_request'
         env:
