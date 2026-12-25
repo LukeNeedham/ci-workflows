@@ -130,9 +130,10 @@ decides which fields the file needs and what is made of it, so nothing is exclud
 
 `sync_apps.py` and `bump_common.py` commit the file of their PR themselves (`write_ci_file`, with the text of their PR as the `description`),
 so those PRs are generated like any other and a missing file fails them like any other. The type is also in the description, in the block
-`pr-type`. A `ci` or `llm` PR may also say `"automerge": true`, and then the `automerge` job of the PR workflows merges it once every job has passed
-(`scripts/automerge.py`: no title or branch name is looked at). An `llm` PR says it only when its change is nothing but a bump of `common`
-(`.claude/skills/update-apps-common`); any other change is merged by the user. To add a type, add it to `TYPES` in `scripts/pr_description.py` with its fields.
+`pr-type`. A PR of **any type** may also say `"automerge": true`, and then the `automerge` job of the PR workflows merges it once every job has passed
+(`scripts/automerge.py`: only that field decides, no type, title or branch name is looked at). The file says it when the author wants the PR to merge
+itself: CI does for its own PRs, and an `llm` PR does when the user has asked for it (a bump of `common` by the `update-apps-common` skill, or a change the user said to merge on its own);
+otherwise the user merges it. To add a type, add it to `TYPES` in `scripts/pr_description.py` with its fields.
 
 ## Where it is in the workflows
 
