@@ -1,6 +1,8 @@
 package com.lukeneedham.common.notes
 
 import com.lukeneedham.common.AppContext
+import com.lukeneedham.common.outbox.Outbox
+import com.lukeneedham.common.outbox.QueuedOutbox
 import kotlinx.coroutines.Dispatchers
 import okio.FileSystem
 import okio.Path.Companion.toPath
@@ -13,8 +15,11 @@ internal actual fun createNotesStore(): NotesStore {
     if (!AppContext.isInitialized) return UnavailableNotesStore
     val queueDir = (AppContext.app.filesDir.absolutePath + "/common/notes-queue").toPath()
     return QueuedNotesStore(
-        queue = NoteQueue(FileSystem.SYSTEM, queueDir),
-        sink = AppHubNotesSink(AppContext.app),
-        io = Dispatchers.IO,
+        QueuedOutbox(
+            outbox = Outbox(FileSystem.SYSTEM, queueDir, NoteCodec),
+            sink = AppHubNotesSink(AppContext.app),
+            io = Dispatchers.IO,
+            describeProblem = { describeProblem(it) },
+        ),
     )
 }
