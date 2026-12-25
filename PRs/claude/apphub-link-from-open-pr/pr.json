@@ -1,0 +1,8 @@
+{
+  "type": "llm",
+  "session": "https://claude.ai/code/session_011Hqj23eG2PvupXg5bRchzf",
+  "description": "The managed `CLAUDE.md` block that `sync_apps.py` writes into every app (kmp, webview, web-toy and next-js) and the `lukeneedham-conventions` skill now say: **never guess the PR number of the AppHub link**. Claude looks up the open PR of the branch and takes the number from it (or copies the link from its description), also when it only pushed to a PR that already existed.\n\nWhy: in a feedback-items session the PR was already open, so Claude never created one and pasted a made-up number.",
+  "testing": [
+    "After the sync PRs merge, open the `CLAUDE.md` of any app: the AppHub link bullet ends with a sentence that says never to guess the PR number and to look up the open PR of the branch."
+  ]
+}
