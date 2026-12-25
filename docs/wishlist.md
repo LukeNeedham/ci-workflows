@@ -26,4 +26,4 @@ When the work is done, remove wishlist/<file> from the repo in the same pull req
 
 A tester's notes from a debug build ([feedback-notes.md](feedback-notes.md)) reach Claude the same way, with a prompt that knows nothing of the content but the paths, but they are
 committed to the PR's branch, not the app's `wishlist/`: one directory per note, `PRs/<branch>/feedback/<noteId>/`, with `note.md` and its images. And the same rule holds:
-**done means deleted**, the PR that fixes an item deletes its directory.
+**done means deleted**, the PR that fixes an item deletes its directory. And **only the prompt starts work on an item**: another session that sees the new directories on its branch leaves them alone ([feedback-notes.md](feedback-notes.md#only-a-prompt-starts-work-on-an-item)).

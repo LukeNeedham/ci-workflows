@@ -152,6 +152,12 @@ For a new branch the prompt starts with a line that says so: "The feedback items
 
 AppHub opens `https://claude.ai/code?repo=<repo>&prompt=<prompt>` and copies the prompt to the clipboard, as for the wishlist.
 
+## Only a prompt starts work on an item
+
+**A feedback item is never picked up on its own.** Sending commits the directories to the branch of a PR, where another Claude session may be working or watching, and a push, a commit message ("Add 2 feedback items") or a PR event is not a request to that session.
+A session that did not get the prompt does **not** fix, answer, delete or comment on the new directories, and does not mention them in a comment or a status message. Only the session that AppHub's prompt opens works on them
+(`PRs/<branch>/feedback/<noteId>/` of the prompt), fixes or answers each, and deletes its directory in its PR. The rule is in the managed block of every app's `CLAUDE.md` and in the skill, so that every session has it.
+
 ## Done
 
 AppHub marks a note `done` when its directory is no longer on the branch (the PR deleted it), and `sent` while it is. It looks when the PR page or the notes page of the app is opened. Items are independent: a PR may finish only some.
