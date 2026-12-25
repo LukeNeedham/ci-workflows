@@ -1,0 +1,8 @@
+{
+  "type": "llm",
+  "session": "https://claude.ai/code/session_011Hqj23EiBu2uLzQcY52mgR",
+  "description": "A new general rule: the debug bar of `DebugRoot` must be visible on every page of every app, full-screen ones included. Content stays inside the bounds `DebugRoot` gives it, so a full-screen viewer (an image, a player, a map) is laid out below the bar, is not a separate window (`Dialog`, `Popup`) and is never sized past its parent, which would hide the bar.\n\nIt is in `docs/app-conventions.md` (new section *The debug bar is on every page*) and in the `lukeneedham-conventions` skill, which reaches the apps through the sync PRs. Docs and skill only: no change to `common/`, so no library release.",
+  "testing": [
+    "Read the new section 'The debug bar is on every page' in docs/app-conventions.md and the matching line in skills/lukeneedham-conventions/SKILL.md."
+  ]
+}
