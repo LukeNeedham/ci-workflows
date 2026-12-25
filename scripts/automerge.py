@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""Merges the PRs that ci-workflows opens in the apps (the sync, and the bump of `common`) once the checks of its run have passed (the `automerge` job of android_pr.yml).
+"""Merges a PR once the checks of its run have passed, when its `pr.json` says `"automerge": true` (the `automerge` job of android_pr.yml). The sync and the bump of
+`common` of ci-workflows do, and so can any other PR, of any type.
 
     python3 automerge.py --repo R --pr N --run-sha SHA
 
 Uses GH_TOKEN, which must be a token of the owner: a merge made with the workflow token starts no workflow, so
 build_main.yml would not run on the merged commit.
 
-It merges only a PR that is open, from a branch of the same repo, whose `PRs/<branch>/pr.json` says `"automerge": true` (only a
-PR of type `ci` may: scripts/pr_description.py), and only when the PR is still the one the run checked: the head of the run (--run-sha) must be an ancestor of the head
+It merges only a PR that is open, from a branch of the same repo, whose `PRs/<branch>/pr.json` says `"automerge": true` (any type may), and only when the PR is still the one the run checked: the head of the run (--run-sha) must be an ancestor of the head
 now. CI adds commits of its own to the PR branch (the README, the screenshots), which keeps it so; a new sync, which
 force-pushes the branch, does not, and the run of that push merges it instead. Anything else is skipped with a notice.
 """
