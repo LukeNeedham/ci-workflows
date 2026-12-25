@@ -115,3 +115,44 @@ class Comment(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class PreviewCount(unittest.TestCase):
+    """The guard: the previews rendered are the @Preview functions of the source."""
+
+    def app(self, files):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        for name, text in files.items():
+            path = Path(folder.name) / "app/src" / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(text)
+        return Path(folder.name)
+
+    def test_finds_the_previews_of_the_android_source_sets_only(self):
+        app = self.app({
+            "commonMain/kotlin/a/Home.kt": "@Preview\n@Composable\nprivate fun Preview() {}\n@Preview(showBackground = true)\n@Composable\nprivate fun PreviewEmpty() {}\n",
+            "androidDebug/kotlin/a/screenshot/Page.kt": "@Preview @Composable private fun PageScreenshot() {}\n",
+            "iosMain/kotlin/a/Ios.kt": "@Preview @Composable private fun IosPreview() {}\n",
+            "commonTest/kotlin/a/T.kt": "@Preview @Composable private fun InTest() {}\n",
+            "commonMain/kotlin/a/Comment.kt": "// @Preview @Composable fun Nope() {}\n/** @Preview fun Also() */\nfun plain() {}\n",
+        })
+        self.assertEqual(p.source_previews(app), {("HomeKt", "Preview"), ("HomeKt", "PreviewEmpty"), ("PageKt", "PageScreenshot")})
+
+    def test_reads_the_rendered_names(self):
+        with tempfile.TemporaryDirectory() as d:
+            for name in ("a.b.HomeKt.Preview.png", "a.b.HomeKt.PreviewEmpty-2.png", "res.drawable.ic_x.png", "a.b.HomeKt.Other_app_debug.png"):
+                (Path(d) / name).write_bytes(b"x")
+            self.assertEqual(p.rendered_previews(d), {("HomeKt", "Preview"), ("HomeKt", "PreviewEmpty"), ("HomeKt", "Other_app_debug")})
+
+    def test_equal_sets_pass_and_an_internal_function_is_its_own(self):
+        source = {("HomeKt", "Preview"), ("HomeKt", "Other")}
+        rendered = {("HomeKt", "Preview"), ("HomeKt", "Other_app_debug")}
+        self.assertEqual(p.preview_differences(source, rendered), ([], []))
+
+    def test_a_preview_without_an_image_fails(self):
+        self.assertEqual(p.preview_differences({("HomeKt", "Preview"), ("HomeKt", "PreviewEmpty")}, {("HomeKt", "Preview")}),
+                         (["HomeKt.PreviewEmpty"], []))
+
+    def test_an_image_without_a_preview_fails(self):
+        self.assertEqual(p.preview_differences({("HomeKt", "Preview")}, {("HomeKt", "Preview"), ("OldKt", "Gone")}), ([], ["OldKt.Gone"]))

@@ -5,7 +5,7 @@ code with [`scripts/check_conventions.py`](../scripts/check_conventions.py), whi
 that breaks one of the rules below. It builds nothing, so it needs no settings and no setup in the app, and it runs alongside the build.
 To run it on your machine: `python3 scripts/check_conventions.py path/to/app`.
 
-It checks the **code** with the rules below, and the **Gradle files and the version catalog** with the five `catalog-*`, `no-inline-*` and `no-version-constant` rules ([checks/catalog.py](../checks/catalog.py), [below](#the-version-catalog-rules)). It skips `build/`, `.gradle/` and the like. The tests (`test/`, `androidTest/`,
+It checks the **code** with the rules below, and the **Gradle files and the version catalog** with the `catalog-*`, `no-inline-*`, `no-version-constant` and `no-preview-accessor` rules ([checks/catalog.py](../checks/catalog.py), [below](#the-version-catalog-rules)). It skips `build/`, `.gradle/` and the like. The tests (`test/`, `androidTest/`,
 `commonTest/`, ...) are checked for the two rules at the end only, since a test may build a Koin module of its own.
 
 | Rule | What fails | From |
@@ -23,6 +23,7 @@ It checks the **code** with the rules below, and the **Gradle files and the vers
 | `preview-naming` | A `@Preview` that is not `private fun Preview()` (`PreviewEmpty`, `PreviewLoading` for more in a file); in the `screenshot` package, not `private fun XScreenshot()`. `// lint:ignore preview-naming: reason` exempts one | the skill, Previews |
 | `preview-app-theme` | A `@Preview` whose body does not use `AppTheme`, and does not call a `private` composable of the same file that does (one level: a `PreviewContent` helper that wraps its content in `AppTheme`, so that each preview need not; not in the `screenshot` package, where a helper fails the `screenshots` job). `// lint:ignore preview-app-theme: reason` exempts one | the skill, Pages and screenshots |
 | `no-material-theme` | `MaterialTheme` in code: colours and typefaces come from `AppTheme.current`. `// lint:ignore no-material-theme: reason` exempts one line | the skill, Own `AppTheme` |
+| `preview-import` | An import of `org.jetbrains.compose.ui.tooling.preview` (`.Preview` or `.*`), in code and tests: `@Preview` is `androidx.compose.ui.tooling.preview.Preview`, which `ui-tooling-preview` provides in `commonMain` too. The JetBrains one is deprecated and a different annotation, which the render of every preview in CI does not find, so its previews are never rendered or compared with `main` ([previews.md](previews.md)). `// lint:ignore preview-import: reason` exempts one | [previews.md](previews.md#the-preview-annotation) |
 | `acronym-naming` | A name that a file declares (class, object, interface, typealias, function, property, parameter) or a file name with an acronym in capitals: `iOSSDKManager` for `IosSdkManager`, `userID` for `userId` | [app-conventions.md](app-conventions.md#naming) |
 
 ## The version catalog rules
@@ -39,6 +40,7 @@ They read the text of the Gradle files (`build.gradle.kts` of the root and of ev
 | `no-inline-dependency` | A `"group:artifact[:version]"` string in `implementation`, `api`, `ksp`, `testImplementation`, `classpath` and the like of a build file: it is `implementation(libs.x)`, or `platform(libs.x)` for a BOM |
 | `no-inline-plugin` | A plugin of a build file's `plugins {}` block that is not `alias(libs.plugins.x)`: `id("...")` or `kotlin("...")`. Backticked built-ins such as `` `maven-publish` `` pass |
 | `no-version-constant` | A `val xVersion = "1.2.3"` at the top of a build file, or a version or coordinate in `buildSrc` |
+| `no-preview-accessor` | `compose.components.uiToolingPreview` in a build file: it gives the deprecated JetBrains `@Preview`, which the render of the previews in CI does not find. Write `implementation(libs.compose.ui.tooling.preview)` (the catalog entry `org.jetbrains.compose.ui:ui-tooling-preview`, `version.ref = "compose-plugin"`) ([previews.md](previews.md#the-preview-annotation)) |
 
 The `conventions` job runs them with the Kotlin rules. The Claude Code hook ([below](#the-same-rules-as-a-hook)) checks one `.kt` file after an edit and does not run them.
 
