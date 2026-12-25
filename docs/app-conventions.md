@@ -206,6 +206,13 @@ object AppTheme {
   passes it to `DebugRoot` ([using-the-library.md](using-the-library.md#the-theme-of-the-pages)).
   `DebugRoot` therefore goes *inside* `AppTheme`.
 
+## The debug bar is on every page
+
+`DebugRoot` draws the debug bar (the PR's branch, the AppHub button, the Notes button) in a debug build, and **it must be visible on every page of the app**, full-screen ones included.
+Everything the app shows is composed inside the content of `DebugRoot` and **stays within the bounds it is given**: a full-screen viewer (an image viewer, a player, a map) is laid out in the space below the bar,
+and nothing may size itself past its parent or draw over the bar. In particular, do not put full-screen content in a separate window (`Dialog`, `Popup`, a second activity) or let an image grow to its own size: the bar
+is hidden, and a tester can no longer open the note, the PR or the debug pages from that page. When you add or change a full-screen screen, open it in a debug build and check that the bar is still there.
+
 ## Composables and previews
 
 <a id="previews"></a>
