@@ -15,6 +15,9 @@ group = "com.lukeneedham"
 version = providers.gradleProperty("libraryVersion").getOrElse("0.0.0-dev")
 
 kotlin {
+    // Nothing is public by accident: every public declaration says `public`, and the rest says `internal` (docs/library.md)
+    explicitApi()
+
     androidTarget {
         compilerOptions { jvmTarget.set(JvmTarget.JVM_11) }
         publishLibraryVariants("release")

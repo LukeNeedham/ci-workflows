@@ -34,3 +34,20 @@ internal fun testNote(id: String = "n1", appId: String = "app", pr: Int? = 7, cr
     ),
     createdAt = createdAt,
 )
+
+internal fun testDevice() = NoteDevice(
+    densityDpi = 420,
+    densityScale = 2.625f,
+    fontScale = 1.3f,
+    screenWidthPx = 1080,
+    screenHeightPx = 2400,
+    screenWidthDp = 411,
+    screenHeightDp = 914,
+    orientation = "portrait",
+    theme = "dark",
+    locale = "en-GB",
+    layoutDirection = "ltr",
+    manufacturer = "Google",
+    model = "Pixel 7",
+    apiLevel = 34,
+)

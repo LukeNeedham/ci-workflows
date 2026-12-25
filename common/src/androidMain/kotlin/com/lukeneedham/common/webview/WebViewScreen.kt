@@ -75,7 +75,7 @@ private enum class DebugRoute { Debug, Logs, Crashes, Network }
  * [clickable] with `onClick`, and give it the [Role.Button].
  */
 @Composable
-fun WebViewScreen(
+public fun WebViewScreen(
     host: WebViewHost,
     debugButton: @Composable BoxScope.(onClick: () -> Unit) -> Unit,
     modifier: Modifier = Modifier,

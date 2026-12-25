@@ -9,7 +9,7 @@ import android.webkit.WebView
  * a tap, and nothing else: no file access, no zoom.
  */
 @SuppressLint("SetJavaScriptEnabled")
-fun WebView.applyAppSettings() {
+public fun WebView.applyAppSettings() {
     settings.apply {
         javaScriptEnabled = true
         domStorageEnabled = true // localStorage / sessionStorage

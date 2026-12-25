@@ -3,7 +3,7 @@ package com.lukeneedham.common.crash
 import kotlinx.serialization.Serializable
 
 @Serializable
-data class CrashEntry(
+internal data class CrashEntry(
     val timeMs: Long,
     /** The thread that crashed, where the platform says. */
     val thread: String? = null,

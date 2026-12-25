@@ -14,7 +14,7 @@ import kotlinx.serialization.json.Json
  * Read them in a composable and the UI follows changes. Whether they apply at all is up to the app:
  * see [com.lukeneedham.common.ui.ProvideDebugSettings], which ignores them unless debugging is enabled.
  */
-class DebugSettings internal constructor(private val store: FileStore) {
+internal class DebugSettings(private val store: FileStore) {
 
     var animationSpeed by mutableStateOf(
         AnimationSpeed.entries.firstOrNull { it.name == readAll()[KEY_ANIMATION_SPEED] } ?: AnimationSpeed.X1,

@@ -19,7 +19,7 @@ import androidx.compose.runtime.Composable
  * [content] sees them.
  */
 @Composable
-fun DebugRoot(theme: DebugTheme = DebugTheme(), content: @Composable () -> Unit) {
+public fun DebugRoot(theme: DebugTheme = DebugTheme(), content: @Composable () -> Unit) {
     ProvideDebugSettings(theme = theme) {
         DebugChrome(content)
     }

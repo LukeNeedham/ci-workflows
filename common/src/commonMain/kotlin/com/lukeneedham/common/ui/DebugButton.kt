@@ -21,7 +21,7 @@ import com.lukeneedham.common.DebugKit
  * It is drawn with the [DebugTheme] given to [ProvideDebugSettings].
  */
 @Composable
-fun DebugButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
+public fun DebugButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
     if (!DebugKit.enabled) return
     val theme = LocalDebugTheme.current
     Box(

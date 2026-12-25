@@ -13,7 +13,7 @@ import android.widget.FrameLayout
 import com.lukeneedham.common.logger.Logger
 
 /** What a [WebViewHost] reports. */
-data class WebViewHostState(
+public data class WebViewHostState(
     /** The page failed to load: the retry screen is shown. */
     val errorShown: Boolean = false,
     /** Back can go back in the page's history. */
@@ -40,23 +40,23 @@ data class WebViewHostState(
  * @param debug a debug build: the page can be inspected ([toggleInspector], and Chrome's remote debugging). Never for a release build.
  * @param onStateChanged [state] changed. Called on the main thread.
  */
-class WebViewHost(
+public class WebViewHost(
     private val application: Application,
     private val siteUrl: String,
     siteCss: String,
-    val backgroundColor: Int,
+    public val backgroundColor: Int,
     errorTitle: String,
     retryLabel: String,
     textColor: Int = Color.BLACK,
     buttonColor: Int = Color.BLACK,
     buttonTextColor: Int = Color.WHITE,
-    val debug: Boolean = false,
+    public val debug: Boolean = false,
     onStateChanged: (WebViewHostState) -> Unit = {},
 ) {
     /** Called, on the main thread, when [state] changed. [WebViewScreen] sets it. */
-    var onStateChanged: (WebViewHostState) -> Unit = onStateChanged
+    public var onStateChanged: (WebViewHostState) -> Unit = onStateChanged
 
-    var state = WebViewHostState()
+    public var state: WebViewHostState = WebViewHostState()
         private set
 
     private val webViewContext = MutableContextWrapper(application)
@@ -64,7 +64,7 @@ class WebViewHost(
     /** Set when the main page fails to load, so the error screen is not hidden by a later partial load. */
     private var mainFrameFailed = false
 
-    val webView: WebView = WebView(webViewContext)
+    public val webView: WebView = WebView(webViewContext)
 
     private val errorView = WebViewErrorView(
         context = webViewContext,
@@ -80,7 +80,7 @@ class WebViewHost(
     private val inspector: PageInspector? = if (debug) PageInspector(webView) { open -> update { copy(inspectorOpen = open) } } else null
 
     /** The WebView with the retry screen over it. Give it the room the app wants it to have: it fills it. */
-    val view: ViewGroup = FrameLayout(webViewContext).apply {
+    public val view: ViewGroup = FrameLayout(webViewContext).apply {
         setBackgroundColor(backgroundColor)
         addView(webView, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         addView(errorView)
@@ -109,46 +109,46 @@ class WebViewHost(
     }
 
     /** Loads the page, or puts it back as it was in [savedState] (from [saveState]). */
-    fun start(savedState: Bundle? = null) {
+    public fun start(savedState: Bundle? = null) {
         if (savedState != null && webView.restoreState(savedState) != null) return
         Logger.i("Loading $siteUrl")
         webView.loadUrl(siteUrl)
     }
 
-    fun saveState(outState: Bundle) {
+    public fun saveState(outState: Bundle) {
         webView.saveState(outState)
     }
 
     /** The view is drawn in [context]: dialogs and the like the page opens belong to it. */
-    fun attach(context: Context) {
+    public fun attach(context: Context) {
         webViewContext.baseContext = context
     }
 
     /** The view is no longer drawn. */
-    fun detach() {
+    public fun detach() {
         webViewContext.baseContext = application
     }
 
     /** The screen is visible again. */
-    fun onResume() {
+    public fun onResume() {
         webView.onResume()
     }
 
     /** The screen is not visible: the page pauses and its cookies are saved, in case the process is killed. */
-    fun onPause() {
+    public fun onPause() {
         webView.onPause()
         CookieManager.getInstance().flush()
     }
 
     /** Back in the page's history. Whether it did: false when the page is at its first screen, so that Back can leave the app. */
-    fun goBack(): Boolean {
+    public fun goBack(): Boolean {
         if (!webView.canGoBack()) return false
         webView.goBack()
         return true
     }
 
     /** What Back does: closes the inspector, then goes back in the page. Whether it did anything. */
-    fun handleBack(): Boolean {
+    public fun handleBack(): Boolean {
         if (state.inspectorOpen) {
             closeInspector()
             return true
@@ -156,28 +156,28 @@ class WebViewHost(
         return goBack()
     }
 
-    fun retry() {
+    public fun retry() {
         mainFrameFailed = false
         update { copy(errorShown = false) }
         if (webView.url == null) webView.loadUrl(siteUrl) else webView.reload()
     }
 
     /** Opens or closes the inspector. Does nothing in a release build. */
-    fun toggleInspector() {
+    public fun toggleInspector() {
         inspector?.setOpen(!state.inspectorOpen)
     }
 
-    fun closeInspector() {
+    public fun closeInspector() {
         inspector?.setOpen(false)
     }
 
     /** Describes the bottom of the page in a dialog ([LayoutReport]). Debug builds only. */
-    fun showLayoutReport(context: Context, selectors: List<String> = emptyList(), extraScript: String = "[]") {
+    public fun showLayoutReport(context: Context, selectors: List<String> = emptyList(), extraScript: String = "[]") {
         LayoutReport.show(context, webView, selectors, extraScript)
     }
 
     /** Takes the view out of its parent and destroys the WebView. */
-    fun destroy() {
+    public fun destroy() {
         (view.parent as? ViewGroup)?.removeView(view)
         webView.destroy()
     }

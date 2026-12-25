@@ -11,22 +11,22 @@ import com.lukeneedham.common.DebugKit
  * tests, where there is no application context and `android.util.Log` is a stub: calls there are
  * silently dropped, and [entries] is empty.
  */
-object Logger {
+public object Logger {
 
-    fun d(message: String, tag: String? = null) = log(LogLevel.Debug, tag, message, null)
+    public fun d(message: String, tag: String? = null): Unit = log(LogLevel.Debug, tag, message, null)
 
-    fun i(message: String, tag: String? = null) = log(LogLevel.Info, tag, message, null)
+    public fun i(message: String, tag: String? = null): Unit = log(LogLevel.Info, tag, message, null)
 
-    fun w(message: String, throwable: Throwable? = null, tag: String? = null) =
+    public fun w(message: String, throwable: Throwable? = null, tag: String? = null): Unit =
         log(LogLevel.Warning, tag, message, throwable)
 
-    fun e(message: String, throwable: Throwable? = null, tag: String? = null) =
+    public fun e(message: String, throwable: Throwable? = null, tag: String? = null): Unit =
         log(LogLevel.Error, tag, message, throwable)
 
     /** Everything on disk, oldest first. Empty until [com.lukeneedham.common.DebugKit.init] has run. */
-    fun entries(): List<LogEntry> = DebugKit.logSink.entries()
+    internal fun entries(): List<LogEntry> = DebugKit.logSink.entries()
 
-    fun clear() = DebugKit.logSink.clear()
+    internal fun clear() = DebugKit.logSink.clear()
 
     private fun log(level: LogLevel, tag: String?, message: String, throwable: Throwable?) {
         if (level < DebugKit.config.minLogLevel) return

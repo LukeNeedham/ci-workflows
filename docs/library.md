@@ -16,7 +16,7 @@ uses, and the optional debug pages, so they are written once instead of copied b
 | `DebugButton` | A button that opens the debug page. Shows nothing unless debugging is enabled. Placed on the app's settings page, never as a floating button over the main page |
 | Animation speed | A debug setting (0.25x to 2x), saved to disk, that scales every animation duration |
 | `navForwardTransition()`, `navBackTransition()`, `navPredictiveBackTransition()` | The page transition of every app: a slide (new page in from the right, the old one a third of the width to the left; back is the reverse), 300 ms, scaled by the animation speed. Passed to the `NavDisplay`'s `transitionSpec`, `popTransitionSpec` and `predictivePopTransitionSpec`; generic in the scope type, so the library has no navigation dependency. Never a fade |
-| `DebugRoot` | The one composable that every app wraps its whole UI in, once, at its root, inside its theme. It provides every debug setting to the UI as composition locals (`LocalDebugSettings`, `LocalAnimationSpeed`, ...) and the `DebugTheme` the pages are drawn with (it calls `ProvideDebugSettings`, which an app does not call itself), and in a debug build it shows what is being tested on every page: the branch of the PR and a button that opens the PR in AppHub (`https://www.lukeneedham.com/applink/apphub/pr/<id>/<number>`), opened in AppHub's own task, never inside the tested app's: on Android a `FLAG_ACTIVITY_NEW_TASK` start, so the tested app is left unchanged and an existing AppHub task is reused; every AppHub button of the library uses `rememberAppHubOpener`, never `LocalUriHandler`). The branch and number are the asset `pr-info.json` (`{"number": 42, "branch": "…"}`), written by the PR build before it builds the APK ([`scripts/pr_info.py`](../scripts/pr_info.py)), the id is `apphub-id.txt`; without them it says it is not a PR build and has no button. A release build shows only the content. **How the information is shown is not part of the API** (today a 50 dp bar above the content; it may become a floating button), so an app never relies on its size or place |
+| `DebugRoot` | The one composable that every app wraps its whole UI in, once, at its root, inside its theme. It provides every debug setting to the UI as composition locals (`LocalAnimationSpeed`, ...) and the `DebugTheme` the pages are drawn with (it calls `ProvideDebugSettings`, which an app does not call itself), and in a debug build it shows what is being tested on every page: the branch of the PR and a button that opens the PR in AppHub (`https://www.lukeneedham.com/applink/apphub/pr/<id>/<number>`), opened in AppHub's own task, never inside the tested app's: on Android a `FLAG_ACTIVITY_NEW_TASK` start, so the tested app is left unchanged and an existing AppHub task is reused; every AppHub button of the library uses `rememberAppHubOpener`, never `LocalUriHandler`). The branch and number are the asset `pr-info.json` (`{"number": 42, "branch": "…"}`), written by the PR build before it builds the APK ([`scripts/pr_info.py`](../scripts/pr_info.py)), the id is `apphub-id.txt`; without them it says it is not a PR build and has no button. A release build shows only the content. **How the information is shown is not part of the API** (today a 50 dp bar above the content; it may become a floating button), so an app never relies on its size or place |
 | Feedback notes | In a debug build the debug bar has a Notes button that opens a floating, draggable, collapsible bubble over the app (it takes touches only inside its own bounds, and the app is not resized by the keyboard while it is typed in). The tester writes a note, adds components with select mode, and Save keeps it in a local queue until AppHub's provider accepts it (contract: [feedback-notes.md](feedback-notes.md)). Android only. The note says which screen it was written on if the app calls `ReportCurrentRoute(name)` once per screen in its `Router`; without it the route is `unknown` |
 | `ProvideDebugSettings` | What `DebugRoot` provides the settings with. Still public so an app that has not moved to `DebugRoot` keeps working; new code calls `DebugRoot` |
 | `DebugTheme` | The colours and font family of the library's pages and button, passed by the app to `DebugRoot`. The library uses no Material and reads no app theme |
@@ -44,7 +44,7 @@ pages to the navigation.
 - **The logger is a no-op until `DebugKit.init` runs.** `Logger` writes to a sink that does nothing and
   needs nothing (no application context, no `android.util.Log`, no files), and `DebugKit.init` swaps in
   the real one. So code that runs without the app having started, such as plain JVM unit tests,
-  can call `Logger` freely: the calls are dropped and `Logger.entries()` is empty. The cost is that
+  can call `Logger` freely: the calls are dropped and the Logs page is empty. The cost is that
   anything logged before `init` is lost, so call it first thing in `Application.onCreate`.
 - **Storage without an application context.** In a running app the context is set before
   `Application.onCreate`. Where `init` runs without it (a Robolectric test that starts the app's
@@ -59,6 +59,23 @@ pages to the navigation.
   not stop them, so the browser still reports them.
 - **Not covered:** native crashes and ANRs on Android (`ApplicationExitInfo` could add them), and
   sharing logs as a file.
+
+## The public API is small and deliberate
+
+Everything in `common/` is **`internal` unless an app has to call it**. A public class, function or property is a promise to every app: changing its shape (a new field on a data class, a new parameter, a renamed member) is a breaking change and
+CI releases it as a `major` ([library-auto-release.md](library-auto-release.md)), which stops the apps from updating by themselves. Internal code can change shape in any release.
+
+- **Models, state holders, stores, mappers and every helper are `internal`**, including the feedback notes' `Note`, `NoteComponent`, `NoteBounds`, `NoteStatus`, `NoteDevice` and `SelectedComponent`. A type that a public function takes or returns has to be public, so keep
+  public functions to simple parameters and results.
+- **The compiler enforces it**: `common/build.gradle.kts` turns on Kotlin's `explicitApi()`, so a declaration with no `public` or `internal` is a compile error and nothing becomes public by accident. A public function or property
+  also has to name its type. Write `internal` first and `public` only for what an app calls.
+- What apps use today is small: `DebugKit` and `DebugKitConfig`, `Logger` (`d`, `i`, `w`, `e`) and `LogLevel`, `DebugRoot`, `DebugPage`, `DebugButton`, `DebugTheme`, the `LogsPage`, `CrashesPage` and `NetworkPage`,
+  `LocalAnimationSpeed` with `scale`, the navigation transitions, `NetworkLogInterceptor` (and `NetworkLog` and `NetworkEntry`, for a client on another engine, [using-the-library.md](using-the-library.md)), and the web view pieces. The log, crash and
+  settings models (`LogEntry`, `CrashEntry`, `DebugSettings`, `AppliedDebugSettings`) and the readers of them (`Logger.entries()`, `DebugKit.crashes()`, ...) are `internal`.
+- The public declarations are in several packages (`debug`, `ui`, `logger`, `network`, `crash`, `webview` and the root). Gathering them in **one package made for it** would be tidier, and is a breaking change of its own for every app's imports, so it is
+  done once, on purpose, not as a side effect of another change. A public `data class` is the fragile kind (a new field changes its constructor and `copy`): prefer a class with defaults, or keep it `internal`.
+  every app's imports, so it is done once, on purpose, not as a side effect of another change.
+- Before a PR that touches `common/` is opened, ask whether each new declaration has to be public. The **Library API** check of the PR shows the release the merge will make; a `major` that nobody meant is a declaration that should have been `internal`.
 
 ## Releasing
 

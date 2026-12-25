@@ -23,7 +23,7 @@ internal object CurrentRoute {
  * It draws nothing and does nothing in a release build.
  */
 @Composable
-fun ReportCurrentRoute(name: String) {
+public fun ReportCurrentRoute(name: String) {
     DisposableEffect(name) {
         CurrentRoute.enter(name)
         onDispose { CurrentRoute.leave(name) }

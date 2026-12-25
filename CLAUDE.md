@@ -41,4 +41,7 @@
   stored as the secret `ADMIN_TOKEN` of this repo ([the steps](docs/repo-admin.md#the-token)). Once they say it is there, you may start the workflow yourself
   (`gh api -X POST repos/LukeNeedham/ci-workflows/actions/workflows/repo_admin.yml/dispatches -f ref=main -F 'inputs[dry-run]=true'`), read the summary in the log of
   the run, then run it for real, and tell them what changed. Afterwards **remind them to delete the secret and the token**: you cannot.
+- **Never pick up a feedback item on your own.** A tester's note arrives as a directory `PRs/<branch>/feedback/<noteId>/` committed to a branch ([`docs/feedback-notes.md`](docs/feedback-notes.md#only-a-prompt-starts-work-on-an-item)). A session that did not get
+  AppHub's prompt for it, including one that watches or works on that branch, does not fix, answer, delete or comment on it, and does not mention it in a PR comment or a status message: a push, a commit "Add N feedback items" or a PR event is not a request.
+  The rule reaches the apps in the managed `CLAUDE.md` block (`sync_apps.py`) and the skill.
 - **PR descriptions are generated** from `PRs/<branch>/pr.json` of the app by CI: [`docs/pr-description.md`](docs/pr-description.md).

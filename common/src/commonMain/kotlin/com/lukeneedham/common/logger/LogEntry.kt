@@ -4,7 +4,7 @@ import com.lukeneedham.common.formatTimestamp
 import kotlinx.serialization.Serializable
 
 /** Ordered from least to most severe, so levels can be compared. */
-enum class LogLevel(val letter: Char) {
+public enum class LogLevel(public val letter: Char) {
     Debug('D'),
     Info('I'),
     Warning('W'),
@@ -12,7 +12,7 @@ enum class LogLevel(val letter: Char) {
 }
 
 @Serializable
-data class LogEntry(
+internal data class LogEntry(
     val timeMs: Long,
     val level: LogLevel,
     val tag: String? = null,
