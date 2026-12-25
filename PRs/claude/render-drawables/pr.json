@@ -1,0 +1,10 @@
+{
+  "type": "llm",
+  "session": "https://claude.ai/code/session_011Hqj24dDJCH5PTTYizkRhf",
+  "description": "The preview render now also draws the XML drawables of an app, so a changed icon shows in the preview comparison like a changed composable.\n\n- `AllPreviewsTest` scans `src/*/res/drawable*/*.xml` for files whose root is `vector`, `shape`, `layer-list` or `inset` (by the file's content, never by a name), and draws each once, 96dp wide on a mid grey, to `res.drawable.<name>.png`. A vector is drawn at that size, so it is sharp.\n- The comparison lists them as `drawable · <name>` under New, Changed and Removed; no change is needed in AppHub.\n- A drawable that cannot be rendered goes to `skipped.txt` and a notice, not an error. Selectors, animations and library-module drawables are not rendered.\n- `docs/previews.md` and `tests/test_previews.py` are updated.",
+  "testing": [
+    "In an app PR that adds or changes a vector drawable, the Preview changes list has a `drawable · <name>` entry with the icon drawn large and sharp on grey.",
+    "In an app PR that changes no drawable, no `drawable` entry is listed.",
+    "A PR that breaks a `@Preview` still fails with `Preview could not be rendered`; a drawable that cannot render only shows a notice."
+  ]
+}

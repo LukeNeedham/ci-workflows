@@ -3,6 +3,7 @@ package com.lukeneedham.common.notes
 import android.content.ContentValues
 import android.content.Context
 import android.net.Uri
+import com.lukeneedham.common.outbox.OutboxSink
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.FileNotFoundException
@@ -43,15 +44,15 @@ internal fun noteValues(note: Note): ContentValues = ContentValues().apply {
  * is not there. Throws when AppHub is not installed, did not install this app (it answers with a `SecurityException`) or refuses
  * for any other reason: the queue keeps the note and tries again.
  */
-internal class AppHubNotesSink(private val context: Context) : NoteSink {
-    override suspend fun deliver(note: Note, images: Map<String, ByteArray>) = withContext(Dispatchers.IO) {
+internal class AppHubNotesSink(private val context: Context) : OutboxSink<Note> {
+    override suspend fun deliver(item: Note, files: Map<String, ByteArray>) = withContext(Dispatchers.IO) {
         val resolver = context.contentResolver
-        for ((name, bytes) in images) {
-            val stream = resolver.openOutputStream(notesFileUri(note, name), "w")
+        for ((name, bytes) in files) {
+            val stream = resolver.openOutputStream(notesFileUri(item, name), "w")
                 ?: throw FileNotFoundException("The notes provider did not open $name")
             stream.use { it.write(bytes) }
         }
-        resolver.insert(NotesUri, noteValues(note)) ?: throw FileNotFoundException("The notes provider did not take the note ${note.id}")
+        resolver.insert(NotesUri, noteValues(item)) ?: throw FileNotFoundException("The notes provider did not take the note ${item.id}")
         Unit
     }
 }

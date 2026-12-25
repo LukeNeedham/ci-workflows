@@ -1,0 +1,9 @@
+{
+  "type": "llm",
+  "session": "https://claude.ai/code/session_011Hqj25gbyFVycjvikdpnBv",
+  "description": "The `automerge` job merges a PR of any type once every job has passed, as long as its `pr.json` says `\"automerge\": true`.\n\nBefore, `checks/pr_json.py` rejected `automerge` on any type but `ci` and `llm` (`AUTOMERGE_TYPES`), the docstring of `automerge.py` still said only `ci` may, and `docs/pr-description.md` said an `llm` PR may use it only for a bump of `common`. Now only the field decides: no type, branch or title is looked at, and the docs say so. The `update-apps-common` skill keeps its own habit of setting the field only for a bare version bump, which is the author's choice, not a rule of the job.",
+  "testing": [
+    "Run `python3 -m unittest discover -s tests` from the repo root: all tests pass.",
+    "In an app, open a PR whose `pr.json` says `\"automerge\": true` and whose change is not a bump of `common`: once every job has passed, the `automerge` job merges it."
+  ]
+}

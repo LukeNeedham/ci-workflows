@@ -24,6 +24,8 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
+sys.path.insert(0, str(HERE.parent))
+from checks import conventions
 from gradle_retry import run_gradle
 from pr_releases import is_build_tag
 import pr_description
@@ -57,7 +59,8 @@ def diff(base, head):
 
 
 def composable_of(name):
-    """`com.app.ui.HomePageContentKt.PreviewEmpty` -> `HomePageContent`: the file of the previews, so the composable."""
+    """`com.app.ui.HomePageContentKt.PreviewEmpty` -> `HomePageContent`: the file of the previews, so the composable.
+    A drawable (`res.drawable.ic_auto_merge`, rendered by AllPreviewsTest too) has the group `drawable`."""
     cls, _, _ = name.rpartition(".")
     return cls.rpartition(".")[2].removesuffix("Kt")
 
@@ -177,6 +180,53 @@ def failed_previews(images_dir):
     return [l for l in path.read_text().splitlines() if l.strip()] if path.exists() else []
 
 
+# The source sets that are compiled into the Android target, which is where AllPreviewsTest looks. The previews of a source set of another
+# target (iosMain, wasmJsMain) and of the tests are not rendered, so they are not counted
+ANDROID_SOURCE_SETS = {"commonMain", "androidMain", "main", "debug", "androidDebug"}
+FUN_NAME = re.compile(r"\s*(?:<[^>]*>\s*)?(?:[\w.]+\.)?(\w+)")
+
+
+def source_previews(app_dir):
+    """The `@Preview` functions of the Kotlin source of the app, as (class, function) pairs: the class is the one the compiler makes of
+    the file (`HomePage.kt` is `HomePageKt`). Only what AllPreviewsTest can find: the source sets of the Android target, no tests."""
+    found = set()
+    src = Path(app_dir) / "app" / "src"
+    for path in conventions.kotlin_files(src) if src.is_dir() else []:
+        if path.relative_to(src).parts[0] not in ANDROID_SOURCE_SETS:
+            continue
+        clean = conventions.sanitize(path.read_text(errors="replace"))
+        for match in conventions.PREVIEW_FUN.finditer(clean):
+            name = FUN_NAME.match(clean, match.end())
+            if name:
+                found.add((path.stem + "Kt", name.group(1)))
+    return found
+
+
+def rendered_previews(images_dir):
+    """The (class, function) pairs of the previews AllPreviewsTest rendered (the drawables are not previews). A name is
+    `<package>.<Class>.<function>.png`, and `-2`, `-3` after the function for the other previews of a function with a parameter provider."""
+    found = set()
+    for image_path in Path(images_dir).glob("*.png"):
+        stem = re.sub(r"-\d+$", "", image_path.stem)
+        if stem.startswith("res.drawable."):
+            continue
+        parts = stem.split(".")
+        if len(parts) >= 2:
+            found.add((parts[-2], parts[-1]))
+    return found
+
+
+def preview_differences(source, rendered):
+    """(not rendered, not in the source): the sorted `Class.function` names of the previews of the source that no image has, and of the
+    images that no preview of the source explains. A function of the compiler's own naming (an `internal` function is `name$app_debug`, which
+    the file name makes `name_app_debug`) is the function it comes from."""
+    def matches(src, ren):
+        return src[0] == ren[0] and (src[1] == ren[1] or ren[1].startswith(src[1] + "_"))
+    missing = sorted(f"{c}.{f}" for c, f in source if not any(matches((c, f), r) for r in rendered))
+    unexplained = sorted(f"{c}.{f}" for c, f in rendered if not any(matches(s, (c, f)) for s in source))
+    return missing, unexplained
+
+
 def render(app_dir, gradle_args):
     """Renders every preview into app/build/previews/. Returns the exit code."""
     rendered = app_dir / "app" / "build" / "previews"
@@ -197,6 +247,21 @@ def render(app_dir, gradle_args):
         print(f"{len(failures)} preview(s) could not be rendered: a preview that does not render does not work in "
               f"Android Studio either. Fix it, or mock what it needs (docs/app-conventions.md).", file=sys.stderr)
         return 1
+    # A preview the scanner never finds cannot fail to render, so the count is checked too: every @Preview of the source has its image and
+    # every image comes from one (docs/previews.md#every-preview-must-render)
+    missing, unexplained = preview_differences(source_previews(app_dir), rendered_previews(rendered))
+    for name in missing:
+        print(f"::error title=Preview not rendered::{name} has a @Preview but no image was rendered: is it the androidx.compose.ui.tooling.preview.Preview?")
+    for name in unexplained:
+        print(f"::error title=Preview not in the source::an image of {name} was rendered but no @Preview of the source of the app is that function")
+    if missing or unexplained:
+        print(f"{len(missing)} preview(s) of the source were not rendered and {len(unexplained)} rendered ones are not in it: the number of previews "
+              f"rendered must be the number of @Preview functions of the source (docs/previews.md).", file=sys.stderr)
+        return 1
+    skipped = rendered / "skipped.txt"
+    if skipped.exists():
+        for line in skipped.read_text().splitlines():
+            print(f"::notice title=Drawable not shown::{line}")
     if not list(rendered.glob("*.png")):
         # An app with no @Preview at all: nothing to render, and nothing to compare
         print("::notice::The app has no previews, so there is nothing to render.")

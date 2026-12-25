@@ -1,5 +1,6 @@
 package com.lukeneedham.common.notes
 
+import com.lukeneedham.common.outbox.OutboxNames
 import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
 
@@ -23,8 +24,8 @@ internal fun screenImageTitle(component: NoteComponent): String = "Full screen w
 @OptIn(ExperimentalUuidApi::class)
 internal fun newNoteId(): String = Uuid.random().toString()
 
-/** [name] with everything but letters, digits, `.`, `_` and `-` replaced by `_`, so it is safe as part of a file name. */
-internal fun sanitizeFileName(name: String): String = name.map { if (it.isLetterOrDigit() && it.code < 128 || it in "._-") it else '_' }.joinToString("")
+/** [name] made safe as part of a file name (the shared [OutboxNames.sanitize]). */
+internal fun sanitizeFileName(name: String): String = OutboxNames.sanitize(name)
 
 /** Where a note is written: the app it is in and the build it is of, which is the same for every note of a session. */
 internal class NoteContext(

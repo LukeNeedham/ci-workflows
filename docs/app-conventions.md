@@ -223,6 +223,13 @@ job of every PR, [conventions-check.md](conventions-check.md)): a PR that breaks
   `order.txt` ([screenshots.md](screenshots.md)).
 - **The content of a bottom sheet is its own composable, in its own file, with its own preview**: `XSheetContent` in
   `XSheetContent.kt`, stateless and independent of the sheet (`XSheet`, which only draws the sheet around it), see [pages.md](pages.md).
+- **Split every UI into small stateless composables, each with several previews** (not only the page). Every section of a page that has a look of
+  its own (a search box, a filter row, a card, a header, the rows of a list) is its own `internal` composable in its own file: stateless (state down,
+  events up; no ViewModel, Koin or `Flow`), with **several** `private` previews of its different setups, each with its own mock data (empty, filled, one item, many,
+  long text, picked, loading, error), so every variant can be seen without running the app. State that a section needs, even a query or a picked
+  filter that only the page keeps with `remember`, is a parameter of the section: the page keeps the `remember` and only puts the sections together. The page content may take
+  the starting state of such a section as parameters with defaults, so that its previews can show the page in each mode (search open, a filter picked). Write new code
+  this way by default, and when you change existing code that has a section of its own, extract it.
 - **Every public or `internal` composable has a preview, however small**, and **a new composable is written together with
   its preview** (a changed one gets its preview updated). A `private` helper needs none. Previews wrap the content in
   `AppTheme` and use fake `UiState` / sample data, so they need no ViewModel, Koin or network, and what needs the camera,

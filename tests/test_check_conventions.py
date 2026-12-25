@@ -106,6 +106,14 @@ class CatalogRulesTest(unittest.TestCase):
         self.assertEqual(2, len(found))
         self.assertTrue(all("no-inline-plugin" in f for f in found))
 
+    def test_the_preview_accessor_fails_but_the_catalog_dependency_and_a_comment_pass(self):
+        bad = 'kotlin {\n    sourceSets {\n        commonMain.dependencies {\n            implementation(compose.components.uiToolingPreview)\n        }\n    }\n}\n'
+        found = messages(with_files(app__build_dot_gradle_dot_kts=bad))
+        self.assertEqual(1, len(found))
+        self.assertTrue(found[0].startswith("app/build.gradle.kts:4 no-preview-accessor"))
+        good = 'dependencies {\n    implementation(libs.compose.ui.tooling.preview) // not compose.components.uiToolingPreview\n}\n'
+        self.assertEqual([], rules(with_files(app__build_dot_gradle_dot_kts=good)))
+
     def test_id_outside_the_plugins_block_is_not_looked_at(self):
         build = 'plugins {\n    alias(libs.plugins.kotlinAndroid)\n}\nandroid {\n    id("x")\n}\n'
         self.assertEqual([], rules(with_files(app__build_dot_gradle_dot_kts=build)))
@@ -291,6 +299,18 @@ class CheckTest(unittest.TestCase):
             self.assertIn("koin-view-model", rules({**GOOD, "app/src/main/java/a/XPage.kt": "package a\n" + code}), code)
         self.assertIn("koin-view-model", rules({**GOOD, "app/src/test/java/a/XTest.kt":
             "package a\nimport androidx.lifecycle.viewmodel.compose.viewModel\n"}))
+
+    def test_the_jetbrains_preview_import_fails(self):
+        for code in ("import org.jetbrains.compose.ui.tooling.preview.Preview\n",
+                     "import org.jetbrains.compose.ui.tooling.preview.*\n"):
+            self.assertIn("preview-import", rules({**GOOD, "app/src/main/java/a/XPageContent.kt": "package a\n" + code}), code)
+        self.assertIn("preview-import", rules({**GOOD, "app/src/test/java/a/XTest.kt":
+            "package a\nimport org.jetbrains.compose.ui.tooling.preview.Preview\n"}))
+
+    def test_the_androidx_preview_import_and_a_mention_pass(self):
+        self.assertNotIn("preview-import", rules({**GOOD, "app/src/main/java/a/XPageContent.kt":
+            "package a\nimport androidx.compose.ui.tooling.preview.Preview\n"
+            "// import org.jetbrains.compose.ui.tooling.preview.Preview is deprecated\n"}))
 
     def test_koin_view_model_and_a_helper_named_view_model_pass(self):
         self.assertEqual([], rules({**GOOD, "app/src/main/java/a/XPage.kt":

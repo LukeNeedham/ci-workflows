@@ -36,7 +36,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from pr_releases import is_build_tag, release_tag
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from checks.pr_json import AUTOMERGE_TYPES, GENERATED_LINE, SESSION_LINK, TYPES, foreign_problem, parse_file, path_of, strip_generated_line  # noqa: F401
+from checks.pr_json import GENERATED_LINE, SESSION_LINK, TYPES, foreign_problem, parse_file, path_of, strip_generated_line  # noqa: F401
 
 # Each generated section of the description sits between two markers, which AppHub and the scripts find it by
 BUILD_START, BUILD_END = "<!-- build -->", "<!-- /build -->"
