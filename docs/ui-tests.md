@@ -1,7 +1,7 @@
 # UI tests and demo videos
 
 Every app can run **Compose UI tests on an Android emulator** on the GitHub-hosted runners (the repos are public, so the minutes are free). The emulator records the
-screen, and CI cuts the recording into **demo videos with captions** that come from a log the tests write. The videos are published on the PR, so the reviewer sees what the
+screen, and CI cuts the recording into **demo videos** and, from a log the tests write, a **timeline** of each (the captions and the components to highlight), which AppHub draws over the video. The videos are published on the PR, so the reviewer sees what the
 feature does without installing anything. Agents that write a feature write the tests for it, and list the tests to record in `PRs/<branch>/pr.json`.
 
 **Nothing here is enforced on an app that has no UI tests.** An app has UI tests when an instrumented source set (`src/androidInstrumentedTest` or `src/androidTest` of a module)
@@ -30,7 +30,7 @@ feature" is for new sessions only ([in the managed `CLAUDE.md` block and the ski
 |---|---|---|
 | `StaticTag`, `DynamicTag`, `TagGroup`, `Modifier.testTag(StaticTag)` | `common` (main, public) | A test tag that has a value (unique) **and a description** (the caption of the video). The only public additions of `common` for this |
 | `common-uitest` | a Gradle module of this repo, released with `common` under the same version | The test API: `UiTestRule`, the scenario DSL, `Routine`, the system actions, `ExternalTags`, and the log. An app has it as `androidTestImplementation(libs.common.uitest)`; the Compose and UiAutomator test libraries come with it and **never reach `common` or the app's main code** |
-| `scripts/stitch_demo.py` | this repo | Cuts the recording at the demo ranges, burns the captions in |
+| `scripts/stitch_demo.py` | this repo | Cuts the recording at the demo ranges and re-encodes it (the plain screen), and writes the timeline of each clip next to it |
 | `scripts/ui_demos.py` | this repo | The orchestration, used by the PR job and by the self-test: detect, assemble, run (with or without recording), manifest, check, publish, unpublish |
 | `scripts/ui_apks.py`, `scripts/ui_instrument.py` | this repo | `assemble`: the app APK and the test APK, built once by Gradle into one folder. `run`: installs them and runs `am instrument`, with no Gradle, and reads its output for the verdict |
 | `UIT-*` rules | `checks/structure/` | The lint of the tests, in the `conventions` job and in the hook |
@@ -99,7 +99,7 @@ A test imports nothing from `androidx.compose.ui.test`, Espresso or UiAutomator 
 | `swipe(tag, SwipeDirection.Left)` | `Swipe left: ...` | A swipe on the node |
 | `goBack()` | `Go back` | Back, given to the activity's own back dispatcher |
 | `see(tag)`, `see(tag, text = "...")`, `seeNot(tag)` | `See: ...`, `See no: ...` | Waits until the node is shown (with exactly this text) or gone |
-| `note("Text")` | the text | A caption in the video, nothing is done |
+| `note("Text")` | the text | A caption in the timeline of the video, nothing is done |
 | `perform(FavouritesFlowRoutines.openFlagList)` | (its actions) | [Reusable setup](#routines) |
 
 Every action **writes its caption to the log, then performs**, and waits up to `UiTestDefaults.timeout` (10 s, `timeout = 20.seconds` per call, at most 30 s, `UIT-10`) for its node, so a test has no sleeps.
@@ -163,11 +163,11 @@ The rule writes one JSON line per entry, closed at once so that a crash loses no
 in `epochMs`; the failure screenshot is next to it as `.png`.
 
 ```
-{"kind":"begin","epochMs":1760000000000,"test":"FavouritesFlowTest.addFlagToFavourites"}
-{"kind":"action","epochMs":1760000001200,"caption":"Tap: Home flags tab"}
+{"kind":"begin","epochMs":1760000000000,"test":"FavouritesFlowTest.addFlagToFavourites","screen":{"width":1080,"height":2340}}
+{"kind":"action","epochMs":1760000001200,"caption":"Tap: Home flags tab","action":"tap","tag":"HomePage.flagsTab","bounds":{"left":0.0,"top":0.92,"right":0.5,"bottom":1.0}}
 {"kind":"flash","epochMs":1760000001300,"durationMs":"200"}
 {"kind":"demoStart","epochMs":1760000002000,"title":"Favourite a flag"}
-{"kind":"action","epochMs":1760000002100,"caption":"Tap: France flag card"}
+{"kind":"action","epochMs":1760000002100,"caption":"Tap: France flag card","action":"tap","tag":"FlagListPage.flagCard.fr","bounds":{"left":0.05,"top":0.31,"right":0.95,"bottom":0.42}}
 {"kind":"system","epochMs":1760000003000,"caption":"System: Network offline"}
 {"kind":"note","epochMs":1760000004000,"caption":"Back online later"}
 {"kind":"demoStop","epochMs":1760000009000,"title":"Favourite a flag"}
@@ -176,10 +176,11 @@ in `epochMs`; the failure screenshot is next to it as `.png`.
 ```
 
 `scripts/stitch_demo.py` needs the device clock at the start of the recording. For each demo it cuts `demoStart`..`demoStop` from **0.5 s before `demoStart`** (the screen before the first action) to **0.15 s before `demoStop`** (the first frame after it can already be the closing window: the activity is closed right after the test ends, and anything later is a blank window; the demo holds its last state on screen until `demoStop`), **re-encodes** (frame accurate, constant frame rate, because `screenrecord` records
-at a variable one) at 720 px wide, and adds the captions of the entries inside the demo as **numbered steps in a black bar below the video** (white text, left aligned, `1. Tap: Credits button`; nothing is drawn over the app): each from its own timestamp until the next entry (the last until `demoStop`), every special character escaped. The bar has the same height in every clip and for every step (112 px: two lines of the longest caption, wrapped, never more), so the video is always the same size (720 x 1392) and does not move from step to step.
+at a variable one) at 720 px wide, h264, `faststart`. **Nothing is drawn on the clip**: it is the plain screen (720 px wide, the height of the display's aspect). The entries inside the demo become the steps of its
+[timeline](#the-timeline-of-a-clip-the-contract-between-ci-and-apphub), `<slug>.json` next to `<slug>.mp4`, each from its own timestamp until the next entry (the last until the end of the clip).
 A clip over 60 s or under 4 s fails and names the demo.
 
-**Where the recording starts: the flash.** A video has no clock, and the clock read before `screenrecord` launches is not the time of its first frame (the encoder starts 0.1-0.9 s later, differently on every run). So, like the clapperboard of a film, the library **flashes the whole screen magenta for 200 ms before every demo** (a view over the activity's window, `UiTestRule.showFlash`) and logs a `flash` entry whose `epochMs` is the moment it was drawn. `scripts/demo_sync.py` finds the flash in the recording **by its colour** (a frame with nearly all pixels magenta; a run of 0.1-0.6 s), which is pure arithmetic on pixels: no judgement, no search, nothing tuned to the app. The first frame of the recording is then at `logged time + 30 ms (the flash reaches the display about two frames after it is drawn) - video time of the flash`. Every flash gives that number, they agree to a frame when it is right, and the median of the group of agreeing ones is used (a flash paired with the wrong one gives a number seconds away and is out-voted; several recording segments each get their own start from their own flashes). The flash comes 0.7 s before `demoStart` and the clip starts 0.5 s before it, so the flash is never in a clip, and the screen is still when the clip starts. **There is no fallback:** a log without a flash (an app on an older library), or a recording where it is not found, fails the job (exit 3, naming the demo and the reason), because a guess would put the captions off by a few tenths of a second. The job log prints `Sync:` lines. `scripts/demo_timing.py` then measures the real clips of the self-test (the time the picture changes against the time the caption appears) and fails when a caption is more than 0.15 s late, or the clip ends on a blank frame or still changes in its last second.
+**Where the recording starts: the flash.** A video has no clock, and the clock read before `screenrecord` launches is not the time of its first frame (the encoder starts 0.1-0.9 s later, differently on every run). So, like the clapperboard of a film, the library **flashes the whole screen magenta for 200 ms before every demo** (a view over the activity's window, `UiTestRule.showFlash`) and logs a `flash` entry whose `epochMs` is the moment it was drawn. `scripts/demo_sync.py` finds the flash in the recording **by its colour** (a frame with nearly all pixels magenta; a run of 0.1-0.6 s), which is pure arithmetic on pixels: no judgement, no search, nothing tuned to the app. The first frame of the recording is then at `logged time + 30 ms (the flash reaches the display about two frames after it is drawn) - video time of the flash`. Every flash gives that number, they agree to a frame when it is right, and the median of the group of agreeing ones is used (a flash paired with the wrong one gives a number seconds away and is out-voted; several recording segments each get their own start from their own flashes). The flash comes 0.7 s before `demoStart` and the clip starts 0.5 s before it, so the flash is never in a clip, and the screen is still when the clip starts. **There is no fallback:** a log without a flash (an app on an older library), or a recording where it is not found, fails the job (exit 3, naming the demo and the reason), because a guess would put the steps of the timeline off by a few tenths of a second. The job log prints `Sync:` lines. `scripts/demo_timing.py` then measures the real clips of the self-test (the time the picture changes against the `startMs` of the steps of its timeline) and fails when a step starts more than 0.15 s after its picture changed, or the clip ends on a blank frame or still changes in its last second.
 
 ## The timeline of a clip (the contract between CI and AppHub)
 
@@ -237,7 +238,7 @@ Tests run **against the real network by default**: an end-to-end test is worth m
 
 - **Test accounts and public data only.** Never the owner's account, never real personal data.
 - **Least-privilege tokens**, if the app needs one: read-only, scoped to the test data. A token in a test is in the repo and in the log of the run.
-- **The videos on the `demos` branch are public** (the repos are), and so are the captions. Nothing shown on screen during a demo may be private. Never type a secret in a test (`UIT-18`).
+- **The videos on the `demos` branch are public** (the repos are), and so are the timelines. Nothing shown on screen during a demo may be private. Never type a secret in a test (`UIT-18`).
 - A flow that **writes data** (a post, a purchase, a deletion) uses a fake of the backend, or an account made for the tests that is reset; do not point a destructive flow at a real service.
 
 ## The `demos` branch and `manifest.json`
@@ -247,6 +248,7 @@ Clips are published to the branch **`demos`** of the app repo: an orphan branch,
 ```
 demos/42/manifest.json
 demos/42/FavouritesFlowTest.addFlagToFavourites/favourite-a-flag.mp4
+demos/42/FavouritesFlowTest.addFlagToFavourites/favourite-a-flag.json
 ```
 
 The URL of a clip is `https://github.com/<owner>/<repo>/raw/demos/demos/<pr>/<file>`. `manifest.json`, which a later AppHub change reads:
@@ -259,12 +261,12 @@ The URL of a clip is `https://github.com/<owner>/<repo>/raw/demos/demos/<pr>/<fi
   "repo": "owner/name",
   "clips": [
     {"test": "FavouritesFlowTest.addFlagToFavourites", "testId": "com.x.uitest.flows.FavouritesFlowTest#addFlagToFavourites",
-     "demo": "Favourite a flag", "file": "FavouritesFlowTest.addFlagToFavourites/favourite-a-flag.mp4", "durationSec": 12.4, "captions": 5}
+     "demo": "Favourite a flag", "file": "FavouritesFlowTest.addFlagToFavourites/favourite-a-flag.mp4", "timeline": "FavouritesFlowTest.addFlagToFavourites/favourite-a-flag.json", "durationSec": 12.4, "steps": 5}
   ]
 }
 ```
 
-`file` is relative to the folder of the manifest. MP4 is kept as it is. `commit` lets the reader say that a video is out of date when the PR has moved on.
+`file` and `timeline` are relative to the folder of the manifest (`demos/<pr>/...`; the `.json` of a clip is published with its `.mp4`). MP4 is kept as it is. `commit` lets the reader say that a video is out of date when the PR has moved on.
 
 ## The rules (`UIT-*`)
 
@@ -343,7 +345,10 @@ Taken without the owner, in the order they came up; change any of them here and 
 - **Font sizes** are the four steps of Android's setting: 0.85, 1.0, 1.15 and 1.3.
 - **The suite (pass 1) decides the check; the recording pass never fails the PR** (a flake of a demo is reported, not a failure).
 - **Not required at first**: the job is not in `automerge`'s `needs` and not a required check ([required-checks.md](required-checks.md#promoting-the-ui-test-job)).
-- **Captions are in a black bar under the video, not over it**: they cover nothing of the app, the video keeps its size whatever the step, and a fixed bar that holds two lines is enough for the 40 characters of a description plus the kind of action and the number.
+- **The captions are no longer burned into the video, in a black bar or anywhere: that decision (an earlier version of this page) is reversed.** CI now records the plain screen and writes a JSON timeline (kind, caption, tag and bounds of every step); AppHub draws the captions and the highlights live. Why: (1) all styling and placement
+  (the bar, its font, its size, the numbering, where a caption goes on a landscape or a tablet) belongs in AppHub, where it can change without CI and without re-recording; (2) highlighting the component a step is about (a ring around the tapped card) needs a live overlay, which a burned-in video cannot do after the fact, and bounds
+  are only known to the test; (3) one source of truth: the same timeline serves the caption list, the highlight and any later reader, instead of text that exists only as pixels; (4) a change of look never means re-encoding every clip of every PR. The cost: a reader that does not read the timeline shows a plain video with no captions at all; that is accepted (AppHub is the reader).
+- **The bounds are taken in screen coordinates at the start of the step, after the node is awaited**, and the log entry keeps the time the action was taken (written once the bounds are known; when the node never comes it is written without them). `scroll` is about the list that is scrolled, not the item (which is not composed yet); an assertion's bounds are those of the node once it is shown.
 - **Videos are 720 px wide, re-encoded to H.264 at a constant frame rate, starting 0.5 s before the demo and ending 0.15 s before its end**, one per demo, 4 to 60 s.
 - **The recording pass runs only when the suite passed**, and **a demo that fails only there is a flake** (an annotation and a row in the job summary, no clip, the job passes); a clip that cannot be stitched (over 60 s, no log) fails the job, because the PR has to change.
 - **Publishing uses the workflow token** (`contents: write` of the caller), not the owner's token: a push to the orphan `demos` branch then starts no workflow, and no secret reaches the publish script. A PR from a fork publishes nothing and keeps the clips as an artifact; a PR that was closed while the job ran is not published.
@@ -375,8 +380,9 @@ repository), the lint rules on fixtures, the workflows with `actionlint`. **Not 
 
 - that the emulator boots with the chosen configuration, and that `screenrecord` produces a usable file there;
 - the **system actions** on a real emulator: `svc wifi/data` for the network, `settings put system font_scale`, `cmd uimode night`, and the rotation settings, and that the Compose rule survives the recreation of the activity;
-- the **alignment of the captions with the video** is checked by `demo_timing.py` on the sample clips of the self-test (a caption may lag its picture by 0.15 s at most), not on the clips of an app. It rests on the flash: the 30 ms between drawing it and seeing it on the display is an estimate, not measured on a device (the self-test would show a constant offset); a demo whose flash was not drawn (the view could not be added) fails the job, there is no estimate;
+- the **alignment of the timeline with the video** is checked by `demo_timing.py` on the sample clips of the self-test (a step may start 0.15 s after its picture changed at most), not on the clips of an app. It rests on the flash: the 30 ms between drawing it and seeing it on the display is an estimate, not measured on a device (the self-test would show a constant offset); a demo whose flash was not drawn (the view could not be added) fails the job, there is no estimate;
 - Back through the activity's dispatcher and the `performScrollToNode` of a real lazy list in an app;
 - **the time the single APK build saves**, until a run of the new jobs has been measured on an app (the numbers above are of the old jobs, and the new total is estimated from them);
+- the **timeline's `bounds`** on a real device: the Kotlin that reads them (`UiDriver.locate`, `boundsInWindow` plus the position of the window on the display, `UiObject2.visibleBounds` for an external tag, `UiDevice.displayWidth/Height`) was written without a Gradle or an Android SDK to compile it, so the compile and the numbers (that they land on the component in the picture, system bars included) are first shown by the self-test; the Python side is tested with real ffmpeg video and logs written by hand;
 - that the generated description's `demos` block and AppHub's reading of it work on a real PR of an app (AppHub needs a follow-up);
 - `ExternalTags` against a real permission dialog.
