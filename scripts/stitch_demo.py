@@ -8,8 +8,10 @@ The log is written by the Kotlin `UiTestRule` on the device (one JSON object per
 docs/ui-tests.md). Only what lies between a `demoStart` and its `demoStop` is kept, so the setup of a test is trimmed. Per demo,
 `<slug of the title>.mp4` is written to the output folder: padded by 0.3 s on both sides (clamped to the recording), re-encoded
 (frame accurate, and a constant frame rate, because `screenrecord` records a variable one), scaled to a width of 720, h264/yuv420p,
-`faststart`. Every `action`, `note` and `system` entry between the two is a caption, shown from its own time to the time of the next
-entry (the last one until `demoStop`). A clip over 60 s or under 2 s (padding included) is an error naming the demo and the test.
+`faststart`. Every `action`, `note` and `system` entry between the two is a step, shown from its own time to the time of the next
+entry (the last one until `demoStop`), as white text, left aligned and numbered ("1. Tap: Credits button", "2. ..."), in a black bar **below**
+the video: the captions never cover the app. The bar has the same height in every clip and for every step, big enough for two lines of the longest
+caption, so the video is always the same size and never moves; a step with no text on is an empty bar. A clip over 60 s or under 2 s (padding included) is an error naming the demo and the test.
 
 The captions are written to text files and read by `drawtext` with `textfile=` and `expansion=none`, so no character of a caption
 (`: ' \\ % , [ ] ; = "`, unicode) can break the filter graph. Prints a JSON list
@@ -24,6 +26,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import textwrap
 import unicodedata
 from dataclasses import dataclass
 from pathlib import Path
@@ -33,6 +36,12 @@ MIN_SECONDS = 2.0
 MAX_SECONDS = 60.0
 WIDTH = 720
 FPS = 30
+BAR_HEIGHT = 112      # px, the black bar under the video: always this high, two lines of text at BAR_FONT_SIZE with room around them
+BAR_FONT_SIZE = 28
+BAR_MARGIN = 24       # px, left of the text; the first line starts BAR_MARGIN below the top of the bar
+BAR_LINE_SPACING = 6
+BAR_LINE_CHARS = 34   # characters of a line: the widest letters of DejaVu Sans at BAR_FONT_SIZE still fit in WIDTH - 2 * BAR_MARGIN
+BAR_LINES = 2
 CAPTION_KINDS = ("action", "note", "system")
 FONT_ENV = "DEMO_FONT"
 FONT_CANDIDATES = (
@@ -189,11 +198,11 @@ def captions_of(demo, record_start_ms, clip_start, clip_end):
 
 
 def write_caption_files(captions, folder):
-    """Writes the text of each caption to its own file (no trailing newline), returns the paths."""
+    """Writes the text of each step (numbered from 1, in the lines of the bar) to its own file (no trailing newline), returns the paths."""
     paths = []
     for index, caption in enumerate(captions):
         path = Path(folder) / f"caption_{index}.txt"
-        path.write_text(caption.text, encoding="utf-8")
+        path.write_text(bar_text(index + 1, caption.text), encoding="utf-8")
         paths.append(path)
     return paths
 
@@ -203,31 +212,29 @@ def quote(value):
     return "'" + str(value).replace("'", "'\\''") + "'"
 
 
-def font_size(text, width):
-    """The size of the font, smaller for a long caption so that it fits the width (about 0.6 of the size per character)."""
-    return max(14, min(32, int((width - 40) / (0.6 * max(len(text), 1)))))
+def bar_text(number, text):
+    """The text of a step in the bar: `N. text`, in lines of at most BAR_LINE_CHARS characters, at most BAR_LINES of them (the end of a longer
+    one is cut with `...`). Never longer than the bar holds, whatever the caption says."""
+    lines = textwrap.wrap(f"{number}. {text}", width=BAR_LINE_CHARS, break_long_words=True, break_on_hyphens=False) or [f"{number}."]
+    if len(lines) > BAR_LINES:
+        lines = lines[:BAR_LINES]
+        lines[-1] = lines[-1][:BAR_LINE_CHARS - 3].rstrip() + "..."
+    return "\n".join(lines)
 
 
-STYLES = {
-    # kind: (font colour, box colour, y position)
-    "action": ("white", "black@0.65", "h-text_h-h*0.08"),
-    "note": ("0xA8D8FF", "black@0.65", "h-text_h-h*0.08"),
-    "system": ("0xFFE082", "0x4A148C@0.8", "h*0.06"),
-}
-
-
-def drawtext(caption, path, font, width):
-    """The drawtext filter of one caption: reads the text from the file, no `%` expansion, shown only between its times."""
-    colour, box, y = STYLES.get(caption.kind, STYLES["action"])
-    return (f"drawtext=fontfile={quote(font)}:textfile={quote(path)}:expansion=none:fontsize={font_size(caption.text, width)}"
-            f":fontcolor={colour}:box=1:boxcolor={box}:boxborderw=12:x={quote('max(10,(w-text_w)/2)')}:y={quote(y)}"
+def drawtext(caption, path, font):
+    """The drawtext filter of one step: white, left aligned in the bar below the video, reads the text from the file (no `%` expansion), shown only
+    between its times. It is made after the `pad` of build_filter, so `h` is the height of the video and the bar."""
+    return (f"drawtext=fontfile={quote(font)}:textfile={quote(path)}:expansion=none:fontsize={BAR_FONT_SIZE}:line_spacing={BAR_LINE_SPACING}"
+            f":fontcolor=white:x={BAR_MARGIN}:y={quote(f'h-{BAR_HEIGHT}+{BAR_MARGIN}')}"
             f":enable={quote(f'between(t,{caption.start:.3f},{caption.end:.3f})')}")
 
 
 def build_filter(captions, paths, font, width=WIDTH, fps=FPS):
-    """The video filter: constant frame rate, scaled to the width (an even height), then one drawtext per caption."""
-    parts = [f"fps={fps}", f"scale={width}:-2", "format=yuv420p"]
-    parts += [drawtext(c, p, font, width) for c, p in zip(captions, paths)]
+    """The video filter: constant frame rate, scaled to the width (an even height), a black bar of BAR_HEIGHT added below, then one drawtext per
+    step. The bar is there with or without captions, so a clip always has the same size."""
+    parts = [f"fps={fps}", f"scale={width}:-2", f"pad=iw:ih+{BAR_HEIGHT}:0:0:black", "format=yuv420p"]
+    parts += [drawtext(c, p, font) for c, p in zip(captions, paths)]
     return ",".join(parts)
 
 

@@ -105,26 +105,39 @@ class FilterTest(unittest.TestCase):
         caption = s.Caption("action", s.one_line(NASTY), 0, 2)
         with tempfile.TemporaryDirectory() as folder:
             (path,) = s.write_caption_files([caption], folder)
-            self.assertEqual(s.one_line(NASTY), path.read_text(encoding="utf-8"))
+            self.assertEqual("1. " + s.one_line(NASTY), path.read_text(encoding="utf-8").replace("\n", " "))
             graph = s.build_filter([caption], [path], "/f/Font.ttf")
         self.assertNotIn("100%", graph)
         self.assertNotIn("it's", graph)
         self.assertIn("textfile=", graph)
         self.assertIn("expansion=none", graph)
-        self.assertTrue(graph.startswith("fps=30,scale=720:-2,format=yuv420p,drawtext="))
+        self.assertTrue(graph.startswith(f"fps=30,scale=720:-2,pad=iw:ih+{s.BAR_HEIGHT}:0:0:black,format=yuv420p,drawtext="))
 
-    def test_system_captions_are_styled_differently(self):
-        action = s.drawtext(s.Caption("action", "a", 0, 1), "/t/a.txt", "/f.ttf", 720)
-        system = s.drawtext(s.Caption("system", "a", 0, 1), "/t/a.txt", "/f.ttf", 720)
-        self.assertNotEqual(action, system)
+    def test_the_text_is_white_left_aligned_in_the_bar_below_the_video_for_every_kind(self):
+        for kind in ("action", "note", "system"):
+            graph = s.drawtext(s.Caption(kind, "a", 0, 1), "/t/a.txt", "/f.ttf")
+            self.assertIn("fontcolor=white", graph)
+            self.assertIn(f"x={s.BAR_MARGIN}:", graph)
+            self.assertIn(f"y='h-{s.BAR_HEIGHT}+{s.BAR_MARGIN}'", graph)
+            self.assertNotIn("box=1", graph)  # nothing is drawn over the video
+
+    def test_the_bar_is_there_without_captions_and_a_step_is_numbered_from_one(self):
+        self.assertIn("pad=", s.build_filter([], [], "/f.ttf"))
+        self.assertEqual("1. Tap: Go", s.bar_text(1, "Tap: Go"))
+        self.assertEqual("12. See: Go", s.bar_text(12, "See: Go"))
+
+    def test_a_long_step_wraps_into_the_lines_of_the_bar_and_never_beyond(self):
+        text = s.bar_text(3, "Scroll to: " + "W" * 40)
+        self.assertLessEqual(len(text.splitlines()), s.BAR_LINES)
+        self.assertTrue(all(len(line) <= s.BAR_LINE_CHARS for line in text.splitlines()))
+        longest = "Type in: " + "x" * 40  # the longest caption a test can make
+        self.assertNotIn("...", s.bar_text(99, longest))
+        cut = s.bar_text(1, "word " * 60)
+        self.assertEqual(s.BAR_LINES, len(cut.splitlines()))
+        self.assertTrue(cut.endswith("..."))
 
     def test_quote_closes_and_reopens_for_a_quote(self):
         self.assertEqual("'a'\\''b'", s.quote("a'b"))
-
-    def test_font_size_shrinks_for_long_text(self):
-        self.assertEqual(32, s.font_size("Tap: x", 720))
-        self.assertLess(s.font_size("x" * 80, 720), 32)
-        self.assertGreaterEqual(s.font_size("x" * 500, 720), 14)
 
     def test_font_from_the_environment(self):
         with tempfile.NamedTemporaryFile(suffix=".ttf") as f:
@@ -190,7 +203,7 @@ class StitchTest(unittest.TestCase):
         self.assertEqual((720, "h264", "yuv420p", "30/1", "30/1"),
                          (stream["width"], stream["codec_name"], stream["pix_fmt"], stream["r_frame_rate"], stream["avg_frame_rate"]))
         self.assertEqual(0, stream["height"] % 2)
-        self.assertEqual(1280, stream["height"])
+        self.assertEqual(1280 + s.BAR_HEIGHT, stream["height"])
         _, second_duration = ffprobe(second, "width")
         self.assertAlmostEqual(2.3, second_duration, delta=0.15)  # clamped to the recording (12 s) at the end
 
