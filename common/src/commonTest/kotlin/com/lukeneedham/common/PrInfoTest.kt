@@ -20,6 +20,13 @@ class PrInfoTest {
     }
 
     @Test
+    fun showsTheTitleAndFallsBackToTheBranch() {
+        assertEquals("Fix the login", parsePrInfo("""{"number": 1, "branch": "claude/x", "title": " Fix the login "}""")!!.label)
+        assertEquals("claude/x", parsePrInfo("""{"number": 1, "branch": "claude/x"}""")!!.label)
+        assertEquals("claude/x", parsePrInfo("""{"number": 1, "branch": "claude/x", "title": "  "}""")!!.label)
+    }
+
+    @Test
     fun rejectsAnythingElse() {
         assertNull(parsePrInfo(""))
         assertNull(parsePrInfo("42\nfeature\n"))

@@ -15,7 +15,7 @@ class PrInfo(unittest.TestCase):
         (self.app / "app/src/androidMain").mkdir(parents=True)
         path = pr_info.write_pr_info(self.app, 42, "claude/debug-root")
         self.assertEqual(self.app / "app/src/androidMain/assets/pr-info.json", path)
-        self.assertEqual({"number": 42, "branch": "claude/debug-root"}, json.loads(path.read_text()))
+        self.assertEqual({"number": 42, "branch": "claude/debug-root", "title": ""}, json.loads(path.read_text()))
 
     def test_writes_to_main_in_a_plain_android_app(self):
         (self.app / "app/src/main").mkdir(parents=True)
@@ -26,10 +26,10 @@ class PrInfo(unittest.TestCase):
         path = pr_info.write_pr_info(self.app, 1, "a\nb  c")
         self.assertEqual("a b c", json.loads(path.read_text())["branch"])
 
-    def test_writes_only_the_number_and_the_branch(self):
+    def test_writes_the_number_the_branch_and_the_title(self):
         (self.app / "app/src/androidMain/assets").mkdir(parents=True)
-        path = pr_info.write_pr_info(self.app, 42, "claude/x")
-        self.assertEqual({"number": 42, "branch": "claude/x"}, json.loads(path.read_text()))
+        path = pr_info.write_pr_info(self.app, 42, "claude/x", "Fix  the\nlogin")
+        self.assertEqual({"number": 42, "branch": "claude/x", "title": "Fix the login"}, json.loads(path.read_text()))
 
     def test_a_branch_with_quotes_is_still_valid_json(self):
         (self.app / "app/src/main").mkdir(parents=True)

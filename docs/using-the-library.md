@@ -242,14 +242,14 @@ entry that opens its own debug page, keep that.
 
 `DebugRoot` is the single call that the library needs at the root of an app: it hands the composition locals to the app
 (a local for each setting that has its own, today `LocalAnimationSpeed`; it calls `ProvideDebugSettings` inside, which apps no longer call themselves), and in a debug build it
-shows **what is being tested** on every page: the name of the PR's branch and a button that opens the PR in AppHub. A release build
+shows **what is being tested** on every page: the PR's title and a button that opens the PR in AppHub. A release build
 shows only the app's content.
 
 How that is shown (today a 50 dp bar above the content) is the library's to change and **not part of the API**: the content gets
 the space that is left, so an app never assumes it is the whole screen, and applies the system bars and the keyboard as always
-(`Scaffold`, `safeDrawingPadding`; the top inset that the bar takes up is already consumed). The branch and the PR number come from
-the asset `pr-info.json` (`{"number": 42, "branch": "…"}`) that the PR build of CI writes before it builds the APK ([`scripts/pr_info.py`](../scripts/pr_info.py)), and the
-button needs the AppHub id asset that the sync writes; a build without them (a local build) shows "Not a pull request build" and no button.
+(`Scaffold`, `safeDrawingPadding`; the top inset that the bar takes up is already consumed). The title (the branch name where the file has none) and the PR number come from
+the asset `pr-info.json` (`{"number": 42, "branch": "…", "title": "…"}`) that the PR build of CI writes before it builds the APK ([`scripts/pr_info.py`](../scripts/pr_info.py)), and the
+button needs the AppHub id asset that the sync writes; a build without them (a local build) shows "main" and no button.
 
 **An app that shows the debug pages wraps its content in it once, near the root, even if it reads no setting yet.**
 An app with no animation to scale today may need another debug setting tomorrow. If the app is

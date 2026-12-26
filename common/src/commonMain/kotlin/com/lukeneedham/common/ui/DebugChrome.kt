@@ -95,7 +95,7 @@ private fun DebugBar(topInsets: WindowInsets, onNotesClick: (() -> Unit)?) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             DebugText(
-                text = info?.branch ?: "Not a pull request build",
+                text = info?.label ?: "main",
                 modifier = Modifier.weight(1f),
                 color = theme.onPrimary,
                 fontWeight = FontWeight.Medium,
