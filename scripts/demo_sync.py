@@ -50,6 +50,23 @@ def rgb_frames(video, fps=FPS, size=SIZE, run=subprocess.run):
     return [data[i:i + step] for i in range(0, len(data) - step + 1, step)]
 
 
+def magenta_share(frame):
+    """The share (0-1) of the pixels of a frame that are magenta."""
+    pixels = len(frame) // 3
+    return sum(1 for i in range(0, len(frame) - 2, 3) if frame[i] > 170 and frame[i + 1] < 100 and frame[i + 2] > 170) / pixels if pixels else 0.0
+
+
+def describe_frames(frames, fps=FPS):
+    """For the log when no flash is found: the frame with the most magenta, how much, and its average colour."""
+    if not frames:
+        return "the video has no frames"
+    best = max(range(len(frames)), key=lambda i: magenta_share(frames[i]))
+    f = frames[best]
+    n = len(f) // 3
+    mean = tuple(round(sum(f[c::3]) / n) for c in range(3))
+    return f"{len(frames)} frames ({len(frames) / fps:.1f} s), the most magenta is frame {best} ({best / fps:.2f} s): {magenta_share(f):.0%} of the pixels, average colour {mean}"
+
+
 def flash_onsets(frames, fps=FPS):
     """Seconds of the video at which each flash began: the middle of the frame before the first flash frame and that frame (the flash appeared
     between the two). A run of flash frames shorter or longer than believable is not a flash."""
@@ -83,11 +100,15 @@ def start_from_flashes(flash_times_ms, onsets, launch_ms, latency_ms=FLASH_LATEN
 def sync_segments(segments, entries, flash_onsets_of=None, out=print):
     """Sets `start_ms` of each segment: from the flashes when there are some, else the launch clock + FALLBACK_LAG_MS. Prints what it did."""
     flash_times = [int(e["epochMs"]) for e in entries if e.get("kind") == "flash"]
+    out(f"Sync: the log has {len(flash_times)} flash entries at {flash_times}")
     for segment in segments:
         found = None
         if flash_times:
             try:
-                onsets = (flash_onsets_of or (lambda p: flash_onsets(rgb_frames(p))))(segment.local)
+                frames = rgb_frames(segment.local) if flash_onsets_of is None else None
+                if frames is not None:
+                    out(f"Sync: segment {segment.index}: {describe_frames(frames)}")
+                onsets = flash_onsets_of(segment.local) if flash_onsets_of is not None else flash_onsets(frames)
             except RuntimeError as error:
                 out(f"::warning::Sync: segment {segment.index} could not be read: {error}")
                 onsets = []

@@ -84,7 +84,7 @@ class SyncSegmentsTest(unittest.TestCase):
         sy.sync_segments([segment], self.entries(), flash_onsets_of=lambda p: FLASH_ONSETS, out=lines.append)
         self.assertAlmostEqual(TRUE_START, segment.start_ms, delta=2)
         self.assertTrue(segment.synced)
-        self.assertIn("Sync: segment 0", lines[0])
+        self.assertIn("Sync: segment 0", lines[-1])
 
     def test_without_a_flash_in_the_log_the_estimate_is_used_with_a_warning(self):
         segment = dr.Segment(0, "r0", LAUNCH, Path("a"), 20.0)
@@ -92,15 +92,15 @@ class SyncSegmentsTest(unittest.TestCase):
         sy.sync_segments([segment], [{"kind": "action", "epochMs": LAUNCH + 1, "caption": "Tap"}], flash_onsets_of=lambda p: [], out=lines.append)
         self.assertEqual(LAUNCH + sy.FALLBACK_LAG_MS, segment.start_ms)
         self.assertFalse(segment.synced)
-        self.assertIn("::warning", lines[0])
-        self.assertIn("no flash", lines[0])
+        self.assertIn("::warning", lines[-1])
+        self.assertIn("no flash", lines[-1])
 
     def test_a_flash_in_the_log_but_not_in_the_video_uses_the_estimate(self):
         segment = dr.Segment(0, "r0", LAUNCH, Path("a"), 20.0)
         lines = []
         sy.sync_segments([segment], self.entries(), flash_onsets_of=lambda p: [], out=lines.append)
         self.assertEqual(LAUNCH + sy.FALLBACK_LAG_MS, segment.start_ms)
-        self.assertIn("found in the video", lines[0])
+        self.assertIn("found in the video", lines[-1])
 
     def test_an_unreadable_video_uses_the_estimate(self):
         def fail(path):
@@ -109,7 +109,7 @@ class SyncSegmentsTest(unittest.TestCase):
         lines = []
         sy.sync_segments([segment], self.entries(), flash_onsets_of=fail, out=lines.append)
         self.assertEqual(LAUNCH + sy.FALLBACK_LAG_MS, segment.start_ms)
-        self.assertIn("could not be read", lines[0])
+        self.assertIn("could not be read", lines[-1])
 
     def test_each_segment_has_its_own_start(self):
         a = dr.Segment(0, "r0", LAUNCH, Path("a"), 20.0)
