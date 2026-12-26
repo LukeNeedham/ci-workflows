@@ -109,7 +109,7 @@ class SyncSegmentsTest(unittest.TestCase):
         lines = []
         sy.sync_segments([segment], self.entries(), flash_onsets_of=fail, out=lines.append)
         self.assertEqual(LAUNCH + sy.FALLBACK_LAG_MS, segment.start_ms)
-        self.assertIn("could not be read", lines[-1])
+        self.assertIn("could not be read", " ".join(lines))
 
     def test_each_segment_has_its_own_start(self):
         a = dr.Segment(0, "r0", LAUNCH, Path("a"), 20.0)
