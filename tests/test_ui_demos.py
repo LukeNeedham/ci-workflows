@@ -495,6 +495,7 @@ class PublishTest(unittest.TestCase):
         folder = self.clips("cmd")
         out = io.StringIO()
         with mock.patch.dict(os.environ, {"MY_TOKEN": "tok123"}), contextlib.redirect_stdout(out):
+            os.environ.pop("GITHUB_OUTPUT", None)  # in Actions the outputs go to this file and not to the log
             code = u.main(["publish", "--dir", str(folder), "--pr", "4", "--repo", "o/n", "--token-env", "MY_TOKEN", "--remote-url", self.url])
             code2 = u.main(["unpublish", "--pr", "4", "--repo", "o/n", "--token-env", "MY_TOKEN", "--remote-url", self.url])
         self.assertEqual((0, 0), (code, code2))
