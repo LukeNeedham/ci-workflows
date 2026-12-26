@@ -185,7 +185,7 @@ class RecorderTest(unittest.TestCase):
         self.assertIn("date +%s%3N; exec screenrecord --size 720x1280", script)
         self.assertIn("--time-limit 170", script)
 
-    def test_stop_signals_adb_and_pkills_screenrecord_then_pulls(self):
+    def test_stop_tells_screenrecord_on_the_device_and_then_pulls(self):
         with tempfile.TemporaryDirectory() as d:
             video = Path(d, "r.mp4")
             video.write_bytes(b"x")
@@ -198,8 +198,9 @@ class RecorderTest(unittest.TestCase):
                 threading.Event().wait(0.01)
             segments, _ = quiet(rec.stop, Path(d, "pulled"))
             self.assertEqual([START], [s.start_ms for s in segments])
-            self.assertEqual([dr.signal.SIGINT], runner.processes[0].signals)
-            self.assertIn(["adb", "shell", "pkill -2 screenrecord"], runner.calls)
+            # only the device is told to stop: a signal to the local adb drops the connection and screenrecord is hung up before it finishes the file
+            self.assertEqual([], runner.processes[0].signals)
+            self.assertIn(["adb", "shell", dr.STOP_SCRIPT], runner.calls)
             self.assertEqual(10.0, segments[0].seconds)
 
     def test_a_segment_that_ends_by_itself_is_followed_by_the_next(self):

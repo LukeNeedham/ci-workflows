@@ -12,7 +12,6 @@ that covers it, or the consecutive ones joined by ffmpeg (stream copy: all segme
 """
 
 import re
-import signal
 import subprocess
 import threading
 import time
@@ -24,6 +23,7 @@ SIZE = "720x1280"
 BIT_RATE = 4_000_000
 MAX_QUICK_FAILURES = 3
 QUICK_SECONDS = 3
+STOP_SCRIPT = "pkill -2 screenrecord || kill -2 $(pidof screenrecord)"
 
 
 @dataclass
@@ -97,20 +97,18 @@ class Recorder:
         self.thread.start()
 
     def interrupt(self):
-        """SIGINT to the local adb and `pkill -2 screenrecord` on the device: only the latter reaches screenrecord, which then finishes the mp4."""
+        """`pkill -2 screenrecord` on the device: only that lets screenrecord write the end of the mp4. The local adb is NOT interrupted: it would
+        drop the connection and the device would hang screenrecord up before it finished the file (the video then has no `moov` atom)."""
         with self.lock:
             self.stopping = True
-            process = self.process
-        if process is not None and process.poll() is None:
-            process.send_signal(signal.SIGINT)
-        self.adb.shell("pkill -2 screenrecord")
+        self.adb.shell(STOP_SCRIPT)
 
     def wait_finished(self, timeout=30):
         """Waits for the thread, then until no screenrecord runs on the device (the mp4 is finished when it exits)."""
         if self.thread is not None:
             self.thread.join(timeout)
         for _ in range(timeout):
-            if not self.adb.shell("pgrep screenrecord").stdout.strip():
+            if not self.adb.shell("pidof screenrecord").stdout.strip():
                 return True
             self.sleep(1)
         print("::warning::screenrecord is still running after the stop; killing it, the last segment may be damaged.", flush=True)
