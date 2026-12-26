@@ -11,6 +11,7 @@ name: Android PR UI tests
 # the emulator with adb (no JDK, no Gradle, no checkout). So the Kotlin of the app is compiled once for the tests, not once per job.
 #   apks   `assembleDebug` and `assembleDebugAndroidTest` of the app in one Gradle run, the two APKs handed on as the artifact `ui-apks`. It starts
 #          with `detect`, in parallel with the build of android_pr.yml, and does not wait for it (nor for its screenshots and previews).
+#          The debug APK is so compiled twice, here and in `build`, in parallel, on purpose: docs/ui-tests.md, Decisions, "compiled twice".
 #
 # Two passes, so that the demo videos cannot make a PR fail by themselves (the suite is the check):
 #   suite  pass 1, the whole instrumented suite, nothing recorded. Its exit code is the result of the check.
