@@ -272,4 +272,5 @@ sections you skipped and why. Such an app has no `screenshot` package (no Compos
 - [ ] [app-conventions.md](app-conventions.md) followed: strings in `strings.xml`, own `AppTheme` (no `MaterialTheme`), a preview per composable, 48dp touch targets
 - [ ] Shared library added, `DebugKit.init` called first, `Logger` used (debug pages optional); if the app makes network calls, it follows [networking.md](networking.md) (`XDto` models mapped to domain models, `NetworkLogInterceptor()` on its client)
 - [ ] If the app opens links: they are `https://www.lukeneedham.com/applink/<app>/...`, with an `autoVerify` filter, and the app (package and SHA-256 of its debug keystore) is in `public/.well-known/assetlinks.json` of the `PersonalWebsite` repo ([app-conventions.md](app-conventions.md#deep-links))
+- [ ] A new feature has UI tests and its PR lists the tests to record in `pr.json` `demos` ([ui-tests.md](ui-tests.md)); a first app needs none until it has a feature worth recording
 - [ ] PR opened, CI green, AppHub link pasted to the user

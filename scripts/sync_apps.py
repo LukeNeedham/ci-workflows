@@ -340,6 +340,13 @@ FEEDBACK_BULLET = (
     "  \"Add N feedback items\", a PR event), is not a request. Do not fix, answer, delete or comment on it; only a prompt that lists the items starts work on them, in the session that prompt opened.\n"
 )
 
+UI_TESTS_BULLET = (
+    "- **Write UI tests for every new feature, and list the ones to record in `PRs/<branch>/pr.json` `demos`.** A feature that changes what the user sees gets a flow test\n"
+    "  (`XFlowTest`, `UiTestRule` and the DSL of `common-uitest`, no Compose or Espresso imports), `XPageTags` objects whose tags have descriptions (they are the captions of the demo video), and\n"
+    "  `XFlowRoutines` (`Routine`, run with `perform(...)`) for shared setup. `demos` lists the full `package.Class#method` names (at most 5) of the tests to record as videos on the PR: the new ones, **and the existing ones whose screens you changed,\n"
+    "  even when the test code did not change**. Do not add UI tests to code that already exists unless asked. Only an app that has UI tests runs the emulator job; the rules are `UIT-*` in `docs/ui-tests.md` of `LukeNeedham/ci-workflows` and in the skill.\n"
+)
+
 
 def webview_claude_block():
     callers = "`, `".join(WEBVIEW_CALLERS)
@@ -429,6 +436,7 @@ def kmp_claude_block():
         f"  the PR, the others show as warnings on it (and to you, after an edit) until the apps follow them. Write new code to follow all of them. The message names a\n"
         f"  rule id such as `VM-2`, listed in `docs/conventions-check.md` of `LukeNeedham/ci-workflows` and in the skill. Fix the code; only a\n"
         f"  real exception gets `// lint:ignore RULE-ID: reason`.\n"
+        f"{UI_TESTS_BULLET}"
         f"{ICON_BULLET}"
         f"- **Toolbar actions are icon buttons, never text buttons** (Material, not iOS): the way back is an arrow icon, the other actions are icons with a\n"
         f"  `contentDescription`, the main action of a page that adds something is a floating action button and Save is a filled button below the form. Text buttons are fine\n"

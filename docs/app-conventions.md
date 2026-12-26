@@ -300,6 +300,11 @@ Text buttons are fine elsewhere (a dialog, a sheet, a form, a card), and **by de
 it clearly. This is a default: **an app can overrule it in its own `CLAUDE.md`** (outside the managed block), and the app's own
 preference then wins, as with every default on this page.
 
+## UI tests
+
+A new feature gets Compose UI tests that run on an emulator in CI, and the PR lists the tests to record as demo videos in `pr.json`. Tags are `XPageTags` objects with descriptions, tests are `XFlowTest` classes that use only the DSL of `common-uitest`, shared setup is `XFlowRoutines`. The whole
+feature, the `UIT-*` rules and the CI behaviour are in [ui-tests.md](ui-tests.md). Existing code is not given tests unless asked.
+
 ## Room databases open a newer version too
 
 While testing, the builds of several branches are installed one over the other, and a branch may have raised the database version. The

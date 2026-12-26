@@ -174,6 +174,14 @@ class ChangedCode(unittest.TestCase):
         self.assertFalse(l.code_changed(["common/src/androidUnitTest/kotlin/x/NoContextTest.kt", "common/api/common.api", "common/README.md", ""]))
         self.assertFalse(l.code_changed([]))
 
+    def test_the_uitest_module_counts_and_its_sample_tests_and_dump_do_not(self):
+        import library_api as l
+        self.assertTrue(l.code_changed(["common-uitest/src/main/kotlin/com/lukeneedham/common/uitest/UiTestRule.kt"]))
+        self.assertTrue(l.code_changed(["common-uitest/build.gradle.kts"]))
+        self.assertFalse(l.code_changed(["common-uitest/src/androidTest/kotlin/com/lukeneedham/common/uitest/sample/SampleFlowTest.kt"]))
+        self.assertFalse(l.code_changed(["common-uitest/api/common-uitest.api"]))
+        self.assertIn("common-uitest", l.LIBRARY_PATHS)
+
 
 class WithValidator(unittest.TestCase):
     SCRIPT = 'import x.Y\n\nplugins {\n    alias(libs.plugins.kotlinMultiplatform)\n    `maven-publish`\n}\n\nkotlin {\n}\n'
@@ -185,6 +193,13 @@ class WithValidator(unittest.TestCase):
         self.assertIn("klib { enabled = true }", out)
         self.assertTrue(out.startswith("import x.Y\n"))
 
+    def test_without_klib_only_the_plugin_is_added(self):
+        import library_api as l
+        out = l.with_validator(self.SCRIPT, klib=False)
+        self.assertIn(l.VALIDATOR, out)
+        self.assertNotIn("apiValidation", out)
+        self.assertTrue(out.endswith("kotlin {\n}\n"))
+
     def test_it_is_added_once(self):
         import library_api as l
         once = l.with_validator(self.SCRIPT)
@@ -194,6 +209,58 @@ class WithValidator(unittest.TestCase):
         import library_api as l
         text = (Path(__file__).resolve().parent.parent / "common" / "build.gradle.kts").read_text()
         self.assertIn(l.VALIDATOR, l.with_validator(text))
+
+
+class Dump(unittest.TestCase):
+    """dump() with a Gradle that writes the api/ folders: both modules are dumped, each build script is changed only during the run."""
+
+    def checkout(self, base, modules):
+        for module in modules:
+            (base / module).mkdir(parents=True)
+            (base / module / "build.gradle.kts").write_text("plugins {\n    id(\"x\")\n}\n")
+
+    def dump(self, modules):
+        import tempfile
+        from unittest import mock
+        import library_api as l
+        seen = {}
+        with tempfile.TemporaryDirectory() as tmp:
+            root, out = Path(tmp) / "root", Path(tmp) / "out"
+            self.checkout(root, modules)
+
+            def gradle(command, cwd, text):
+                seen["command"] = command
+                for module in modules:
+                    seen[module] = (root / module / "build.gradle.kts").read_text()
+                    (root / module / "api").mkdir()
+                    (root / module / "api" / f"{module}.api").write_text("public final class a/B {\n}\n")
+                return mock.Mock(returncode=0)
+
+            with mock.patch.object(l.subprocess, "run", gradle):
+                l.dump(root, out)
+            seen["files"] = sorted(p.name for p in out.iterdir())
+            seen["after"] = {m: (root / m / "build.gradle.kts").read_text() for m in modules}
+        return seen
+
+    def test_both_modules_are_dumped_into_one_folder(self):
+        import library_api as l
+        seen = self.dump(["common", "common-uitest"])
+        self.assertEqual(["./gradlew", ":common:apiDump", ":common-uitest:apiDump"], seen["command"][:3])
+        self.assertEqual(["common-uitest.api", "common.api"], seen["files"])
+        self.assertIn(l.VALIDATOR, seen["common"])
+        self.assertIn("klib { enabled = true }", seen["common"])
+        self.assertIn(l.VALIDATOR, seen["common-uitest"])
+        self.assertNotIn("klib", seen["common-uitest"])
+
+    def test_the_build_scripts_are_given_back_as_they_were(self):
+        seen = self.dump(["common", "common-uitest"])
+        for text in seen["after"].values():
+            self.assertEqual('plugins {\n    id("x")\n}\n', text)
+
+    def test_a_checkout_without_the_uitest_module_dumps_only_common(self):
+        seen = self.dump(["common"])
+        self.assertEqual(["./gradlew", ":common:apiDump"], seen["command"][:2])
+        self.assertEqual(["common.api"], seen["files"])
 
 
 if __name__ == "__main__":

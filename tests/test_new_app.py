@@ -140,7 +140,7 @@ class Scaffold(unittest.TestCase):
         self.assertGreater(settings.index(library), settings.index("dependencyResolutionManagement"))
         # Everything else is this repo's own, so a change of its rules reaches the new apps
         self.assertEqual(
-            source.replace('rootProject.name = "ci-workflows"', 'rootProject.name = "LyricTutor"').replace('include(":common")', 'include(":app")'),
+            source.replace('rootProject.name = "ci-workflows"', 'rootProject.name = "LyricTutor"').replace('include(":common")\ninclude(":common-uitest")', 'include(":app")'),
             settings.replace(n.MAVEN_REPOSITORY, "", 1))
 
     def test_the_gitignore_does_not_ignore_the_keystore(self):

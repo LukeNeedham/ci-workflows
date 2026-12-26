@@ -29,3 +29,4 @@ dependencyResolutionManagement {
 rootProject.name = "ci-workflows"
 
 include(":common")
+include(":common-uitest")

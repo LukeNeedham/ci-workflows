@@ -211,3 +211,7 @@ apps before it is merged: the job runs at `@main` in every app, so a rule that t
 The checker also runs in Claude Code, as a `PostToolUse` hook of every `kmp` app (`.claude/hooks/check_conventions.py`, wired up by
 the sync, [sync.md](sync.md)). After an edit of a `.kt` file it checks that one file, with the rules that need nothing else of the app (not
 `koin-required`), and exits 2 with the errors, which Claude Code shows to Claude at once; a warning is passed to Claude as context and does not block. The hook is a few lines ([hooks-and-checks.md](hooks-and-checks.md)) that call `checks/conventions.py`, the code the job runs, so the two cannot disagree.
+
+## UI test rules
+
+The `UIT-1`..`UIT-24` rules ([`checks/structure/uitests/`](../checks/structure/uitests/)) check the UI tests, the tags objects and the `demos` of `pr.json` ([ui-tests.md](ui-tests.md#the-rules-uit-), which lists each). They read the instrumented source set (`src/androidInstrumentedTest`, `src/androidTest`), which no other rule reads, and are **inert for an app that has no UI tests**. Warnings: `UIT-4b`, `8`, `11`, `14`, `21`, `24`; the rest fail the PR. `// lint:ignore UIT-n: reason` exempts one.

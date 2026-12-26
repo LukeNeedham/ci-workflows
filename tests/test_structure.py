@@ -661,7 +661,8 @@ class ConventionsCheckTest(unittest.TestCase):
     def test_every_rule_is_documented_and_every_documented_rule_exists(self):
         docs = (Path(__file__).resolve().parent.parent / "docs" / "conventions-check.md").read_text()
         documented = set(__import__("re").findall(r"`((?:TOP|PAGE|VM|UI|SHEET|PRV|CMP|SHOT|IGNORE)-\d+)`", docs))
-        self.assertEqual(documented, set(lc.all_rules()))
+        # the UIT rules are documented in docs/ui-tests.md (tests/test_uitests_end_to_end.py)
+        self.assertEqual(documented, {r for r in lc.all_rules() if not r.startswith("UIT-")})
 
 
 SHEET = """

@@ -11,6 +11,7 @@ on:
     branches: [main]
     paths:
       - 'common/**'
+      - 'common-uitest/**'
       - 'gradle/libs.versions.toml'
       - 'build.gradle.kts'
       - 'settings.gradle.kts'

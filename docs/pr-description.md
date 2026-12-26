@@ -63,6 +63,7 @@ of a block is in a hidden `<!-- name: JSON -->` line inside it, so the wording o
 | `problem` | what is wrong with the file (instead of the two above) | |
 | `build` | the build: in progress, succeeded, failed, cancelled | `build-data`: `state`, `commit`, `apk`, `run`, `time`, `previousApk` |
 | `previews-diff` | the preview comparison, with the app icon ("App icon") as a change of its own when `app-icon.png` differs from `main`'s | `previews-data`: a list of `name`, `kind` (new, modified, removed), `before`, `after` |
+| `demos` | the demo videos of the UI tests, one link per clip, and which commit they were recorded on ([ui-tests.md](ui-tests.md)); only when clips were published | `demos-data`: `version` (1), `pr`, `commit`, and `clips`, a list of `test`, `demo`, `url`, `durationSec` |
 | `screenshots` | the README screenshots | |
 | `web-preview-link` | a website's preview | `web-data`: `state` (ready, needs-login, not-ready), `url`, `vercel` |
 
@@ -87,6 +88,7 @@ sources give the same description, whenever and by whichever job:
 | screenshots | `docs/screenshots/` at the pushed commit |
 | build | the check run `<caller job> / build / build` of the newest commit of the PR that was built (a commit that was not built shows the build before it); its run gives the number and attempt, hence the release tag, hence the APK of that release. A build that is not finished is in progress; the previous APK is the newest older build release of the branch |
 | previews | the manifest of that build's release, against the manifest of `previews-main`; and `app-icon.png` at the pushed commit, against the one on `main` (compared by git blob) |
+| demos | `demos/<pr>/manifest.json` on the `demos` branch of the app, published by the UI test job ([ui-tests.md](ui-tests.md#the-demos-branch-and-manifestjson)); no such branch or file means no block |
 | website | the deployments of Vercel for the commit |
 
 - The **`description` job** runs on every push, built or not, one at a time per PR (`concurrency`, no cancelling). `PRs/` is
@@ -148,3 +150,23 @@ session link.
 The PRs of this repo get a generated description too, by the `description` job of `test.yml` (it runs on every PR, whatever files it changes). ci-workflows is no app, so
 the description is only the text, the session link and the type: no AppHub link, build, previews or screenshots (`pr_description.py update` without `--app-id`; the action's
 `plain` input). The same rules hold: the file is `PRs/<branch>/pr.json`, the job fails when it is missing or wrong, and nobody writes the description by hand.
+
+## The demos block
+
+Between the previews and the screenshots, only when the UI test job has published clips for the PR:
+
+```
+<!-- demos -->
+### 🎬 Demos
+
+Recordings of the code of the PR at [`abc1234`](https://github.com/<owner>/<repo>/commit/<sha>).
+⚠️ The head of the PR is now [`def5678`](...): the videos may be out of date.      (only when the recorded commit is not the head)
+
+- 🎬 [FavouritesFlowTest.addFlagToFavourites: Favourite a flag](https://github.com/<owner>/<repo>/raw/demos/demos/42/<file>) (12 s)
+
+<!-- demos-data: {"version":1,"pr":42,"commit":"<sha>","clips":[{"test":"...","demo":"...","url":"...","durationSec":12.4}]} -->
+<!-- /demos -->
+```
+
+The description reads the manifest of the PR from the `demos` branch every time it is written, so every job that writes it keeps the block; the UI test job writes it once more right after publishing. CI's own commits (the README, the screenshots) do not
+record again, so the warning can show although the code is the same. AppHub reads `demos-data`.

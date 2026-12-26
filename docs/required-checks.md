@@ -34,6 +34,12 @@ made for the run and thrown away after it ([the token](repo-admin.md#the-token))
 made, one that was switched off or changed is put back. Run it again after adding an app to `apps.json`: a new app has no rule until then, and its PRs can be
 merged without the tests passing. The logic is [`scripts/required_checks.py`](../scripts/required_checks.py).
 
+## Promoting the UI test job
+
+The emulator job of a PR (`ui-tests`, [ui-tests.md](ui-tests.md#what-ci-does)) is **not required**: it does nothing for an app without UI tests, it is slower than the unit tests, and an emulator can be flaky on a shared runner. Once an app has
+UI tests and they have been green for a while, promote it: add its check to `CHECKS` (the name of a job that calls a reusable workflow is `<caller job> / ui-tests / <job>` when it runs and `<caller job> / ui-tests` when it is skipped, so
+require the job `suite` of the workflow only for an app that always has UI tests, never for a stack as a whole), and add the job to the `needs` of `automerge` in `android_pr.yml`. Until then a red `ui-tests` does not stop a merge.
+
 ## Adding a stack
 
 Add its check to `CHECKS` in `scripts/required_checks.py`, with the name of the job as GitHub shows it on a PR, and a test in
