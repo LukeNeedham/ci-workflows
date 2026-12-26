@@ -32,6 +32,8 @@ android {
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11
     }
+    // The test app of the library is built for the current Android: an older target makes the system show a "built for an older version" dialog that takes the window's focus
+    testOptions { targetSdk = 36 }
     publishing { singleVariant("release") }
 }
 

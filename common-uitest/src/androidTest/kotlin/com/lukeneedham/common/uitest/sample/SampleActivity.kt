@@ -86,15 +86,17 @@ private fun ConnectionBanner() {
     var online by remember { mutableStateOf(true) }
     DisposableEffect(context) {
         val manager = context.getSystemService(ConnectivityManager::class.java)
+        // The state is read from the manager each time, so a network that was already gone when the callback was registered shows as well
         val callback = object : ConnectivityManager.NetworkCallback() {
             override fun onAvailable(network: Network) {
-                online = true
+                online = manager.activeNetwork != null
             }
 
             override fun onLost(network: Network) {
-                online = false
+                online = manager.activeNetwork != null
             }
         }
+        online = manager.activeNetwork != null
         manager.registerDefaultNetworkCallback(callback)
         onDispose { manager.unregisterNetworkCallback(callback) }
     }
