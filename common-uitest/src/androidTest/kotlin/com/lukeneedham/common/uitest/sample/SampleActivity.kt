@@ -1,7 +1,7 @@
 package com.lukeneedham.common.uitest.sample
 
 import android.net.ConnectivityManager
-import android.net.Network
+import android.net.NetworkCapabilities
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -16,7 +16,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -24,6 +24,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
 import com.lukeneedham.common.uitag.testTag
 
 /** A tiny app for the self-test of the pipeline: a list of fruit with a search field, a detail page with a favourite button, and a banner that shows when the network is gone. */
@@ -79,26 +80,20 @@ private fun SampleDetail(name: String, isFavourite: Boolean, onToggle: () -> Uni
     }
 }
 
-/** Shows "Offline" while the device has no network: the only thing in the sample that `system.network(Network.Offline)` changes. */
+/** Shows "Offline" while the device has no network: the only thing in the sample that `system.network(Network.Offline)` changes. It asks the system again and again instead of waiting for a callback, which an emulator did not always send. */
 @Composable
 private fun ConnectionBanner() {
     val context = androidx.compose.ui.platform.LocalContext.current
     var online by remember { mutableStateOf(true) }
-    DisposableEffect(context) {
+    LaunchedEffect(context) {
         val manager = context.getSystemService(ConnectivityManager::class.java)
-        // The state is read from the manager each time, so a network that was already gone when the callback was registered shows as well
-        val callback = object : ConnectivityManager.NetworkCallback() {
-            override fun onAvailable(network: Network) {
-                online = manager.activeNetwork != null
-            }
-
-            override fun onLost(network: Network) {
-                online = manager.activeNetwork != null
-            }
+        while (true) {
+            val network = manager.activeNetwork
+            online = network != null && manager.getNetworkCapabilities(network)?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
+            delay(POLL_MILLIS)
         }
-        online = manager.activeNetwork != null
-        manager.registerDefaultNetworkCallback(callback)
-        onDispose { manager.unregisterNetworkCallback(callback) }
     }
     if (!online) BasicText("Offline", Modifier.testTag(SampleListPageTags.connection))
 }
+
+private const val POLL_MILLIS = 300L
