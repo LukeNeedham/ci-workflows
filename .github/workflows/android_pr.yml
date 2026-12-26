@@ -216,7 +216,7 @@ jobs:
   build:
     needs: config
     if: needs.config.outputs.generate == 'true'
-    uses: LukeNeedham/ci-workflows/.github/workflows/android_pr_build.yml@main
+    uses: LukeNeedham/ci-workflows/.github/workflows/android_pr_build.yml@claude/zen-mayer-5f62a7-experiment
     with:
       gradle-task: ${{ needs.config.outputs.gradle-task }}
       apk-path: ${{ needs.config.outputs.apk-path }}
