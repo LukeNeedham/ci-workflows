@@ -241,10 +241,11 @@ def build_filter(captions, paths, font, width=WIDTH, fps=FPS):
 
 
 def encode_command(video, start, duration, filter_graph, out, fps=FPS):
-    """The ffmpeg command: input seeking with a re-encode is frame accurate."""
+    """The ffmpeg command: input seeking with a re-encode is frame accurate. `-t` is given on the output too: the self-test found clips 0.2-1.5 s
+    longer than their window (they ended on the app closing), and the output limit makes the length certain whatever the input timestamps do."""
     return ["ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-ss", f"{start:.3f}", "-t", f"{duration:.3f}", "-i", str(video),
             "-an", "-vf", filter_graph, "-r", str(fps), "-fps_mode", "cfr", "-c:v", "libx264", "-preset", "veryfast", "-crf", "23",
-            "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(out)]
+            "-pix_fmt", "yuv420p", "-t", f"{duration:.3f}", "-movflags", "+faststart", str(out)]
 
 
 def stitch_one(demo, name, video, recording_seconds, record_start_ms, out, font, width, padding, burn_captions, fps=FPS):
@@ -265,7 +266,9 @@ def stitch_one(demo, name, video, recording_seconds, record_start_ms, out, font,
         raise StitchError(f"ffmpeg failed for {where}: {result.stderr.strip()[-800:]}")
     # the exact times of the steps, for the timing check of the self-test (`demo_timing.py`); not published (only mp4 files and the manifest are)
     Path(out).with_suffix(".captions.json").write_text(json.dumps([{"text": c.text, "start": round(c.start, 3), "end": round(c.end, 3)} for c in captions]) + "\n")
-    return probe_seconds(out), len(captions)
+    actual = probe_seconds(out)
+    print(f"Clip window of '{demo.title}': {start:.2f} s to {end:.2f} s of the recording ({duration:.2f} s asked for, {actual:.2f} s written)", flush=True)
+    return actual, len(captions)
 
 
 def stitch(video, log_path, record_start_ms, out_dir, width=WIDTH, padding=PADDING_SECONDS, titles=None, burn_captions=True):
