@@ -28,6 +28,7 @@ import ghactions
 from demo_publish import PublishError, base_url, publish, unpublish
 from demo_record import Recorder, join, segments_for
 from demo_runner import Adb, Runner
+from demo_sync import sync_segments
 from ui_apks import ApkError, collect, gradle_command, load as load_apks
 from ui_instrument import run_instrumentation
 from stitch_demo import EXIT_STITCH_FAILED, StitchError, demos_in, parse_log, probe_seconds, stitch
@@ -196,6 +197,7 @@ def stitch_recorded(args, runner, test_dir, log, segments, work):
         return EXIT_STITCH_FAILED
     print("::group::Stitch the demos", flush=True)
     try:
+        sync_segments(segments, parse_log(log))
         clips = stitch_demos(log, segments, test_dir, runner, work)
     except StitchError as error:
         print(f"::error title=Demo not stitched::{args.test}: {error}", flush=True)
