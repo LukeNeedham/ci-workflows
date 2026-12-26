@@ -17,7 +17,6 @@ from one frame to the next is taken separately in the app area and in the bar. T
 
 import argparse
 import json
-import math
 import subprocess
 import sys
 from pathlib import Path
@@ -100,34 +99,6 @@ def problems(app_changes, bar_changes, last_frame, seconds, max_lag=MAX_LAG, win
     return found
 
 
-def profile(frames, fps=FPS, bucket=0.1):
-    """One character per `bucket` seconds for the log: how much the picture changed in it (the biggest frame-to-frame mean difference):
-    `.` none, `1`-`9` more and more (1: under 0.12, 9: over 25), so that the log shows when the picture moves without the video."""
-    per = max(1, round(bucket * fps))
-    diffs = [0.0] + [mean_diff(frames[i - 1], frames[i]) for i in range(1, len(frames))]
-    out = []
-    for i in range(0, len(diffs), per):
-        d = max(diffs[i:i + per])
-        out.append("." if d < 0.02 else str(min(9, 1 + int(math.log2(d / 0.12 + 1) * 1.5))) if d >= 0.02 else ".")
-    return "".join(out)
-
-
-def frame_art(frames, index, title, size=SMALL, columns=36, rows=36):
-    """A frame as text for the log (the pictures of a run cannot be downloaded from a session): a ramp of ten characters, dark to light."""
-    index = max(0, min(len(frames) - 1, index))
-    frame = frames[index]
-    ramp = " .:-=+*#%@"[::-1]
-    bw, bh = size[0] // columns, size[1] // rows
-    lines = []
-    for r in range(rows):
-        line = ""
-        for c in range(columns):
-            block = [frame[(r * bh + y) * size[0] + c * bw + x] for y in range(bh) for x in range(bw)]
-            line += ramp[min(9, sum(block) // len(block) * 10 // 256)]
-        lines.append(line.rstrip())
-    return f"Frame {title}:\n" + "\n".join(lines)
-
-
 def known_captions(video):
     """The start of each step as the stitcher wrote it next to the clip, or None (then the bar is measured: a caption that replaces another of
     almost the same pixels can be missed)."""
@@ -146,14 +117,11 @@ def measure(video, run=subprocess.run, fps=FPS):
     bar = gray_frames(video, bar_crop, (90, 14), fps, run)
     if not app or not bar:
         raise RuntimeError(f"{video} has no frames")
-    print(f"Picture profile of {Path(video).name}, one character per 0.1 s: {profile(app, fps)}", flush=True)
     known = known_captions(video)
     captions = [c["start"] for c in known] if known is not None else groups(change_times(bar, BAR_DIFF, fps))
     # the first step that changes something: a `See` changes nothing, so the first change of the picture belongs to a later step
     action = next((c["start"] for c in known if not c["text"].split(". ", 1)[-1].startswith("See")), None) if known else None
     big = change_times(app, HOLD_DIFF, fps)
-    for t in big[:4] + [len(app) / fps - 0.05]:
-        print(frame_art(app, int(t * fps), f"{Path(video).name} at {t:.2f} s"), flush=True)
     return groups(change_times(app, APP_DIFF, fps)), captions, app[-1], len(app) / fps, big, action
 
 

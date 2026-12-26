@@ -78,8 +78,8 @@ jobs:
         with:
           script: |
             python3 scripts/ui_demos.py run --apks ui-apks --out ui-out/suite
-            python3 scripts/ui_demos.py run --apks ui-apks --test com.lukeneedham.common.uitest.sample.SampleFlowTest#favouriteAFruitAndFindItAgain --record --out ui-out/demos
-            python3 scripts/ui_demos.py run --apks ui-apks --test com.lukeneedham.common.uitest.sample.SampleFlowTest#showTheBannerWhenOffline --record --out ui-out/demos
+            python3 scripts/ui_demos.py run --apks ui-apks --test com.lukeneedham.common.uitest.sample.SampleFlowTest#favouriteAFruitAndFindItAgain --record --require-flash --out ui-out/demos
+            python3 scripts/ui_demos.py run --apks ui-apks --test com.lukeneedham.common.uitest.sample.SampleFlowTest#showTheBannerWhenOffline --record --require-flash --out ui-out/demos
 
       - name: Make the manifest
         run: >

@@ -75,11 +75,10 @@ class FakeProcess:
 class FakeRunner(drun.Runner):
     """Answers adb commands from a table, records every command, copies the prepared files for `adb pull`."""
 
-    def __init__(self, clock_line=f"{START}", device_clock=f"{START}", gradle_code=0, files=None, tests_fail=False, stop_clock=None):
+    def __init__(self, clock_line=f"{START}", device_clock=f"{START}", gradle_code=0, files=None, tests_fail=False):
         super().__init__()
         self.calls, self.processes = [], []
         self.clock_line, self.device_clock, self.gradle_code, self.tests_fail = clock_line, device_clock, gradle_code, tests_fail
-        self.stop_clock = stop_clock
         self.files = files or {}  # remote path -> local file to copy to the pull target
 
     def run(self, command, cwd=None, env=None, timeout=None, input_text=None):
@@ -88,7 +87,7 @@ class FakeRunner(drun.Runner):
         if "pkill -2" in text:
             for p in self.processes:
                 p.done.set()
-            return drun.Result(0, f"{self.stop_clock}\n" if self.stop_clock else "")
+            return drun.Result(0, "")
         if "date +%s%3N" in text:
             return drun.Result(0, self.device_clock + "\n")
         if "ls -d /data/local/tmp/uidemo /sdcard/Android/media" in text:
@@ -335,55 +334,11 @@ class RecorderTest(unittest.TestCase):
                     break
                 threading.Event().wait(0.01)
             segments, _ = quiet(rec.stop, Path(d, "pulled"))
-            self.assertEqual([START], [s.start_ms for s in segments])  # no stop clock: the launch clock is kept
+            self.assertEqual([START], [s.start_ms for s in segments])  # the launch clock is kept until demo_sync.py finds the flash
             # only the device is told to stop: a signal to the local adb drops the connection and screenrecord is hung up before it finishes the file
             self.assertEqual([], runner.processes[0].signals)
             self.assertIn(["adb", "shell", dr.STOP_SCRIPT], runner.calls)
             self.assertEqual(10.0, segments[0].seconds)
-
-    def record_one(self, runner, seconds):
-        with tempfile.TemporaryDirectory() as d:
-            video = Path(d, "r.mp4")
-            video.write_bytes(b"x")
-            runner.files = {"/sdcard/rec_0.mp4": video}
-            rec = dr.Recorder(drun.Adb(runner), runner, probe=lambda p: seconds, sleep=lambda s: None)
-            rec.start()
-            for _ in range(200):
-                if rec.segments:
-                    break
-                threading.Event().wait(0.01)
-            segments, _ = quiet(rec.stop, Path(d, "pulled"))
-            return segments
-
-    def test_the_first_frame_is_anchored_to_the_stop_clock_minus_the_duration(self):
-        # launched at START, stopped 10.6 s later, the file lasts 10.0 s: the encoder started 0.6 s after the launch
-        segments = self.record_one(FakeRunner(stop_clock=str(START + 10_600)), 10.0)
-        self.assertEqual(START + 600, segments[0].start_ms)
-        self.assertEqual(START, segments[0].launch_ms)
-        self.assertTrue(segments[0].anchored)
-
-    def test_an_unbelievable_end_anchor_falls_back_to_the_launch_clock(self):
-        for stop in (START + 10_000 - 1000, START + 10_000 + 9000):  # first frame 1 s before the launch / 9 s after it
-            segments = self.record_one(FakeRunner(stop_clock=str(stop)), 10.0)
-            self.assertEqual(START, segments[0].start_ms)
-            self.assertFalse(segments[0].anchored)
-
-    def test_a_missing_stop_clock_falls_back_to_the_launch_clock(self):
-        segments = self.record_one(FakeRunner(stop_clock=None), 10.0)
-        self.assertEqual(START, segments[0].start_ms)
-
-    def test_a_small_negative_lag_is_clock_jitter_and_counts_as_zero(self):
-        segments = self.record_one(FakeRunner(stop_clock=str(START + 10_000 - 80)), 10.0)
-        self.assertEqual(START, segments[0].start_ms)
-        self.assertTrue(segments[0].anchored)
-
-    def test_the_lag_of_the_last_segment_is_applied_to_the_others(self):
-        a = dr.Segment(0, "r0", START, Path("a"), 170.0)
-        b = dr.Segment(1, "r1", START + 171_000, Path("b"), 5.0)
-        rec = dr.Recorder(None, None)
-        rec.stop_clock_ms = START + 171_000 + 5_000 + 400
-        quiet(rec.anchor_to_end, [a, b])
-        self.assertEqual((START + 400, START + 171_400), (a.start_ms, b.start_ms))
 
     def test_a_segment_that_ends_by_itself_is_followed_by_the_next(self):
         runner = FakeRunner()
@@ -492,6 +447,14 @@ class RunRecordTest(unittest.TestCase):
         code, text = quiet(u.main, ["run", "--test", TEST_ID, "--out", str(out), "--record", "--apks", str(write_apks(Path(tempfile.mkdtemp())))], runner)
         self.assertEqual(3, code)
         self.assertIn("No log", text)
+
+    def test_require_flash_fails_when_the_log_has_no_flash(self):
+        out = Path(tempfile.mkdtemp())
+        apks = write_apks(Path(tempfile.mkdtemp()))
+        runner = FakeRunner(files={"/sdcard/rec_0.mp4": self.video, "/sdcard/Android/media/com.x/uidemo": self.logs})
+        code, text = quiet(u.main, ["run", "--test", TEST_ID, "--out", str(out), "--record", "--require-flash", "--apks", str(apks)], runner)
+        self.assertEqual(3, code)
+        self.assertIn("No flash", text)
 
     def test_a_demo_in_the_second_segment_uses_the_start_of_that_segment(self):
         entries = [entry("begin", 1, test="X.y"), entry("demoStart", 200, title="Late"), entry("action", 201, caption="Tap: x"),

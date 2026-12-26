@@ -6,11 +6,8 @@
     segments = recorder.stop(local_dir)               # stops, waits until the mp4 files are finished, pulls them: [Segment]
 
 Each segment remembers the device clock at its own launch (`date` and `screenrecord` run in the same `adb shell`, a few ms apart). That is NOT
-the time of its first frame: `screenrecord` needs 0.2-0.8 s (varying per run) to start its encoder, so the video starts later than the clock reading and
-every caption would come too late. So the segment is **anchored to its end**: the device clock is read in the shell that stops `screenrecord`, and the
-first frame is at `stop clock - duration of the file` (`anchor_to_end`). The launch clock stays as the fallback, and as a check: the first frame
-cannot be before the launch or more than MAX_STARTUP_MS after it, else the end anchor is not believed. The lag measured on the last segment is applied
-to the others (their end is not observed). The captions of a log, which uses the device clock, are then placed correctly in whichever segment a demo falls. The few hundred ms between two segments
+the time of its first frame: `screenrecord` needs 0.1-0.9 s (varying per run) to start its encoder. The real start of a segment is found by
+`demo_sync.py` from the flashes that the test library shows before each demo and logs (a clapperboard); until then `start_ms` is the launch clock. The few hundred ms between two segments
 are lost from the recording (a known small inaccuracy: a demo that spans a boundary jumps there). `segments_for` picks, for a demo, the segment
 that covers it, or the consecutive ones joined by ffmpeg (stream copy: all segments have the same codec parameters) with the start of the first.
 """
@@ -27,21 +24,17 @@ SIZE = "720x1280"
 BIT_RATE = 4_000_000
 MAX_QUICK_FAILURES = 3
 QUICK_SECONDS = 3
-STOP_KILL = "pkill -2 screenrecord || kill -2 $(pidof screenrecord)"
-STOP_SCRIPT = f"date +%s%3N; {STOP_KILL}"   # the clock first: the end of the video is the stop, and its first frame is `stop - duration`
-MAX_STARTUP_MS = 3000   # an encoder start-up longer than this is not believed: the end anchor is dropped for the launch clock
-EARLY_TOLERANCE_MS = 150  # a first frame this much BEFORE the launch is clock jitter between `date` and the file duration, not a time machine
+STOP_SCRIPT = "pkill -2 screenrecord || kill -2 $(pidof screenrecord)"
 
 
 @dataclass
 class Segment:
     index: int
     remote: str
-    start_ms: int          # the device clock of the first frame: the launch clock until `anchor_to_end` corrects it
+    start_ms: int          # the device clock of the first frame: the launch clock until demo_sync.py finds the flash of the log in the video
     local: Path = None
     seconds: float = 0.0
     launch_ms: int = None  # the device clock when the segment was launched (what start_ms was before the correction)
-    anchored: bool = False
     synced: bool = False
 
     def __post_init__(self):
@@ -66,7 +59,6 @@ class Recorder:
         self.lock = threading.Lock()
         self.thread = None
         self.gave_up = False
-        self.stop_clock_ms = None
 
     def script(self, remote):
         """The shell script of a segment: the clock, then the recording (exec, so that `pkill` finds screenrecord and nothing else is left)."""
@@ -116,12 +108,7 @@ class Recorder:
         drop the connection and the device would hang screenrecord up before it finished the file (the video then has no `moov` atom)."""
         with self.lock:
             self.stopping = True
-        result = self.adb.shell(STOP_SCRIPT)
-        first = (getattr(result, "stdout", "") or "").strip().splitlines()[:1]
-        if first and re.fullmatch(r"\d{13}", first[0].strip()):
-            self.stop_clock_ms = int(first[0].strip())
-        else:
-            print("::warning::The device clock could not be read when stopping the recording: the captions stay anchored to the start.", flush=True)
+        self.adb.shell(STOP_SCRIPT)
 
     def wait_finished(self, timeout=30):
         """Waits for the thread, then until no screenrecord runs on the device (the mp4 is finished when it exits)."""
@@ -159,37 +146,7 @@ class Recorder:
                 print(f"::warning::Segment {segment.index} is not a readable video: {error}", flush=True)
                 continue
             pulled.append(segment)
-        self.anchor_to_end(pulled)
         return pulled
-
-    def anchor_to_end(self, pulled):
-        """Corrects `start_ms` of the segments from the end of the last one (see the module doc). Prints what it measured."""
-        if not pulled:
-            return
-        last = pulled[-1]
-        lag = measure_lag(last, self.stop_clock_ms)
-        for segment in pulled:
-            print(f"Timing: segment {segment.index} launch clock {segment.launch_ms}, file {segment.seconds:.3f} s", flush=True)
-        if lag is None:
-            print(f"Timing: not anchored to the end (stop clock {self.stop_clock_ms}, last file {last.seconds:.3f} s): the launch clocks are used.", flush=True)
-            return
-        for segment in pulled:
-            segment.start_ms = segment.launch_ms + lag
-            segment.anchored = True
-        print(f"Timing: stop clock {self.stop_clock_ms}, the first frame of the last segment is {lag} ms after its launch: "
-              f"start of every segment = launch + {lag} ms", flush=True)
-
-
-def measure_lag(segment, stop_clock_ms):
-    """Ms between the launch of a segment and its first frame, from the end: `(stop - duration) - launch`. None when there is no stop clock or the
-    value is not believable (before the launch, or later than MAX_STARTUP_MS after it)."""
-    if stop_clock_ms is None or segment.seconds <= 0:
-        return None
-    lag = stop_clock_ms - int(round(segment.seconds * 1000)) - segment.launch_ms
-    if lag < -EARLY_TOLERANCE_MS or lag > MAX_STARTUP_MS:
-        print(f"::warning::Segment {segment.index}: the end anchor gives a first frame {lag} ms after the launch, which is not believable.", flush=True)
-        return None
-    return max(0, lag)
 
 
 def segments_for(start_ms, stop_ms, segments, padding_ms=500):
