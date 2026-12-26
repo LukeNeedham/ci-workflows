@@ -1,6 +1,6 @@
 name: Library Release
 
-# Publishes the shared library in common/ as a static Maven repository on the gh-pages branch, which
+# Publishes the shared library in common/ and its test API in common-uitest/ (the same version) as a static Maven repository on the gh-pages branch, which
 # GitHub Pages serves at https://<owner>.github.io/<repo>/maven. Apps add that URL as a repository.
 # Versions are immutable: publishing one that already exists fails.
 #
@@ -78,8 +78,10 @@ jobs:
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v4
 
+      # common-uitest (the UI test API of the apps, released with common under the same version) is only compiled, with its sample tests: running
+      # them needs an emulator, which library_ui_tests.yml has
       - name: Test
-        run: ./gradlew :common:testDebugUnitTest
+        run: ./gradlew :common:testDebugUnitTest :common-uitest:compileDebugAndroidTestKotlin
 
       - name: Publish into the repository checkout
         env:
@@ -87,6 +89,7 @@ jobs:
         run: >
           ./gradlew
           :common:publishAllPublicationsToStaticRepoRepository
+          :common-uitest:publishAllPublicationsToStaticRepoRepository
           -PlibraryVersion="$VERSION"
           -PstaticRepoDir="$GITHUB_WORKSPACE/pages/maven"
 

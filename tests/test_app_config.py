@@ -227,5 +227,39 @@ class AppsFile(unittest.TestCase):
         self.assertEqual(len(self.apps), len({a["repo"].lower() for a in self.apps}))
 
 
+class HasUiTests(unittest.TestCase):
+    """The jobs of the UI tests run only for an app that has some (docs/ui-tests.md): a Kotlin file of an instrumented source set that uses UiTestRule"""
+
+    def app(self, files):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        for name, text in files.items():
+            path = Path(folder.name) / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(text)
+        return folder.name
+
+    def test_an_app_with_a_ui_test_has_them(self):
+        for source_set in ("androidTest", "androidInstrumentedTest"):
+            root = self.app({f"app/src/{source_set}/kotlin/com/x/uitest/flows/HomeFlowTest.kt": "class HomeFlowTest { val ui = UiTestRule(A::class) }"})
+            self.assertTrue(c.has_ui_tests(root), source_set)
+
+    def test_an_app_without_one_has_none(self):
+        self.assertFalse(c.has_ui_tests(self.app({})))
+        self.assertFalse(c.has_ui_tests(self.app({"app/src/main/kotlin/A.kt": "class A"})))
+
+    def test_other_instrumented_tests_are_not_ui_tests(self):
+        self.assertFalse(c.has_ui_tests(self.app({"app/src/androidTest/kotlin/OldTest.kt": "class OldTest { @Test fun f() { } }"})))
+
+    def test_the_marker_in_main_code_or_a_unit_test_does_not_count(self):
+        self.assertFalse(c.has_ui_tests(self.app({"app/src/main/kotlin/A.kt": "val x = UiTestRule", "app/src/test/kotlin/B.kt": "val y = UiTestRule"})))
+
+    def test_a_build_folder_is_not_read(self):
+        self.assertFalse(c.has_ui_tests(self.app({"app/build/src/androidTest/A.kt": "UiTestRule"})))
+
+    def test_only_kotlin_files_count(self):
+        self.assertFalse(c.has_ui_tests(self.app({"app/src/androidTest/notes.md": "UiTestRule"})))
+
+
 if __name__ == "__main__":
     unittest.main()

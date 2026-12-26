@@ -109,6 +109,20 @@ jobs:
     steps:
       - uses: LukeNeedham/ci-workflows/.github/actions/conventions@main
 
+  # The Compose UI tests of the app on an emulator, and the demo videos of the PR (docs/ui-tests.md). For an app without UI tests the workflow is one
+  # cheap job that finds none and skips the rest. It is not in the `needs` of the automerge and is not a required check: a failing UI test shows
+  # in the PR, it does not block a sync PR. It grants what it needs: the `demos` branch (contents) and the description (pull-requests).
+  ui-tests:
+    needs: config
+    if: needs.config.outputs.generate == 'true' && inputs.stack == 'kmp' && github.event_name == 'pull_request'
+    permissions:
+      contents: write
+      pull-requests: write
+    uses: LukeNeedham/ci-workflows/.github/workflows/android_pr_ui_tests.yml@main
+    with:
+      java-version: ${{ needs.config.outputs.java-version }}
+      java-distribution: ${{ needs.config.outputs.java-distribution }}
+
   # The README.md of every app is rendered from its readme.yml, in the layout of docs/readme.md, so the format
   # cannot drift. Render on every PR and commit the result to the PR branch when it differs. An app without a
   # readme.yml yet only gets a warning. It runs after the screenshots, which it shows: both commit to the PR
@@ -243,6 +257,16 @@ jobs:
           GH_REPO: ${{ github.repository }}
           RAW_BRANCH: ${{ github.head_ref }}
         run: python3 "$CI_SCRIPTS/pr_releases.py" cleanup --branch "$RAW_BRANCH"
+
+      # The demo videos of the PR (docs/ui-tests.md) are on the `demos` branch of the app: take them off. An app without any has no such
+      # branch, and the script finds nothing to do. It never fails the cleanup.
+      - name: Remove the demo videos of the PR
+        continue-on-error: true
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: python3 "$CI_SCRIPTS/ui_demos.py" unpublish --pr "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --token-env GH_TOKEN
 
   # Merges the PR that sync_apps.yml opens (its PRs/<branch>/pr.json says "automerge": true, see scripts/automerge.py) once every job
   # above has passed or been skipped: a failed or cancelled job leaves it open. It runs in the run that did the work, after

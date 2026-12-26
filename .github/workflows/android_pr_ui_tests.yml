@@ -1,0 +1,218 @@
+name: Android PR UI tests
+
+# Building block of android_pr.yml (docs/ui-tests.md): the Compose UI tests of the app on an emulator, and the demo videos of the PR.
+# Call android_pr.yml instead of this file. Nothing here is required to merge: the job `ui-tests` is not one of the `needs` of the automerge
+# and is not a required check, so a failing UI test fails the check and shows in the PR, and a PR that this file cannot run for is never stuck.
+#
+# An app without UI tests (no instrumented source set with a file that mentions `UiTestRule`: scripts/app_config.py has_ui_tests) costs one
+# cheap job, `detect`: every other job has `needs.detect.outputs.has-ui-tests == 'true'` as its condition and is skipped.
+#
+# Two passes, so that the demo videos cannot make a PR fail by themselves (the suite is the check):
+#   suite  pass 1, the whole instrumented suite, nothing recorded. Its exit code is the result of the check.
+#   demos  pass 2, only when the suite passed: the tests that PRs/<branch>/pr.json lists under `demos` (at most 5), one after the other in one
+#          emulator session, each with the screen recorded. A test that passed in pass 1 and fails here is a flake: the job succeeds, says so in
+#          its summary and in an annotation, and the clip is left out. The passing clips are pushed to the `demos` branch of the app and
+#          the description of the PR shows them (scripts/pr_description.py, the block <!-- demos -->).
+#
+# The tests use the real network, nothing mocks it: they must only use test accounts and public data, never a secret (the captions of the videos
+# are public, and the repo of an app can be public).
+#
+# The caller's `permissions:` cap what this workflow can do, so the caller must grant:
+#   contents: write (the `demos` branch), pull-requests: write (the description)
+
+on:
+  workflow_call:
+    inputs:
+      java-version:
+        type: string
+        required: true
+      java-distribution:
+        type: string
+        required: true
+
+jobs:
+  # Is there anything to run? The only job that runs for an app without UI tests, a PR that is not open, or a manual run.
+  detect:
+    if: ${{ github.event_name == 'pull_request' && github.event.action != 'closed' }}
+    runs-on: ubuntu-latest
+    outputs:
+      has-ui-tests: ${{ steps.detect.outputs.has-ui-tests }}
+      demos: ${{ steps.detect.outputs.demos }}
+    permissions:
+      contents: read
+    steps:
+      - uses: LukeNeedham/ci-workflows/.github/actions/ci-scripts@main
+
+      # The head of the PR, not the merge commit: the videos say they show the code at that commit
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+
+      - id: detect
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+        run: python3 "$CI_SCRIPTS/ui_demos.py" detect --root . --branch "$HEAD_REF"
+
+  # Pass 1: the whole suite, as the apps' own `connectedDebugAndroidTest`, nothing recorded
+  suite:
+    needs: detect
+    if: ${{ needs.detect.outputs.has-ui-tests == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    # A newer push to the PR cancels the run of the older one, the demos job of that run included (the same group)
+    concurrency:
+      group: android-pr-ui-tests-${{ github.repository }}-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
+    permissions:
+      contents: read
+    steps:
+      - uses: LukeNeedham/ci-workflows/.github/actions/ci-scripts@main
+
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+
+      - name: Set up JDK
+        uses: actions/setup-java@v4
+        with:
+          java-version: ${{ inputs.java-version }}
+          distribution: ${{ inputs.java-distribution }}
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: ${{ github.event_name == 'pull_request' && github.base_ref == github.event.repository.default_branch }}
+
+      - name: Run the UI tests
+        uses: LukeNeedham/ci-workflows/.github/actions/emulator@main
+        with:
+          script: python3 "$CI_SCRIPTS/ui_demos.py" run --out ui-out/suite
+
+      # The untrimmed log, recording and failure screenshot of the tests that failed, and the reports of Gradle that say which and why
+      - name: Keep what a failed run left
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui-tests-suite
+          path: |
+            ui-out/
+            **/build/reports/androidTests/
+            **/build/outputs/androidTest-results/
+          if-no-files-found: ignore
+          retention-days: 7
+          overwrite: true
+
+  # Pass 2: the demos. Runs only when the suite passed: a failing suite already fails the PR, and a demo of a test that fails is worth nothing
+  demos:
+    needs: [detect, suite]
+    if: ${{ needs.detect.outputs.has-ui-tests == 'true' && needs.detect.outputs.demos != '[]' && needs.detect.outputs.demos != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    outputs:
+      published: ${{ steps.publish.outcome == 'success' }}
+    concurrency:
+      group: android-pr-ui-tests-${{ github.repository }}-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
+    permissions:
+      contents: write
+      pull-requests: write
+    env:
+      PR_NUMBER: ${{ github.event.pull_request.number }}
+      PR_SHA: ${{ github.event.pull_request.head.sha }}
+      SAME_REPO: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
+    steps:
+      - uses: LukeNeedham/ci-workflows/.github/actions/ci-scripts@main
+
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+
+      - name: Set up JDK
+        uses: actions/setup-java@v4
+        with:
+          java-version: ${{ inputs.java-version }}
+          distribution: ${{ inputs.java-distribution }}
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: ${{ github.event_name == 'pull_request' && github.base_ref == github.event.repository.default_branch }}
+
+      # The clips are cut and captioned on this runner
+      - uses: LukeNeedham/ci-workflows/.github/actions/ffmpeg@main
+
+      - name: List the demos to record
+        env:
+          DEMOS: ${{ needs.detect.outputs.demos }}
+        run: |
+          mkdir -p ui-out
+          printf '%s' "$DEMOS" > ui-out/demos-to-record.json
+          cat ui-out/demos-to-record.json
+
+      # ui_demo_pass.py never fails for a test that fails here (a flake); it fails for a clip that cannot be made (a demo over 60 s, no log)
+      - name: Record the demos
+        uses: LukeNeedham/ci-workflows/.github/actions/emulator@main
+        with:
+          script: python3 "$CI_SCRIPTS/ui_demo_pass.py" --demos-file ui-out/demos-to-record.json --out ui-out/demos
+
+      - name: Make the manifest of the clips
+        run: python3 "$CI_SCRIPTS/ui_demos.py" manifest --out ui-out/demos --pr "$PR_NUMBER" --commit "$PR_SHA" --repo "$GITHUB_REPOSITORY"
+
+      # A PR that was closed while this ran is not published: the cleanup job has already removed (or will not find) its clips
+      - name: Check that the PR is still open
+        id: open
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: echo "open=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER" --jq '.state == "open"')" >> "$GITHUB_OUTPUT"
+
+      # The workflow token pushes to the `demos` branch (orphan, apart from the code): it starts no workflow. A PR from a fork has no write token
+      - name: Publish the clips
+        id: publish
+        if: env.SAME_REPO == 'true' && steps.open.outputs.open == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 "$CI_SCRIPTS/ui_demos.py" publish --dir ui-out/demos --pr "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --token-env GH_TOKEN
+
+      # Where a PR from a fork has them
+      - name: Keep the clips of a PR that cannot publish them
+        if: env.SAME_REPO != 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui-demos
+          path: |
+            ui-out/demos/manifest.json
+            ui-out/demos/**/*.mp4
+            !ui-out/demos/**/raw/**
+          retention-days: 7
+          overwrite: true
+
+      # Only for the demos that failed here: the untrimmed recording, the log and the screenshot (raw/ is kept only for a test that failed)
+      - name: Keep what the failed demos left
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui-demos-failed
+          path: |
+            ui-out/demos/**/raw/**
+            **/build/reports/androidTests/
+          if-no-files-found: ignore
+          retention-days: 7
+          overwrite: true
+
+  # The description of the PR again, now that the clips are published: it is made from its sources, the manifest on the `demos` branch among them
+  # (scripts/pr_description.py), so this is the whole of what shows the videos. The same group as the other description jobs. A run that a newer
+  # push has replaced stays quiet (skip-if-superseded).
+  description-demos:
+    needs: demos
+    if: ${{ needs.demos.outputs.published == 'true' }}
+    runs-on: ubuntu-latest
+    concurrency:
+      group: pr-description-${{ github.repository }}-${{ github.event.pull_request.number }}
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: LukeNeedham/ci-workflows/.github/actions/pr-description@main
+        with:
+          skip-if-superseded: 'true'

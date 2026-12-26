@@ -28,6 +28,7 @@ import random
 import subprocess
 import sys
 import time as clock
+import urllib.parse
 import urllib.request
 from datetime import datetime
 from pathlib import Path
@@ -49,6 +50,9 @@ TEXT_START, TEXT_END = "<!-- description -->", "<!-- /description -->"
 SESSION_START, SESSION_END = "<!-- session -->", "<!-- /session -->"
 TESTING_START, TESTING_END = "<!-- testing -->", "<!-- /testing -->"
 PROBLEM_START, PROBLEM_END = "<!-- problem -->", "<!-- /problem -->"
+# The demo videos of the UI tests (docs/ui-tests.md), published by CI on the `demos` branch of the app
+DEMOS_START, DEMOS_END = "<!-- demos -->", "<!-- /demos -->"
+DEMOS_BRANCH = "demos"
 
 
 TYPE_START, TYPE_END = "<!-- pr-type -->", "<!-- /pr-type -->"
@@ -107,8 +111,8 @@ def build_section(state, sha, repo, run_url=None, run_number=None, time=None, ap
     return "\n".join(lines)
 
 
-def render(repo, pr, app_id, data, problem, build, previews=None, screenshots=None, website=None):
-    """The whole description. Either [data] or [problem] is set; [build], [previews], [screenshots] and [website] are
+def render(repo, pr, app_id, data, problem, build, previews=None, screenshots=None, website=None, demos=None):
+    """The whole description. Either [data] or [problem] is set; [build], [previews], [demos], [screenshots] and [website] are
     markdown blocks (with their markers) or None."""
     parts = []
     if app_id:
@@ -125,10 +129,66 @@ def render(repo, pr, app_id, data, problem, build, previews=None, screenshots=No
         if data.get("session"):
             parts.append(f"{SESSION_START}\n{data['session']}\n{SESSION_END}")
         parts.append(f"{TYPE_START}\n{data['type']}\n{TYPE_END}")
-    for section in (build, website, previews, screenshots):
+    for section in (build, website, previews, demos, screenshots):
         if section:
             parts.append(section.strip())
     return "\n\n".join(parts) + "\n"
+
+
+def markdown_text(text):
+    """[text] as plain text inside a markdown link label: one line, with what markdown or HTML would read as syntax escaped."""
+    one_line = " ".join(str(text).split())
+    return re.sub(r"([\\\[\]<>`*_|])", r"\\\1", one_line)
+
+
+def clip_url(repo, pr, file):
+    """The public URL of a clip of the manifest of PR [pr]: `file` is relative to the manifest, which is `demos/<pr>/manifest.json`."""
+    return f"https://github.com/{repo}/raw/{DEMOS_BRANCH}/demos/{pr}/{urllib.parse.quote(file)}"
+
+
+def valid_clip(clip):
+    seconds = clip.get("durationSec") if isinstance(clip, dict) else None
+    return (isinstance(clip, dict) and all(isinstance(clip.get(k), str) and clip[k] for k in ("test", "demo", "file"))
+            and isinstance(seconds, (int, float)) and not isinstance(seconds, bool))
+
+
+def demos_section(repo, pr, sha, manifest):
+    """The block about the demo videos of the PR, from the manifest CI published (`manifest.json` of the `demos` branch): one link per
+    clip, and a hidden `demos-data` line for AppHub. None when the manifest holds no clip of this PR. It says which commit was recorded,
+    and that the videos may be out of date when that is not the head of the PR."""
+    if not isinstance(manifest, dict) or manifest.get("version") != 1 or str(manifest.get("pr")) != str(pr):
+        return None
+    clips = [c for c in manifest.get("clips") or [] if valid_clip(c)]
+    commit = manifest.get("commit")
+    if not clips or not isinstance(commit, str) or not commit:
+        return None
+    lines = [DEMOS_START, "### 🎬 Demos", "",
+             f"Recordings of the code of the PR at [`{commit[:7]}`](https://github.com/{repo}/commit/{commit})."]
+    if sha and commit != sha:
+        lines.append(f"⚠️ The head of the PR is now [`{sha[:7]}`](https://github.com/{repo}/commit/{sha}): the videos may be out of date.")
+    lines.append("")
+    data = []
+    for clip in clips:
+        url = clip_url(repo, pr, clip["file"])
+        lines.append(f"- 🎬 [{markdown_text(clip['test'])}: {markdown_text(clip['demo'])}]({url}) ({round(clip['durationSec'])} s)")
+        data.append({"test": clip["test"], "demo": clip["demo"], "url": url, "durationSec": clip["durationSec"]})
+    lines += ["", data_comment("demos-data", {"version": 1, "pr": int(pr), "commit": commit, "clips": data}), DEMOS_END]
+    return "\n".join(lines)
+
+
+def read_demos_manifest(repo, pr, get=None):
+    """The manifest of the demos of PR [pr] as JSON, from the `demos` branch of the app; None when there is none (no such branch, folder or
+    file, or it is not JSON): a PR without demos is the usual case and no error."""
+    get = get or api
+    try:
+        answer = get(f"/repos/{repo}/contents/demos/{pr}/manifest.json?ref={DEMOS_BRANCH}")
+        return json.loads(base64.b64decode(answer["content"]).decode())
+    except Exception:  # noqa: BLE001 - a missing branch is a 404, and any other answer is not the PR's to fix
+        return None
+
+
+def demos_block(repo, pr, sha, get=None):
+    return demos_section(repo, pr, sha, read_demos_manifest(repo, pr, get))
 
 
 def screenshots_section(repo, sha, names):
@@ -354,7 +414,7 @@ def description_of(args, get=None):
     """The whole description, made from the file, the checks, the releases, the deployments and the commit: nothing of the
     description that is there now is used, so it is the same whoever writes it and whenever."""
     data, problem = parse_file(read_file(args.repo, args.branch, args.sha), args.branch)
-    build = previews = website = None
+    build = previews = website = demos = None
     if args.web:
         website = website_block(args.repo, args.sha)
     elif args.app_id:
@@ -364,7 +424,8 @@ def description_of(args, get=None):
                                   info["apk_url"], info["old_apk"])
             previews = previews_block(args.repo, info["tag"])
         previews = with_icon(previews, icon_change(args.repo, args.sha))
-    return render(args.repo, args.pr, args.app_id, data, problem, build, previews=previews, website=website,
+        demos = demos_block(args.repo, args.pr, args.sha, get)
+    return render(args.repo, args.pr, args.app_id, data, problem, build, previews=previews, website=website, demos=demos,
                   screenshots=(screenshots_section(args.repo, args.sha, read_screenshots(args.repo, args.sha))
                                if args.app_id else None)), problem
 

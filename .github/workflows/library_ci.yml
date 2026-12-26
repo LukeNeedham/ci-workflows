@@ -1,6 +1,7 @@
 name: Library CI
 
-# Builds and tests the shared Kotlin Multiplatform library in common/ on every PR that touches it.
+# Builds and tests the shared Kotlin Multiplatform library in common/ (and compiles the UI test API in common-uitest/, whose tests run on an
+# emulator in library_ui_tests.yml) on every PR that touches it.
 # Ubuntu is enough: Kotlin compiles the iOS targets to klibs on any host. Linking an iOS framework
 # is the app's job, so it is not checked here.
 
@@ -8,6 +9,7 @@ on:
   pull_request:
     paths:
       - 'common/**'
+      - 'common-uitest/**'
       - 'gradle/**'
       - '*.gradle.kts'
       - 'gradle.properties'
@@ -35,3 +37,4 @@ jobs:
           :common:compileKotlinIosArm64
           :common:compileKotlinIosSimulatorArm64
           :common:compileKotlinIosX64
+          :common-uitest:compileDebugAndroidTestKotlin

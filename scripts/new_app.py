@@ -157,7 +157,7 @@ def settings_gradle(tools=TOOLS):
     after_central = tail.replace("        mavenCentral()\n", "        mavenCentral()\n" + MAVEN_REPOSITORY, 1)
     if not found or after_central == tail:
         raise ValueError("settings.gradle.kts has no dependencyResolutionManagement with mavenCentral() to add the library's repository to")
-    return re.sub(r'(?m)^include\(":common"\)\n?', 'include(":app")\n', head + found + after_central)
+    return re.sub(r'(?m)^include\(":common"\)\n?(include\(":common-uitest"\)\n?)?', 'include(":app")\n', head + found + after_central)
 
 
 def latest_common_version(tags):

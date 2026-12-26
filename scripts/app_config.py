@@ -48,6 +48,26 @@ SETTINGS = {
 }
 
 
+# The folders of the UI tests that run on an emulator (docs/ui-tests.md), and the class every one of them uses
+INSTRUMENTED_SOURCE_SETS = ("androidInstrumentedTest", "androidTest")
+UI_TEST_MARKER = "UiTestRule"
+UNREAD_FOLDERS = {"build", ".gradle", ".git", ".idea", ".kotlin", "node_modules", "out"}
+
+
+def has_ui_tests(root):
+    """Whether the app at [root] has UI tests: a Kotlin file in `<module>/src/androidInstrumentedTest/` or `<module>/src/androidTest/` that
+    mentions `UiTestRule`. Every job that records or runs them is skipped when this is false, so no app that has none is touched."""
+    for folder, dirs, names in os.walk(root):
+        dirs[:] = [d for d in dirs if d not in UNREAD_FOLDERS]
+        parts = Path(folder).relative_to(root).parts
+        if "src" not in parts or not any(p in INSTRUMENTED_SOURCE_SETS for p in parts[parts.index("src") + 1:][:1]):
+            continue
+        for name in names:
+            if name.endswith(".kt") and UI_TEST_MARKER in (Path(folder) / name).read_text(errors="replace"):
+                return True
+    return False
+
+
 def settings(repo):
     """All settings of the app in [repo] (owner/name), as strings."""
     name = repo.split("/")[1]

@@ -331,6 +331,87 @@ class UpdateTest(unittest.TestCase):
         self.assertNotIn("an old description", written[0])
 
 
+class DemosTest(unittest.TestCase):
+    """The block about the demo videos, made from the manifest CI published on the `demos` branch of the app."""
+    SHA7 = "a" * 40
+    CLIP = {"test": "SampleFlowTest.favouriteAFruitAndFindItAgain", "testId": "x.SampleFlowTest#favouriteAFruitAndFindItAgain",
+            "demo": "Favourite a fruit", "file": "SampleFlowTest.favouriteAFruitAndFindItAgain/favourite-a-fruit.mp4", "durationSec": 12.4, "captions": 5}
+
+    def manifest(self, commit=None, clips=None, pr=5):
+        return {"version": 1, "pr": pr, "commit": commit or self.SHA7, "repo": "o/r", "clips": [self.CLIP] if clips is None else clips}
+
+    def test_each_clip_is_a_link_with_its_duration_and_the_commit_is_named(self):
+        text = p.demos_section("o/r", "5", self.SHA7, self.manifest())
+        self.assertTrue(text.startswith("<!-- demos -->\n### 🎬 Demos\n"))
+        self.assertTrue(text.endswith("<!-- /demos -->"))
+        self.assertIn("Recordings of the code of the PR at [`aaaaaaa`](https://github.com/o/r/commit/" + self.SHA7 + ").", text)
+        self.assertIn("- 🎬 [SampleFlowTest.favouriteAFruitAndFindItAgain: Favourite a fruit]"
+                      "(https://github.com/o/r/raw/demos/demos/5/SampleFlowTest.favouriteAFruitAndFindItAgain/favourite-a-fruit.mp4) (12 s)", text)
+        self.assertNotIn("out of date", text)
+
+    def test_apphub_gets_a_hidden_line_of_data(self):
+        text = p.demos_section("o/r", "5", self.SHA7, self.manifest())
+        line = next(l for l in text.splitlines() if l.startswith("<!-- demos-data: "))
+        self.assertTrue(line.endswith(" -->"))
+        data = json.loads(line[len("<!-- demos-data: "):-len(" -->")])
+        self.assertEqual({"version": 1, "pr": 5, "commit": self.SHA7, "clips": [
+            {"test": self.CLIP["test"], "demo": "Favourite a fruit", "durationSec": 12.4,
+             "url": "https://github.com/o/r/raw/demos/demos/5/" + self.CLIP["file"]}]}, data)
+
+    def test_a_commit_that_is_not_the_head_says_the_video_may_be_out_of_date(self):
+        text = p.demos_section("o/r", "5", "b" * 40, self.manifest())
+        self.assertIn("⚠️ The head of the PR is now [`bbbbbbb`](https://github.com/o/r/commit/" + "b" * 40 + "): the videos may be out of date.", text)
+
+    def test_no_clip_or_another_pr_or_another_version_is_no_block(self):
+        self.assertIsNone(p.demos_section("o/r", "5", self.SHA7, self.manifest(clips=[])))
+        self.assertIsNone(p.demos_section("o/r", "5", self.SHA7, self.manifest(pr=6)))
+        self.assertIsNone(p.demos_section("o/r", "5", self.SHA7, {**self.manifest(), "version": 2}))
+        self.assertIsNone(p.demos_section("o/r", "5", self.SHA7, self.manifest(clips=[{"test": "A.b"}])))
+        self.assertIsNone(p.demos_section("o/r", "5", self.SHA7, None))
+        self.assertIsNone(p.demos_section("o/r", "5", self.SHA7, ["not", "a", "manifest"]))
+
+    def test_a_title_cannot_break_the_link_or_the_comment(self):
+        clip = {**self.CLIP, "demo": "Find [it] --> <b>x</b>\nnow"}
+        text = p.demos_section("o/r", "5", self.SHA7, self.manifest(clips=[clip]))
+        self.assertIn(r"Find \[it\] --\> \<b\>x\</b\> now", text)
+        data_line = next(l for l in text.splitlines() if l.startswith("<!-- demos-data: "))
+        self.assertEqual(1, data_line.count("-->"))
+
+    def test_the_manifest_is_read_from_the_demos_branch_and_a_missing_one_is_none(self):
+        import base64
+        asked = []
+
+        def get(path):
+            asked.append(path)
+            return {"content": base64.b64encode(json.dumps(self.manifest()).encode()).decode()}
+
+        self.assertEqual(self.manifest(), p.read_demos_manifest("o/r", "5", get))
+        self.assertEqual(["/repos/o/r/contents/demos/5/manifest.json?ref=demos"], asked)
+
+        def missing(path):
+            raise RuntimeError("404 Not Found")
+
+        self.assertIsNone(p.read_demos_manifest("o/r", "5", missing))
+        self.assertIsNone(p.read_demos_manifest("o/r", "5", lambda path: {"content": base64.b64encode(b"not json").decode()}))
+        self.assertIsNone(p.demos_block("o/r", "5", self.SHA7, missing))
+
+    def test_the_block_comes_after_the_previews_and_before_the_screenshots(self):
+        body = p.render("o/r", "5", "x", {"type": "llm", "session": LINK, "description": "x", "testing": ["Do it."]}, None, "BUILD",
+                        previews="PREVIEWS", demos="DEMOS", screenshots="SHOTS")
+        self.assertLess(body.index("PREVIEWS"), body.index("DEMOS"))
+        self.assertLess(body.index("DEMOS"), body.index("SHOTS"))
+
+    def test_an_app_without_demos_gets_the_description_it_got_before(self):
+        import argparse
+        from unittest import mock
+        args = argparse.Namespace(repo="o/r", pr="5", branch="claude/x", sha=SHA, app_id="x", web=False)
+        get = fake_github({SHA: [check("success")]}, releases=[release("claude-x-77-2")])
+        with mock.patch.object(p, "read_file", return_value=GOOD), mock.patch.object(p, "read_screenshots", return_value=[]), \
+                mock.patch.object(p, "icon_change", return_value=None), mock.patch.object(p, "previews_block", return_value=None):
+            body, _ = p.description_of(args, get)
+        self.assertNotIn("demos", body)
+
+
 class PlainTest(unittest.TestCase):
     """ci-workflows is no app: its description is the text and the session link, with no AppHub link, build, previews or screenshots."""
 

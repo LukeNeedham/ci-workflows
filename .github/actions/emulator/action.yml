@@ -1,0 +1,83 @@
+name: Android emulator
+description: >
+  Boots the one emulator the UI tests run on (a Pixel 6, API 34, x86_64, Google APIs: the same for every app and for the self-test of this
+  repo, so a test that passes in one place passes in the other), puts its status bar in demo mode, runs `script` on it and shuts it down.
+  Used by .github/workflows/android_pr_ui_tests.yml and library_ui_tests.yml. docs/ui-tests.md.
+
+  The AVD is cached with its snapshot. Without a cache the emulator is first booted by a step of its own, which makes the snapshot and is repeated
+  once when the emulator did not boot (a cold boot on a shared runner fails now and then); the step that runs `script` then starts from the
+  snapshot. A test that fails is never repeated.
+
+inputs:
+  script:
+    description: >
+      What to run on the emulator, one command per line: the emulator action runs every line in a shell of its own, so a line cannot use a
+      variable that an earlier line set, and the first line that fails fails the step.
+    required: true
+
+runs:
+  using: composite
+  steps:
+    # The emulator needs KVM, which a runner only gives to the user when told so (README of reactivecircus/android-emulator-runner)
+    - name: Let the emulator use KVM
+      shell: bash
+      run: |
+        echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+        sudo udevadm control --reload-rules
+        sudo udevadm trigger --name-match=kvm
+
+    - name: Restore the AVD
+      id: avd-cache
+      uses: actions/cache@v4
+      with:
+        path: |
+          ~/.android/avd/*
+          ~/.android/adb*
+        key: avd-34-x86_64-google_apis-pixel_6-v1
+
+    # Boots once and saves the snapshot of the booted emulator, for the cache and for the step below. Only without a cache
+    - name: Boot the emulator and save its snapshot
+      id: warm-up
+      if: steps.avd-cache.outputs.cache-hit != 'true'
+      continue-on-error: true
+      uses: reactivecircus/android-emulator-runner@v2
+      with:
+        api-level: 34
+        arch: x86_64
+        target: google_apis
+        profile: pixel_6
+        force-avd-creation: false
+        emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
+        disable-animations: true
+        emulator-boot-timeout: 900
+        script: adb shell getprop sys.boot_completed
+
+    # The one repeat of a boot that failed, on an AVD made again in case the first was broken
+    - name: Boot the emulator again
+      if: steps.avd-cache.outputs.cache-hit != 'true' && steps.warm-up.outcome == 'failure'
+      uses: reactivecircus/android-emulator-runner@v2
+      with:
+        api-level: 34
+        arch: x86_64
+        target: google_apis
+        profile: pixel_6
+        force-avd-creation: true
+        emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
+        disable-animations: true
+        emulator-boot-timeout: 900
+        script: adb shell getprop sys.boot_completed
+
+    - name: Run on the emulator
+      uses: reactivecircus/android-emulator-runner@v2
+      with:
+        api-level: 34
+        arch: x86_64
+        target: google_apis
+        profile: pixel_6
+        force-avd-creation: false
+        emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none -no-snapshot-save
+        disable-animations: true
+        emulator-boot-timeout: 900
+        script: |
+          bash "${{ github.action_path }}/prepare.sh"
+          ${{ inputs.script }}
