@@ -5,7 +5,7 @@ import org.junit.runner.Description
 import org.junit.runners.model.Statement
 
 /**
- * Puts the emulator in the same state before every test (online, default font size, light theme, portrait) and again after it, also when the
+ * Puts the emulator in the same state before every test (online, default font size, light theme, portrait, no notification over the app) and again after it, also when the
  * test failed, so one test cannot leave something behind for the next.
  */
 internal class EmulatorBaseline(private val shell: EmulatorShell) : TestRule {
@@ -21,6 +21,7 @@ internal class EmulatorBaseline(private val shell: EmulatorShell) : TestRule {
     }
 
     private fun reset() {
+        shell.quietNotifications()
         shell.network(Network.Online)
         shell.fontSize(FontSize.Default)
         shell.theme(Theme.Light)

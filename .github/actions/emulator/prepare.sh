@@ -19,3 +19,7 @@ adb shell wm dismiss-keyguard || true
 adb shell input keyevent 82 || true
 adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null || true
 adb shell settings put secure show_ime_with_hard_keyboard 0 || true
+
+# No notification may cover the app in a test or a video (the baseline of common-uitest does the same before each test): no heads-up, the shade closed
+adb shell settings put global heads_up_notifications_enabled 0 || true
+adb shell cmd statusbar collapse || true

@@ -105,7 +105,7 @@ A test imports nothing from `androidx.compose.ui.test`, Espresso or UiAutomator 
 Every action **writes its caption to the log, then performs**, and waits up to `UiTestDefaults.timeout` (10 s, `timeout = 20.seconds` per call, at most 30 s, `UIT-10`) for its node, so a test has no sleeps.
 A caption is made only from the kind of action and the **description of the tag**. Inside a `demo { }` the library lets the result stay on screen for 600 ms after each action, so the video can be read.
 
-`UiTestRule` also: puts the emulator in a **baseline** before each test (online, default font size, light theme, portrait) and again after it, **also when the test fails**; takes a **screenshot when it fails**; writes the
+`UiTestRule` also: puts the emulator in a **baseline** before each test (online, default font size, light theme, portrait, **no notification over the app**: heads-up notifications are off and the shade is closed) and again after it, **also when the test fails**; takes a **screenshot when it fails**; writes the
 [log](#the-log). Length limits (`UIT-2`): a test method is at most 25 lines and a scenario at most 30 actions. Test methods are named for what they check, never start with `test`, and are unique in the app (`UIT-5`, `UIT-19`).
 
 ## Routines
@@ -301,6 +301,7 @@ Taken without the owner, in the order they came up; change any of them here and 
 - **Captions come from the tag description and the kind of action only**, never from the typed text or the node's text (they could be private).
 - **The merged semantics tree** is used to find nodes (the default of the Compose test API), so a tag goes on the node that has the click and the text.
 - **The baseline is applied before the activity starts and again after the test**, rather than restoring what the emulator had: the emulator of CI is always the same, and "back to the baseline" cannot depend on a test that crashed.
+- **Notifications are turned off for the tests and videos** (`heads_up_notifications_enabled 0`, shade collapsed, in the baseline and in the emulator action): a heads-up notification (FlagTutor PR 170 showed "Wi-Fi on in airplane mode") covers the top of the app in a clip. Airplane mode is on when the test is offline and off when online; it was the other way round, which is what caused that notification.
 - **System actions are not allowed in a `demo`**: a demo shows the app, and a setup change is cut away; the demo that follows shows its effect.
 - **600 ms stay on screen after each action inside a demo** (`UiTestDefaults.demoPause`), so a video can be read; outside a demo the suite runs at full speed.
 - **The log is in the app's external media folder**, so that it can be read with `adb pull` without a permission; the file name is the simple class name and the method, so method names are unique in the app (`UIT-19`).
