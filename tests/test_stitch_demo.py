@@ -81,13 +81,17 @@ class LogTest(unittest.TestCase):
         self.assertEqual("demo", s.slugify("日本"))
         self.assertEqual(["a-b", "a-b-2"], s.unique_slugs(["A b", "a-b"]))
 
-    def test_captions_run_to_the_next_entry_and_the_last_to_the_stop(self):
+    def test_the_window_of_a_clip(self):
         demo = s.demos_in(self.entries())[0]
         start, end = s.clip_window(demo, START, 16)
         self.assertAlmostEqual(3.5, start)  # 0.5 s before demoStart: the screen before the first action
         self.assertAlmostEqual(9.35, end)   # 0.15 s before demoStop: the activity is closed right after it
-        times = [(c.text, round(c.start, 2), round(c.end, 2)) for c in s.captions_of(demo, START, start, end)]
-        self.assertEqual([("Tap: Favourite button", 1.0, 2.5), ("Nice", 2.5, 4.5), ("See: Star", 4.5, 5.85)], times)
+
+    def test_steps_run_to_the_next_entry_and_the_last_to_the_end_of_the_clip(self):
+        demo = s.demos_in(self.entries())[0]
+        steps = s.steps_of(demo, START, 3500, 5850)
+        self.assertEqual([("action", "Tap: Favourite button", 1000, 2500), ("note", "Nice", 2500, 4500), ("action", "See: Star", 4500, 5850)],
+                         [(x["kind"], x["caption"], x["startMs"], x["endMs"]) for x in steps])
 
     def test_the_window_is_clamped_to_the_recording(self):
         start, end = s.clip_window(s.Demo("d", at(10), at(17), []), START, 16)
@@ -99,55 +103,62 @@ class LogTest(unittest.TestCase):
         self.assertEqual("a b c", s.one_line("a\nb\t c\x00"))
 
 
-class FilterTest(unittest.TestCase):
-    def test_every_special_character_is_in_the_text_file_and_not_in_the_filter(self):
-        caption = s.Caption("action", s.one_line(NASTY), 0, 2)
-        with tempfile.TemporaryDirectory() as folder:
-            (path,) = s.write_caption_files([caption], folder)
-            self.assertEqual("1. " + s.one_line(NASTY), path.read_text(encoding="utf-8").replace("\n", " "))
-            graph = s.build_filter([caption], [path], "/f/Font.ttf")
-        self.assertNotIn("100%", graph)
-        self.assertNotIn("it's", graph)
-        self.assertIn("textfile=", graph)
-        self.assertIn("expansion=none", graph)
-        self.assertTrue(graph.startswith(f"fps=30,scale=720:-2,pad=iw:ih+{s.BAR_HEIGHT}:0:0:black,format=yuv420p,drawtext="))
+class StepsTest(unittest.TestCase):
+    def demo(self, *entries):
+        return s.Demo("d", at(4), at(9.5), list(entries))
 
-    def test_the_text_is_white_left_aligned_in_the_bar_below_the_video_for_every_kind(self):
-        for kind in ("action", "note", "system"):
-            graph = s.drawtext(s.Caption(kind, "a", 0, 1), "/t/a.txt", "/f.ttf")
-            self.assertIn("fontcolor=white", graph)
-            self.assertIn(f"x={s.BAR_MARGIN}:", graph)
-            self.assertIn(f"y='h-{s.BAR_HEIGHT}+{s.BAR_MARGIN}'", graph)
-            self.assertNotIn("box=1", graph)  # nothing is drawn over the video
+    def test_the_kind_is_the_one_the_log_gives_and_old_logs_get_action(self):
+        demo = self.demo(entry("action", 4.5, caption="Long press: Card", action="longPress"), entry("action", 5, caption="Tap: old"),
+                         entry("system", 6, caption="System: Network offline"), entry("note", 7, caption="Hello"))
+        self.assertEqual(["longPress", "action", "system", "note"], [x["kind"] for x in s.steps_of(demo, START, 3500, 6000)])
 
-    def test_the_bar_is_there_without_captions_and_a_step_is_numbered_from_one(self):
-        self.assertIn("pad=", s.build_filter([], [], "/f.ttf"))
-        self.assertEqual("1. Tap: Go", s.bar_text(1, "Tap: Go"))
-        self.assertEqual("12. See: Go", s.bar_text(12, "See: Go"))
+    def test_times_are_remapped_to_the_first_frame_of_the_clip(self):
+        demo = self.demo(entry("action", 4.5, caption="Tap: a", action="tap"))
+        (step,) = s.steps_of(demo, START, 3500, 6000)
+        self.assertEqual((1000, 6000), (step["startMs"], step["endMs"]))
 
-    def test_a_long_step_wraps_into_the_lines_of_the_bar_and_never_beyond(self):
-        text = s.bar_text(3, "Scroll to: " + "W" * 40)
-        self.assertLessEqual(len(text.splitlines()), s.BAR_LINES)
-        self.assertTrue(all(len(line) <= s.BAR_LINE_CHARS for line in text.splitlines()))
-        longest = "Type in: " + "x" * 40  # the longest caption a test can make
-        self.assertNotIn("...", s.bar_text(99, longest))
-        cut = s.bar_text(1, "word " * 60)
-        self.assertEqual(s.BAR_LINES, len(cut.splitlines()))
-        self.assertTrue(cut.endswith("..."))
+    def test_tag_and_bounds_pass_through_and_only_when_the_log_has_them(self):
+        bounds = {"left": 0.05, "top": 0.31, "right": 0.95, "bottom": 0.42}
+        demo = self.demo(entry("action", 4.5, caption="Tap: a", action="tap", tag="Page.a", bounds=bounds),
+                         entry("system", 6, caption="System: Network offline"))
+        first, second = s.steps_of(demo, START, 3500, 8000)
+        self.assertEqual(("Page.a", bounds), (first["tag"], first["bounds"]))
+        self.assertNotIn("tag", second)
+        self.assertNotIn("bounds", second)
 
-    def test_quote_closes_and_reopens_for_a_quote(self):
-        self.assertEqual("'a'\\''b'", s.quote("a'b"))
+    def test_bounds_are_clamped_and_a_bad_bounds_is_left_out(self):
+        self.assertEqual({"left": 0.0, "top": 0.5, "right": 1.0, "bottom": 1.0}, s.bounds_of({"bounds": {"left": -0.2, "top": 0.5, "right": 1.4, "bottom": 1}}))
+        for bad in ({"left": 0.1}, {"left": "a", "top": 0, "right": 1, "bottom": 1}, [0, 0, 1, 1], None):
+            self.assertIsNone(s.bounds_of({"bounds": bad}))
+        self.assertIsNone(s.bounds_of({}))
 
-    def test_font_from_the_environment(self):
-        with tempfile.NamedTemporaryFile(suffix=".ttf") as f:
-            self.assertEqual(f.name, s.find_font({s.FONT_ENV: f.name}))
-        with self.assertRaises(s.StitchError):
-            s.find_font({s.FONT_ENV: "/nope/x.ttf"})
+    def test_an_entry_without_caption_text_is_no_step(self):
+        demo = self.demo(entry("action", 4.5, caption="  \n ", action="tap"), entry("action", 5, action="tap"), entry("action", 6, caption="Tap: b", action="tap"))
+        self.assertEqual(["Tap: b"], [x["caption"] for x in s.steps_of(demo, START, 3500, 6000)])
 
-    def test_no_font_is_a_clear_error(self):
-        with self.assertRaises(s.StitchError) as raised:
-            s.find_font({}, candidates=(), which=lambda name: None)
-        self.assertIn("DEMO_FONT", str(raised.exception))
+    def test_the_end_of_a_step_is_the_start_of_the_next_and_the_steps_do_not_overlap(self):
+        demo = self.demo(entry("action", 4.5, caption="a"), entry("note", 5.25, caption="b"), entry("action", 8, caption="c"))
+        steps = s.steps_of(demo, START, 3500, 6000)
+        self.assertEqual([1000, 1750, 4500], [x["startMs"] for x in steps])
+        self.assertEqual([1750, 4500, 6000], [x["endMs"] for x in steps])
+        self.assertTrue(all(isinstance(x["startMs"], int) and isinstance(x["endMs"], int) for x in steps))
+
+    def test_a_step_of_no_length_is_dropped_and_times_are_clamped_to_the_clip(self):
+        demo = self.demo(entry("action", 3, caption="before"), entry("action", 3.2, caption="same time"), entry("action", 9, caption="after the end"))
+        steps = s.steps_of(demo, START, 3500, 5000)
+        self.assertEqual(["same time"], [x["caption"] for x in steps])  # "before" and "same time" both start at 0: the first has no length; the last starts at the end
+        self.assertEqual((0, 5000), (steps[0]["startMs"], steps[0]["endMs"]))
+
+    def test_a_caption_is_one_line(self):
+        self.assertEqual("a b c", s.one_line("a\nb\t c\x00"))
+        self.assertEqual("Tap: it's 100% \"ok\", [a];b=c\\d é ü next", s.one_line(NASTY))
+
+    def test_the_filter_has_no_text_and_no_bar(self):
+        graph = s.build_filter()
+        self.assertEqual("fps=30,scale=720:-2,format=yuv420p", graph)
+        for word in ("drawtext", "pad", "font"):
+            self.assertNotIn(word, graph)
+        self.assertFalse(hasattr(s, "BAR_HEIGHT"))
 
 
 class StitchTest(unittest.TestCase):
@@ -194,7 +205,8 @@ class StitchTest(unittest.TestCase):
     def test_two_demos_become_two_clips(self):
         clips = self.stitch(self.two_demos(), "two", )
         self.assertEqual(["favourite-a-fruit.mp4", "second-demo.mp4"], [c["file"] for c in clips])
-        self.assertEqual([4, 1], [c["captions"] for c in clips])
+        self.assertEqual([4, 1], [c["steps"] for c in clips])
+        self.assertEqual(["favourite-a-fruit.json", "second-demo.json"], [c["timeline"] for c in clips])
         first, second = (self.base / "two" / c["file"] for c in clips)
         stream, duration = ffprobe(first, "width", "height", "r_frame_rate", "avg_frame_rate", "codec_name", "pix_fmt")
         self.assertAlmostEqual(5.85, duration, delta=0.15)
@@ -202,7 +214,7 @@ class StitchTest(unittest.TestCase):
         self.assertEqual((720, "h264", "yuv420p", "30/1", "30/1"),
                          (stream["width"], stream["codec_name"], stream["pix_fmt"], stream["r_frame_rate"], stream["avg_frame_rate"]))
         self.assertEqual(0, stream["height"] % 2)
-        self.assertEqual(1280 + s.BAR_HEIGHT, stream["height"])
+        self.assertEqual(1280, stream["height"])  # just the screen: 1080x1920 scaled to 720 wide, no bar
         _, second_duration = ffprobe(second, "width")
         self.assertAlmostEqual(5.85, second_duration, delta=0.15)  # 9.5 s .. demoStop - 0.15
 
@@ -212,18 +224,54 @@ class StitchTest(unittest.TestCase):
         self.assertLess(head.find(b"moov"), head.find(b"mdat") if b"mdat" in head else 10 ** 9)
         self.assertGreaterEqual(head.find(b"moov"), 0)
 
-    def test_captions_are_burned_in(self):
-        entries = self.two_demos(NASTY)
-        with_captions = self.stitch(entries, "with")
-        without = self.stitch(entries, "without", burn_captions=False)
-        self.assertEqual(2, len(with_captions))
-        self.assertEqual(0, without[0]["captions"])
-        a = grab(self.base / "with" / "favourite-a-fruit.mp4", 1.5, self.base / "a.png")
-        b = grab(self.base / "without" / "favourite-a-fruit.mp4", 1.5, self.base / "b.png")
-        self.assertNotEqual(a, b)
-        # before the first caption (0.8 s) the frames are equal
-        self.assertEqual(grab(self.base / "with" / "favourite-a-fruit.mp4", 0.3, self.base / "c.png"),
-                         grab(self.base / "without" / "favourite-a-fruit.mp4", 0.3, self.base / "d.png"))
+    def timeline(self, name, clip="favourite-a-fruit"):
+        return json.loads((self.base / name / f"{clip}.json").read_text(encoding="utf-8"))
+
+    def test_the_timeline_is_written_next_to_each_clip(self):
+        self.stitch(self.two_demos(NASTY), "tl")
+        timeline = self.timeline("tl")
+        self.assertEqual(1, timeline["version"])
+        self.assertEqual(("FlowTest.favourite", "Favourite a fruit"), (timeline["test"], timeline["demo"]))
+        self.assertEqual({"width": 720, "height": 1280}, {k: timeline["video"][k] for k in ("width", "height")})
+        stream, duration = ffprobe(self.base / "tl" / "favourite-a-fruit.mp4", "width")
+        self.assertEqual(round(duration * 1000), timeline["video"]["durationMs"])
+        self.assertEqual(["Tap: it's 100% \"ok\", [a];b=c\\d é ü next", "Nice", "System: Font size large", "See: Star"], [x["caption"] for x in timeline["steps"]])
+        self.assertEqual([1000, 2500, 3500, 4500], [x["startMs"] for x in timeline["steps"]])
+        self.assertEqual([2500, 3500, 4500, timeline["video"]["durationMs"]], [x["endMs"] for x in timeline["steps"]])
+
+    def test_the_steps_obey_the_contract(self):
+        self.stitch(self.two_demos(), "contract")
+        for name in ("favourite-a-fruit", "second-demo"):
+            timeline = self.timeline("contract", name)
+            end = timeline["video"]["durationMs"]
+            previous = 0
+            for step in timeline["steps"]:
+                self.assertTrue(0 <= step["startMs"] < step["endMs"] <= end, step)
+                self.assertGreaterEqual(step["startMs"], previous)
+                previous = step["endMs"]
+
+    def test_kinds_tags_and_bounds_come_from_the_log(self):
+        bounds = {"left": 0.1, "top": 0.2, "right": 0.9, "bottom": 0.3}
+        entries = [entry("begin", 1, test="FlowTest.kinds"), entry("demoStart", 4, title="Kinds"),
+                   entry("action", 4.5, caption="Tap: Card", action="tap", tag="Page.card", bounds=bounds),
+                   entry("action", 6, caption="Go back", action="back"), entry("system", 7, caption="System: Network offline"),
+                   entry("demoStop", 9.5, title="Kinds")]
+        self.stitch(entries, "kinds")
+        tap, back, system = self.timeline("kinds", "kinds")["steps"]
+        self.assertEqual(("tap", "Page.card", bounds), (tap["kind"], tap["tag"], tap["bounds"]))
+        self.assertEqual("back", back["kind"])
+        self.assertNotIn("bounds", back)
+        self.assertEqual("system", system["kind"])
+        self.assertNotIn("tag", system)
+
+    def test_the_clip_is_the_plain_screen_with_nothing_drawn_on_it(self):
+        with_text = self.stitch(self.two_demos(NASTY), "plain_a")
+        without = self.stitch([e for e in self.two_demos() if e["kind"] not in ("action", "note", "system")], "plain_b")
+        self.assertEqual(2, len(with_text))
+        self.assertEqual([], [x for x in self.timeline("plain_b")["steps"]])
+        for second in (0.3, 1.5, 3.0):
+            self.assertEqual(grab(self.base / "plain_a" / "favourite-a-fruit.mp4", second, self.base / "a.png"),
+                             grab(self.base / "plain_b" / "favourite-a-fruit.mp4", second, self.base / "b.png"))
 
     def test_a_test_without_a_demo_gives_no_clip(self):
         self.assertEqual([], self.stitch([entry("begin", 1, test="A.b"), entry("action", 3, caption="Tap: x"), entry("end", 4)], "none"))
@@ -265,7 +313,8 @@ class StitchTest(unittest.TestCase):
         with contextlib.redirect_stdout(out):
             code = s.main(["--video", str(self.video), "--log", str(good), "--record-start-ms", str(START), "--out", str(self.base / "cli2")])
         self.assertEqual(0, code)
-        self.assertEqual("favourite-a-fruit.mp4", json.loads(out.getvalue()[out.getvalue().index("["):])[0]["file"])
+        clip = json.loads(out.getvalue()[out.getvalue().index("["):])[0]
+        self.assertEqual(("favourite-a-fruit.mp4", "favourite-a-fruit.json"), (clip["file"], clip["timeline"]))
 
 
 if __name__ == "__main__":

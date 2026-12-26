@@ -3,14 +3,14 @@
     python3 scripts/demo_timing.py check --manifest ui-out/demos/manifest.json [--max-lag 0.15]
     python3 scripts/demo_timing.py measure clip.mp4
 
-A clip is 720 px wide: the app on top and the black caption bar (BAR_HEIGHT px) below. Frames are read at FPS, scaled down to gray, and the mean change
-from one frame to the next is taken separately in the app area and in the bar. That gives two lists of times: when the **picture** changed and when the
-**caption** changed. Three things are asserted (`problems`):
+A clip is just the screen, 720 px wide, and its timeline (`<slug>.json`, docs/ui-tests.md) holds the `startMs` of each step. Frames are read at FPS,
+scaled down to gray, and the mean change from one frame to the next is taken. That gives the times when the **picture** changed, which are compared with
+the **steps** of the timeline (the moment AppHub shows a caption or a highlight). Three things are asserted (`problems`):
 
-  * the clip starts on the screen BEFORE the first action: the first change of the picture comes after the first caption, at most `max_lag` before it
-    (a picture that changes before its caption means the captions run late: the old bug of 0.2-0.8 s) and, for the same reason, no change of the
-    picture is allowed to come just before any caption (`max_lag`, and not more than `window` before it);
-  * the first change of the picture is not later than `first_change_limit` after the first caption (the caption belongs to that action);
+  * the clip starts on the screen BEFORE the first action: the first change of the picture comes after the first step, at most `max_lag` before it
+    (a picture that changes before its step means the timeline runs late: the old bug of 0.2-0.8 s) and, for the same reason, no change of the
+    picture is allowed to come just before any step (`max_lag`, and not more than `window` before it);
+  * the first change of the picture is not later than `first_change_limit` after the first step (the step belongs to that action);
   * the clip does not end on a blank window: the last frame is not an empty white one, and the picture does not change during the last `hold` seconds
     (the final state is held, the teardown of the activity is not in the clip).
 """
@@ -21,12 +21,11 @@ import subprocess
 import sys
 from pathlib import Path
 
-from stitch_demo import BAR_HEIGHT, FPS, WIDTH
+from stitch_demo import FPS
 
 APP_DIFF = 0.12        # mean gray change (0-255) between two frames of the app area that counts as "the picture changed"
-BAR_DIFF = 0.4         # the same for the caption bar (text on black: a change is large)
-MAX_LAG = 0.15         # s: a change of the picture may come at most this long before the caption of its action
-WINDOW = 0.6           # s: only a change within this long before a caption is read as "that caption is late"
+MAX_LAG = 0.15         # s: a change of the picture may come at most this long before the `startMs` of its step
+WINDOW = 0.6           # s: only a change within this long before a step is read as "that step is late"
 FIRST_CHANGE_LIMIT = 2.0
 HOLD_DIFF = 0.8        # the held end only fails on a change this big (a closing window, a new screen); a blinking cursor is not one
 HOLD = 1.0             # s: the picture is still for the last HOLD seconds of the clip
@@ -73,24 +72,24 @@ def is_blank(frame):
     return mean >= BLANK_MEAN and spread <= BLANK_SPREAD
 
 
-def problems(app_changes, bar_changes, last_frame, seconds, max_lag=MAX_LAG, window=WINDOW, first_change_limit=FIRST_CHANGE_LIMIT, hold=HOLD, big_changes=None, first_action=None):
-    """The timing problems of one clip, from the starts of the events of the picture and of the captions (see the module doc). [] when it is fine."""
+def problems(app_changes, step_starts, last_frame, seconds, max_lag=MAX_LAG, window=WINDOW, first_change_limit=FIRST_CHANGE_LIMIT, hold=HOLD, big_changes=None, first_action=None):
+    """The timing problems of one clip, from the starts of the events of the picture and the `startMs` of the steps of its timeline (see the module doc). [] when it is fine."""
     found = []
-    if not bar_changes:
-        return ["no caption was ever drawn (the bar never changed)"]
-    first_caption = bar_changes[0]
+    if not step_starts:
+        return ["the timeline has no step"]
+    first_step = step_starts[0]
     if app_changes:
         first = app_changes[0]
-        if first < first_caption - max_lag:
-            found.append(f"the picture changes at {first:.2f} s but the first caption only appears at {first_caption:.2f} s "
-                         f"({first_caption - first:.2f} s late, limit {max_lag:.2f} s): the first action is not on screen before its caption")
-        elif first > (first_caption if first_action is None else first_action) + first_change_limit:
-            found.append(f"the first change of the picture ({first:.2f} s) is {first - (first_caption if first_action is None else first_action):.2f} s after the first "
-                         f"{'caption' if first_action is None else 'step that changes something'}")
-        for caption in bar_changes[1:]:
-            late = [t for t in app_changes if caption - window <= t < caption - max_lag]
+        if first < first_step - max_lag:
+            found.append(f"the picture changes at {first:.2f} s but the first step of the timeline only starts at {first_step:.2f} s "
+                         f"({first_step - first:.2f} s late, limit {max_lag:.2f} s): the first action is not on screen before its step")
+        elif first > (first_step if first_action is None else first_action) + first_change_limit:
+            found.append(f"the first change of the picture ({first:.2f} s) is {first - (first_step if first_action is None else first_action):.2f} s after the first "
+                         f"{'step' if first_action is None else 'step that changes something'}")
+        for step in step_starts[1:]:
+            late = [t for t in app_changes if step - window <= t < step - max_lag]
             if late:
-                found.append(f"the picture changes at {late[0]:.2f} s, {caption - late[0]:.2f} s before the caption that appears at {caption:.2f} s "
+                found.append(f"the picture changes at {late[0]:.2f} s, {step - late[0]:.2f} s before the step that starts at {step:.2f} s "
                              f"(limit {max_lag:.2f} s)")
     if last_frame is not None and is_blank(last_frame):
         found.append("the clip ends on a blank white frame")
@@ -99,30 +98,25 @@ def problems(app_changes, bar_changes, last_frame, seconds, max_lag=MAX_LAG, win
     return found
 
 
-def known_captions(video):
-    """The start of each step as the stitcher wrote it next to the clip, or None (then the bar is measured: a caption that replaces another of
-    almost the same pixels can be missed)."""
-    sidecar = Path(video).with_suffix(".captions.json")
-    if not sidecar.is_file():
-        return None
-    return json.loads(sidecar.read_text())
+def timeline_steps(video):
+    """The steps of the timeline written next to the clip (`<slug>.json`): a list of `{"startMs", "kind", ...}`. Raises RuntimeError when there is none."""
+    path = Path(video).with_suffix(".json")
+    if not path.is_file():
+        raise RuntimeError(f"{video} has no timeline next to it ({path.name})")
+    return json.loads(path.read_text(encoding="utf-8")).get("steps") or []
 
 
 def measure(video, run=subprocess.run, fps=FPS):
-    """(app event starts, caption event starts, last frame of the app, seconds, big changes) of a clip: `big changes` are the starts of the changes of
-    more than HOLD_DIFF, what the held end is checked against."""
-    app_crop = f"{WIDTH}:ih-{BAR_HEIGHT}:0:0"
-    bar_crop = f"{WIDTH}:{BAR_HEIGHT}:0:ih-{BAR_HEIGHT}"
-    app = gray_frames(video, app_crop, SMALL, fps, run)
-    bar = gray_frames(video, bar_crop, (90, 14), fps, run)
-    if not app or not bar:
+    """(picture event starts, step starts, last frame, seconds, big changes, first changing step) of a clip: `big changes` are the starts of the changes of
+    more than HOLD_DIFF, what the held end is checked against; the steps are the `startMs` of its timeline, in seconds."""
+    app = gray_frames(video, "iw:ih:0:0", SMALL, fps, run)
+    if not app:
         raise RuntimeError(f"{video} has no frames")
-    known = known_captions(video)
-    captions = [c["start"] for c in known] if known is not None else groups(change_times(bar, BAR_DIFF, fps))
-    # the first step that changes something: a `See` changes nothing, so the first change of the picture belongs to a later step
-    action = next((c["start"] for c in known if not c["text"].split(". ", 1)[-1].startswith("See")), None) if known else None
+    steps = timeline_steps(video)
+    # the first step that changes something: an assertion or a note changes nothing, so the first change of the picture belongs to a later step
+    action = next((s["startMs"] / 1000 for s in steps if s.get("kind") not in ("assert", "note")), None)
     big = change_times(app, HOLD_DIFF, fps)
-    return groups(change_times(app, APP_DIFF, fps)), captions, app[-1], len(app) / fps, big, action
+    return groups(change_times(app, APP_DIFF, fps)), [s["startMs"] / 1000 for s in steps], app[-1], len(app) / fps, big, action
 
 
 def check_manifest(manifest, max_lag=MAX_LAG, run=subprocess.run, out=print):
@@ -133,7 +127,7 @@ def check_manifest(manifest, max_lag=MAX_LAG, run=subprocess.run, out=print):
         where = f"'{clip.get('demo')}' of {clip.get('test')}"
         video = path.parent / clip["file"]
         app, bar, last, seconds, big, action = measure(video, run)
-        out(f"Timing of {where}: {seconds:.2f} s; picture changes at {[round(t, 2) for t in app]}; captions at {[round(t, 2) for t in bar]}; big changes at {[round(t, 2) for t in big]}")
+        out(f"Timing of {where}: {seconds:.2f} s; picture changes at {[round(t, 2) for t in app]}; steps at {[round(t, 2) for t in bar]}; big changes at {[round(t, 2) for t in big]}")
         found += [f"{where}: {p}" for p in problems(app, bar, last, seconds, max_lag, big_changes=big, first_action=action)]
     return found
 
@@ -149,7 +143,7 @@ def main(argv):
     args = parser.parse_args(argv)
     if args.command == "measure":
         app, bar, last, seconds, _, _ = measure(args.clip)
-        print(json.dumps({"seconds": round(seconds, 2), "pictureChanges": [round(t, 2) for t in app], "captionChanges": [round(t, 2) for t in bar],
+        print(json.dumps({"seconds": round(seconds, 2), "pictureChanges": [round(t, 2) for t in app], "stepStarts": [round(t, 2) for t in bar],
                           "endsBlank": is_blank(last)}))
         return 0
     found = check_manifest(args.manifest, args.max_lag)
