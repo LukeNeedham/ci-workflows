@@ -87,9 +87,12 @@ jobs:
           PR_TITLE: ${{ github.event.pull_request.title }}
         run: python3 "$CI_SCRIPTS/pr_info.py" --number "$PR_NUMBER" --branch "$PR_BRANCH" --title "$PR_TITLE"
 
+      # The three Gradle steps of this job (the APK, the screenshots, the previews) share one Gradle daemon: it is started by the first and
+      # reused by the others, instead of a new JVM, warmed up from nothing, for each (the old `--no-daemon`). The job ends and the runner is
+      # thrown away, so nothing is left running; to go back, put `--no-daemon` back on the three commands.
       - name: Build APK
         shell: bash
-        run: ./gradlew ${{ inputs.gradle-task }} --no-daemon --build-cache
+        run: ./gradlew ${{ inputs.gradle-task }} --build-cache
 
       - name: Compute build metadata
         id: meta
@@ -137,7 +140,7 @@ jobs:
         id: shots
         if: github.event_name == 'pull_request' && steps.shots-wanted.outputs.skip != 'true'
         continue-on-error: true
-        run: python3 "$CI_SCRIPTS/render_screenshots.py" --no-daemon --build-cache
+        run: python3 "$CI_SCRIPTS/render_screenshots.py" --build-cache
 
       - name: Keep the screenshots for the job that commits them
         if: steps.shots.outcome == 'success'
@@ -159,7 +162,7 @@ jobs:
         id: previews
         if: github.event_name == 'pull_request'
         continue-on-error: true
-        run: python3 "$CI_SCRIPTS/previews.py" render --no-daemon --build-cache
+        run: python3 "$CI_SCRIPTS/previews.py" render --build-cache
 
       - name: Show the changed previews on the PR
         if: steps.previews.outcome == 'success'

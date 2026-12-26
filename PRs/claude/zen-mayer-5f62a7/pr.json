@@ -1,0 +1,11 @@
+{
+  "type": "llm",
+  "session": "https://claude.ai/code/session_011Hqj27DS9Nnjh53DUyQ7St",
+  "description": "The PR build of every app ran its three Gradle steps (the APK, the README screenshots, the previews) with `--no-daemon`, so each started a new JVM from cold. They now share one Gradle daemon, which the first step starts and the others reuse. Only `android_pr_build.yml` changes; the other workflows keep `--no-daemon`. Recent PR runs of AppHub and FlagTutor spent about 180 to 210 s in this job (APK 50 to 78 s, screenshots 31 to 45 s, previews 32 to 46 s), so the saving shows in those steps. Rendering the screenshots and previews as parallel jobs was considered and left out: they reuse the classes the APK step compiled, and a PR run cannot write the Gradle cache, so separate jobs would compile again.",
+  "testing": [
+    "After this is merged, open or push to a PR of an app that has screenshots, such as AppHub or FlagTutor, and wait for its build job to finish.",
+    "In the run, compare the Build APK, Render the screenshots and Render the previews steps with a run from before the merge (about 50 to 78 s, 31 to 45 s and 32 to 46 s). Check that the second and third steps are faster.",
+    "Check that the build job still succeeds, the APK link and the changed previews appear on the PR, and the screenshots job still commits the README screenshots.",
+    "If a step fails with an out of memory error or a stale daemon, put `--no-daemon` back on the three commands of `android_pr_build.yml`."
+  ]
+}
