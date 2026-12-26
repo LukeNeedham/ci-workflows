@@ -17,7 +17,7 @@ internal class FailureReport(
             } catch (failure: Throwable) {
                 log.failure(failure.message ?: failure.toString())
                 runCatching { shell.device.takeScreenshot(files.screenshot) }
-                throw failure
+                throw AssertionError("${failure.message}\n--- Device ---\n${DeviceState(shell).describe()}", failure)
             }
         }
     }
