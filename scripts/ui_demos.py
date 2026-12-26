@@ -133,6 +133,7 @@ def stitch_demos(log_path, segments, out_dir, runner, work):
     entries = parse_log(log_path)
     clips = []
     for demo in demos_in(entries):
+        print(describe_log_times(demo, entries), flush=True)
         covering = segments_for(demo.start_ms, demo.stop_ms, segments)
         if not covering:
             raise StitchError(f"No part of the recording covers demo '{demo.title}'.")
@@ -142,6 +143,16 @@ def stitch_demos(log_path, segments, out_dir, runner, work):
             raise StitchError(f"demo '{demo.title}': {error}")
         clips += stitch(video, log_path, start_ms, out_dir, titles={demo.title})
     return clips
+
+
+def describe_log_times(demo, entries, padding=0.5):
+    """A line for the log: when the demo ends and when the test ends, in seconds of its clip (0 = padding before demoStart), so that a clip that shows the
+    app closing before its end can be told from a log that stops late."""
+    begin = demo.start_ms - int(padding * 1000)
+    after = [(e["kind"], (int(e["epochMs"]) - begin) / 1000) for e in entries if e["kind"] in ("end", "failure") and int(e["epochMs"]) >= demo.stop_ms]
+    steps = ", ".join(f"{(int(e['epochMs']) - begin) / 1000:.2f}" for e in demo.entries)
+    return (f"Log of demo '{demo.title}' in clip seconds: steps at [{steps}], demoStop at {(demo.stop_ms - begin) / 1000:.2f}"
+            + "".join(f", {kind} at {t:.2f}" for kind, t in after))
 
 
 def write_test_manifest(test_dir, test_id, clips):
