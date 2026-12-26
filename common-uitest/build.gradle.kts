@@ -42,7 +42,6 @@ dependencies {
     // Used inside: the tests import nothing from them (UIT-3), but they need them on the test classpath
     implementation(libs.androidx.compose.ui.test.junit4)
     implementation(libs.androidx.test.uiautomator)
-    implementation(libs.androidx.test.espresso.core)
     implementation(libs.androidx.test.runner)
     implementation(libs.androidx.test.ext.junit)
 

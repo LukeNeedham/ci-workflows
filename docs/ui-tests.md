@@ -29,7 +29,7 @@ feature" is for new sessions only ([in the managed `CLAUDE.md` block and the ski
 | Piece | Where | What |
 |---|---|---|
 | `StaticTag`, `DynamicTag`, `TagGroup`, `Modifier.testTag(StaticTag)` | `common` (main, public) | A test tag that has a value (unique) **and a description** (the caption of the video). The only public additions of `common` for this |
-| `common-uitest` | a Gradle module of this repo, released with `common` under the same version | The test API: `UiTestRule`, the scenario DSL, `Steps`, the system actions, `ExternalTags`, and the log. An app has it as `androidTestImplementation(libs.common.uitest)`; the Compose, Espresso and UiAutomator test libraries come with it and **never reach `common` or the app's main code** |
+| `common-uitest` | a Gradle module of this repo, released with `common` under the same version | The test API: `UiTestRule`, the scenario DSL, `Steps`, the system actions, `ExternalTags`, and the log. An app has it as `androidTestImplementation(libs.common.uitest)`; the Compose and UiAutomator test libraries come with it and **never reach `common` or the app's main code** |
 | `scripts/stitch_demo.py` | this repo | Cuts the recording at the demo ranges, burns the captions in |
 | `scripts/ui_demos.py` | this repo | The orchestration, used by the PR job and by the self-test: detect, run (with or without recording), manifest, check, publish, unpublish |
 | `UIT-*` rules | `checks/structure/` | The lint of the tests, in the `conventions` job and in the hook |
@@ -96,7 +96,7 @@ A test imports nothing from `androidx.compose.ui.test`, Espresso or UiAutomator 
 | `typeText(tag, "text")`, `clearText(tag)` | `Type in: Search field`, `Clear: ...` | Types or clears (the caption never says what was typed: it is public) |
 | `scrollTo(item, inside = list)` | `Scroll to: France flag card` | `performScrollToNode` on the list, which works for a lazy list |
 | `swipe(tag, SwipeDirection.Left)` | `Swipe left: ...` | A swipe on the node |
-| `goBack()` | `Go back` | The system Back (Espresso's `pressBack`, the only thing that uses Espresso) |
+| `goBack()` | `Go back` | The system Back (a key event through UiAutomator) |
 | `see(tag)`, `see(tag, text = "...")`, `seeNot(tag)` | `See: ...`, `See no: ...` | Waits until the node is shown (with exactly this text) or gone |
 | `note("Text")` | the text | A caption in the video, nothing is done |
 | `steps(FavouritesFlowSteps.flagList)` | (its actions) | [Reusable setup](#steps) |
@@ -292,6 +292,7 @@ Taken without the owner, in the order they came up; change any of them here and 
 - **The pass-2 logic is a script** (`scripts/ui_demo_pass.py`), not shell in the YAML, so it is tested.
 - **The emulator**: Pixel 6, API 34, x86_64, `google_apis`, SwiftShader, SystemUI demo mode, one configuration shared by the apps and the self-test (`.github/actions/emulator`). The only retry is a second boot when the first warm-up boot fails (on a cache miss of the AVD).
 - **`UIT-21` is not run by the `conventions` job yet**: that job has `contents: read` and a shallow checkout, so it has no list of the PR's files; the rule works where `--changed-files` is given.
+- **Back is sent through UiAutomator, not Espresso**: the first run of the self-test on an emulator showed Espresso's `pressBack` waiting 10 s for a window with focus and failing; a key event through `UiDevice` does not need one.
 - **Names** (decided with the owner while the PR was written): `StaticTag` for a tag with a fixed value, `DynamicTag` for one that needs an id, one overloaded delegate `tag("...")` / `tag { name -> ... }`, `XPageItems`/`XSheetItems` objects in the test source set for the specific tags a test uses (`UIT-23`), `ExternalTags` for the UiAutomator escape hatch.
 - **Detection of an app with UI tests** is a file in `src/androidInstrumentedTest` or `src/androidTest` that mentions `UiTestRule`; nothing else switches the jobs on.
 
@@ -303,6 +304,6 @@ repository), the lint rules on fixtures, the workflows with `actionlint`. **Not 
 - that the emulator boots with the chosen configuration, and that `screenrecord` produces a usable file there;
 - the **system actions** on a real emulator: `svc wifi/data` for the network, `settings put system font_scale`, `cmd uimode night`, and the rotation settings, and that the Compose rule survives the recreation of the activity;
 - the **alignment of the captions with the video**: the device clock at the start of the recording is read just before `screenrecord` starts, so a caption can be early or late by a fraction of a second (the 0.3 s padding hides some of it);
-- `Espresso.pressBack()` and the `performScrollToNode` of a real lazy list in an app;
+- the system Back (`UiDevice.pressBack()`) and the `performScrollToNode` of a real lazy list in an app;
 - that the generated description's `demos` block and AppHub's reading of it work on a real PR of an app (AppHub needs a follow-up);
 - `ExternalTags` against a real permission dialog.

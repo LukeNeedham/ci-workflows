@@ -14,7 +14,6 @@ import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.test.swipeUp
-import androidx.test.espresso.Espresso
 import com.lukeneedham.common.uitag.StaticTag
 import kotlin.time.Duration
 
@@ -74,9 +73,9 @@ public open class ActionScope internal constructor(internal val driver: UiDriver
         }
     }
 
-    /** The system Back, the only thing that uses Espresso. */
+    /** The system Back, sent as a key event through UiAutomator: Espresso's `pressBack` waits for a window that has focus, which a CI emulator does not always give. */
     public fun goBack() {
-        driver.action("Go back") { Espresso.pressBack() }
+        driver.action("Go back") { driver.shell.device.pressBack() }
     }
 
     /** Waits until the node is on screen. */
