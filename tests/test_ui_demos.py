@@ -63,7 +63,7 @@ class FakeRunner(drun.Runner):
         text = " ".join(command)
         if "date +%s%3N" in text:
             return drun.Result(0, self.device_clock + "\n")
-        if "ls -d /sdcard/Android/media" in text:
+        if "ls -d /data/local/tmp/uidemo /sdcard/Android/media" in text:
             return drun.Result(0, "/sdcard/Android/media/com.x/uidemo\n")
         if "pkill -2" in text:
             for p in self.processes:
@@ -280,7 +280,7 @@ class RunRecordTest(unittest.TestCase):
         self.assertEqual(["Add a flag"], [c["demo"] for c in manifest["clips"]])
         self.assertEqual(3, manifest["clips"][0]["captions"])
         self.assertTrue(any(c[0] == "./gradlew" and TEST_ID in " ".join(c) for c in runner.calls))
-        self.assertIn(["adb", "shell", "rm -rf /sdcard/Android/media/*/uidemo"], runner.calls)
+        self.assertIn(["adb", "shell", "rm -rf /data/local/tmp/uidemo /sdcard/Android/media/*/uidemo"], runner.calls)
 
     def test_a_failing_test_keeps_the_raw_files_and_returns_gradles_code(self):
         code, text, out, _ = self.record(gradle_code=1)

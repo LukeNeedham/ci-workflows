@@ -60,6 +60,9 @@ class Runner:
         return subprocess.Popen(command, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
 
 
+SHARED_DEMO_DIR = "/data/local/tmp/uidemo"
+
+
 class Adb:
     """The few adb commands of the demos."""
 
@@ -90,9 +93,10 @@ class Adb:
         return host_clock_ms
 
     def list_demo_dirs(self):
-        """The `/sdcard/Android/media/<package>/uidemo` folders on the device."""
-        out = self.shell("ls -d /sdcard/Android/media/*/uidemo 2>/dev/null").stdout
-        return [line.strip() for line in out.splitlines() if line.strip().startswith("/sdcard/")]
+        """The `uidemo` folders on the device: `/data/local/tmp/uidemo`, where the rule copies the log of a test when it ends (the folder of the app is
+        removed when Gradle uninstalls the test app), and `/sdcard/Android/media/<package>/uidemo`, where it is written."""
+        out = self.shell(f"ls -d {SHARED_DEMO_DIR} /sdcard/Android/media/*/uidemo 2>/dev/null").stdout
+        return [line.strip() for line in out.splitlines() if line.strip().startswith(("/sdcard/", "/data/local/tmp/"))]
 
     def clear_demo_dirs(self):
-        self.shell("rm -rf /sdcard/Android/media/*/uidemo")
+        self.shell(f"rm -rf {SHARED_DEMO_DIR} /sdcard/Android/media/*/uidemo")

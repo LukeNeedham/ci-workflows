@@ -22,7 +22,7 @@ public class UiTestRule(activity: KClass<out ComponentActivity>) : TestRule {
         val log = UiLog(files.log)
         val shell = EmulatorShell()
         driver = UiDriver(compose, log, shell, back = ::pressBack)
-        return RuleChain.outerRule(UiTestSession(log, files.testName))
+        return RuleChain.outerRule(UiTestSession(log, files, shell))
             .around(EmulatorBaseline(shell))
             .around(compose)
             .around(FailureReport(files, log, shell))

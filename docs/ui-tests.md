@@ -158,7 +158,7 @@ System and third-party UI that cannot carry a tag (a permission dialog, a share 
 
 ## The log
 
-The rule writes one JSON line per entry, closed at once so that a crash loses nothing, to `/sdcard/Android/media/<app package>/uidemo/<Class>.<method>.jsonl` (the app's media folder, which `adb pull` can read), with the device clock
+The rule writes one JSON line per entry, closed at once so that a crash loses nothing, to `/sdcard/Android/media/<app package>/uidemo/<Class>.<method>.jsonl` (the app's media folder) and, when the test ends, a copy to `/data/local/tmp/uidemo/` (Gradle removes the app, and its media folder with it, before anything can be pulled), with the device clock
 in `epochMs`; the failure screenshot is next to it as `.png`.
 
 ```

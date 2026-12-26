@@ -76,7 +76,7 @@ def gradle_command(module, task, test_id, extra=()):
 
 DIAGNOSTICS = (
     ("What has the focus", "dumpsys window | grep -E 'mCurrentFocus|mFocusedApp|mFocusedWindow'"),
-    ("The logs of the tests", "for f in /sdcard/Android/media/*/uidemo/*.jsonl; do echo \"== $f\"; cat \"$f\"; done 2>/dev/null"),
+    ("The logs of the tests", "for f in /data/local/tmp/uidemo/*.jsonl /sdcard/Android/media/*/uidemo/*.jsonl; do echo \"== $f\"; cat \"$f\"; done 2>/dev/null"),
     ("The log of the device, warnings and errors", "logcat -d -t 300 *:W | tail -n 150"),
 )
 
@@ -167,7 +167,7 @@ def record_test(args, runner, adb, recorder_factory=Recorder):
 
 def stitch_recorded(args, runner, test_dir, log, segments, work):
     if log is None:
-        print(f"::error title=No log::{args.test} wrote no log file under /sdcard/Android/media/<package>/uidemo (does it use UiTestRule?).", flush=True)
+        print(f"::error title=No log::{args.test} wrote no log file under /data/local/tmp/uidemo or /sdcard/Android/media/<package>/uidemo (does it use UiTestRule?).", flush=True)
         return EXIT_STITCH_FAILED
     if not segments:
         print("::error title=No recording::The screen recording is empty or unreadable.", flush=True)
