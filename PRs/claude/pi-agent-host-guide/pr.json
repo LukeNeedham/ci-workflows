@@ -1,0 +1,8 @@
+{
+  "type": "llm",
+  "session": "https://claude.ai/code/session_011Hqj25BYEd4ZUgCjq1u7Fv",
+  "description": "Adds `docs/pi-agent-host.md`: a step-by-step setup of one Raspberry Pi 4B (4 GB) that boots from an external SSD and runs Home Assistant (Docker) and a Claude Code session host, reachable through Tailscale.\n\n- Claude Code runs as a separate unprivileged user, with a GitHub token scoped to the repos, never in the `docker` group.\n- The agent never builds locally (GitHub CI does), so no JDK or Android SDK goes on the Pi.\n- Ends with checks to run first, backups and a troubleshooting table.\n\nDocs only: no `common/` change, so no library release. The guide is untested (no Pi was available); its step 9 lists the checks to do first.",
+  "testing": [
+    "Docs only, nothing to test in an app. Optionally read `docs/pi-agent-host.md` and check the steps make sense in order."
+  ]
+}
