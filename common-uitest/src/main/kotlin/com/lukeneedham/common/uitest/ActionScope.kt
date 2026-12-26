@@ -73,9 +73,9 @@ public open class ActionScope internal constructor(internal val driver: UiDriver
         }
     }
 
-    /** The system Back, sent as a key event through UiAutomator: Espresso's `pressBack` waits for a window that has focus, which a CI emulator does not always give. */
+    /** Back, given to the activity's own back dispatcher: a key event needs a window that has the input focus, which a CI emulator did not give. */
     public fun goBack() {
-        driver.action("Go back") { driver.shell.device.pressBack() }
+        driver.action("Go back") { driver.goBack() }
     }
 
     /** Waits until the node is on screen. */

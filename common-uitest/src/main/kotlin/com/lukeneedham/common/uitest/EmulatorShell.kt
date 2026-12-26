@@ -13,6 +13,8 @@ internal class EmulatorShell {
 
     fun network(network: Network) {
         val state = if (network == Network.Online) "enable" else "disable"
+        // Airplane mode is what the system itself does to take every network away; wifi and data are switched too for an image where it does not
+        run("cmd connectivity airplane-mode $state")
         run("svc wifi $state")
         run("svc data $state")
     }

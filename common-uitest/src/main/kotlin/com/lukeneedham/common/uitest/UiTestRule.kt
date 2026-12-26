@@ -21,12 +21,17 @@ public class UiTestRule(activity: KClass<out ComponentActivity>) : TestRule {
         val files = UiTestFiles(description)
         val log = UiLog(files.log)
         val shell = EmulatorShell()
-        driver = UiDriver(compose, log, shell)
+        driver = UiDriver(compose, log, shell, back = ::pressBack)
         return RuleChain.outerRule(UiTestSession(log, files.testName))
             .around(EmulatorBaseline(shell))
             .around(compose)
             .around(FailureReport(files, log, shell))
             .apply(base, description)
+    }
+
+    // Handed to the activity's own dispatcher, on its thread: a key event needs a window with the input focus, which a CI emulator does not always give
+    private fun pressBack() {
+        compose.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
     }
 
     /** The test: the actions, in order, run on the screen. */

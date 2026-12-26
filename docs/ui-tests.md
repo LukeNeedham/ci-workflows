@@ -96,7 +96,7 @@ A test imports nothing from `androidx.compose.ui.test`, Espresso or UiAutomator 
 | `typeText(tag, "text")`, `clearText(tag)` | `Type in: Search field`, `Clear: ...` | Types or clears (the caption never says what was typed: it is public) |
 | `scrollTo(item, inside = list)` | `Scroll to: France flag card` | `performScrollToNode` on the list, which works for a lazy list |
 | `swipe(tag, SwipeDirection.Left)` | `Swipe left: ...` | A swipe on the node |
-| `goBack()` | `Go back` | The system Back (a key event through UiAutomator) |
+| `goBack()` | `Go back` | Back, given to the activity's own back dispatcher |
 | `see(tag)`, `see(tag, text = "...")`, `seeNot(tag)` | `See: ...`, `See no: ...` | Waits until the node is shown (with exactly this text) or gone |
 | `note("Text")` | the text | A caption in the video, nothing is done |
 | `steps(FavouritesFlowSteps.flagList)` | (its actions) | [Reusable setup](#steps) |
@@ -148,7 +148,7 @@ system.theme(Theme.Dark)               // Light | Dark
 system.orientation(Orientation.Landscape)   // Portrait | Landscape
 ```
 
-They are shell commands run through UiAutomator (`svc wifi/data`, `settings put system font_scale`, `cmd uimode night`, `accelerometer_rotation`/`user_rotation`), and each waits until the UI is idle again (font size, theme and orientation
+They are shell commands run through UiAutomator (`cmd connectivity airplane-mode`, `svc wifi/data`, `settings put system font_scale`, `cmd uimode night`, `accelerometer_rotation`/`user_rotation`), and each waits until the UI is idle again (font size, theme and orientation
 recreate the activity). They are logged as `system` entries with the caption `System: Network offline` and shown in a different style in the video. The next test starts from the baseline again, so a test never undoes what it did.
 
 ## Outside the app: `ExternalTags`
@@ -292,7 +292,7 @@ Taken without the owner, in the order they came up; change any of them here and 
 - **The pass-2 logic is a script** (`scripts/ui_demo_pass.py`), not shell in the YAML, so it is tested.
 - **The emulator**: Pixel 6, API 34, x86_64, `google_apis`, SwiftShader, SystemUI demo mode, one configuration shared by the apps and the self-test (`.github/actions/emulator`). The only retry is a second boot when the first warm-up boot fails (on a cache miss of the AVD).
 - **`UIT-21` is not run by the `conventions` job yet**: that job has `contents: read` and a shallow checkout, so it has no list of the PR's files; the rule works where `--changed-files` is given.
-- **Back is sent through UiAutomator, not Espresso**: the first run of the self-test on an emulator showed Espresso's `pressBack` waiting 10 s for a window with focus and failing; a key event through `UiDevice` does not need one.
+- **Back goes to the activity's back dispatcher, not to Espresso or a key event**: the self-test on a CI emulator showed Espresso's `pressBack` waiting 10 s for a window with focus, and a key event through UiAutomator not reaching the app's `BackHandler`. The dispatcher is what a key press ends in.
 - **Names** (decided with the owner while the PR was written): `StaticTag` for a tag with a fixed value, `DynamicTag` for one that needs an id, one overloaded delegate `tag("...")` / `tag { name -> ... }`, `XPageItems`/`XSheetItems` objects in the test source set for the specific tags a test uses (`UIT-23`), `ExternalTags` for the UiAutomator escape hatch.
 - **Detection of an app with UI tests** is a file in `src/androidInstrumentedTest` or `src/androidTest` that mentions `UiTestRule`; nothing else switches the jobs on.
 
@@ -304,6 +304,6 @@ repository), the lint rules on fixtures, the workflows with `actionlint`. **Not 
 - that the emulator boots with the chosen configuration, and that `screenrecord` produces a usable file there;
 - the **system actions** on a real emulator: `svc wifi/data` for the network, `settings put system font_scale`, `cmd uimode night`, and the rotation settings, and that the Compose rule survives the recreation of the activity;
 - the **alignment of the captions with the video**: the device clock at the start of the recording is read just before `screenrecord` starts, so a caption can be early or late by a fraction of a second (the 0.3 s padding hides some of it);
-- the system Back (`UiDevice.pressBack()`) and the `performScrollToNode` of a real lazy list in an app;
+- Back through the activity's dispatcher and the `performScrollToNode` of a real lazy list in an app;
 - that the generated description's `demos` block and AppHub's reading of it work on a real PR of an app (AppHub needs a follow-up);
 - `ExternalTags` against a real permission dialog.

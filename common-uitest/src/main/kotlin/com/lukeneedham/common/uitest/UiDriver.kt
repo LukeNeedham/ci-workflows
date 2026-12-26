@@ -9,7 +9,7 @@ import kotlin.time.Duration
  * What every action does: log the caption, wait for what it needs, do it, let the screen settle. The one place that touches the Compose test rule.
  * Inside a demo it also lets the result stay on screen for a moment, which is what makes the video readable.
  */
-internal class UiDriver(val rule: ComposeTestRule, val log: UiLog, val shell: EmulatorShell) {
+internal class UiDriver(val rule: ComposeTestRule, val log: UiLog, val shell: EmulatorShell, private val back: () -> Unit) {
     private val demoTitles = mutableSetOf<String>()
     private var inDemo = false
 
@@ -25,6 +25,11 @@ internal class UiDriver(val rule: ComposeTestRule, val log: UiLog, val shell: Em
         rule.waitForIdle()
         shell.device.waitForIdle()
         settle()
+    }
+
+    /** The Back of the system, as the activity gets it. */
+    fun goBack() {
+        back()
     }
 
     fun note(caption: String) {
