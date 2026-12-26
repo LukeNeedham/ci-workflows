@@ -181,6 +181,37 @@ A clip over 60 s or under 4 s fails and names the demo.
 
 **Where the recording starts: the flash.** A video has no clock, and the clock read before `screenrecord` launches is not the time of its first frame (the encoder starts 0.1-0.9 s later, differently on every run). So, like the clapperboard of a film, the library **flashes the whole screen magenta for 200 ms before every demo** (a view over the activity's window, `UiTestRule.showFlash`) and logs a `flash` entry whose `epochMs` is the moment it was drawn. `scripts/demo_sync.py` finds the flash in the recording **by its colour** (a frame with nearly all pixels magenta; a run of 0.1-0.6 s), which is pure arithmetic on pixels: no judgement, no search, nothing tuned to the app. The first frame of the recording is then at `logged time + 30 ms (the flash reaches the display about two frames after it is drawn) - video time of the flash`. Every flash gives that number, they agree to a frame when it is right, and the median of the group of agreeing ones is used (a flash paired with the wrong one gives a number seconds away and is out-voted; several recording segments each get their own start from their own flashes). The flash comes 0.7 s before `demoStart` and the clip starts 0.5 s before it, so the flash is never in a clip, and the screen is still when the clip starts. **There is no fallback:** a log without a flash (an app on an older library), or a recording where it is not found, fails the job (exit 3, naming the demo and the reason), because a guess would put the captions off by a few tenths of a second. The job log prints `Sync:` lines. `scripts/demo_timing.py` then measures the real clips of the self-test (the time the picture changes against the time the caption appears) and fails when a caption is more than 0.15 s late, or the clip ends on a blank frame or still changes in its last second.
 
+## The timeline of a clip (the contract between CI and AppHub)
+
+CI cuts and re-encodes the **plain screen recording** and writes a JSON **timeline** next to each clip, `<slug>.json` beside `<slug>.mp4`; **AppHub draws the captions and the highlights itself**, live, from the position of the player. Nothing is burned into a video, and there is no
+other format: every clip has a timeline (a reader that cannot get it plays the video with no overlay).
+
+```json
+{
+  "version": 1,
+  "test": "FavouritesFlowTest.addFlagToFavourites",
+  "demo": "Favourite a flag",
+  "video": {"width": 720, "height": 1560, "durationMs": 12400},
+  "steps": [
+    {"startMs": 700, "endMs": 2300, "kind": "tap", "caption": "Tap: France flag card", "tag": "FlagListPage.flagCard.fr",
+     "bounds": {"left": 0.05, "top": 0.31, "right": 0.95, "bottom": 0.42}},
+    {"startMs": 2300, "endMs": 4100, "kind": "system", "caption": "System: Network offline"}
+  ]
+}
+```
+
+- **Times are integer milliseconds from the first frame of that clip**, already remapped by the cut (so the reader does no arithmetic), from the same synced device clock as before. `startMs` is the time of the log entry (the moment the action is taken), `endMs` is the next step's `startMs`, the last one's is the length of the clip. `0 <= startMs < endMs <= video.durationMs`; steps are in order and do not overlap.
+- **`video`** is read from the encoded file (`ffprobe`): `width` is 720, `height` follows the aspect of the display (even number), `durationMs` is the real length. The clip is just the screen: no bar, no padding.
+- **`kind`** mirrors the log: for an action `tap`, `longPress`, `type`, `clear`, `scroll`, `swipe`, `back`, `assert` (`see` and `seeNot`), `system`, `note`; a reader treats an unknown kind as a plain step (the list may grow, never shrinks). `caption` is the same text as before (kind and tag description; never typed text or node text: `UIT-18`).
+  `tag` is the test tag (`StaticTag.value`) the step is about, absent for a step with no component.
+- **`bounds`** are the bounds of the component the step is about, **fractions (0..1) of the display** (`left`, `top`, `right`, `bottom`), taken in **screen** coordinates (`screenrecord` records the whole display, system bars included; the test reads the node's bounds in the window with `boundsInWindow` and adds the position of the window on the screen,
+  or asks UiAutomator for an external one) and divided by the display size (`begin` logs it). Because they are fractions they do not depend on the size of the video; the video is the whole display, so they map straight onto the picture. **They are taken at the start of the step** (when the action is taken); a component that moves is not followed, the reader highlights it briefly around the action. A step with no component
+  (`note`, `system`, back) has no `tag` and no `bounds`.
+- The reader is lenient: unknown keys are ignored, every field may be missing, a step it cannot use is dropped, a file it cannot use means no overlay. New fields are additive; `version` stays 1 until the reader would misread the file.
+- **Where the reader finds it:** each clip of the hidden `<!-- demos-data: ... -->` line of the generated description has `"timeline"`, the URL of the JSON (`https://github.com/<owner>/<repo>/raw/demos/demos/<pr>/<Class>.<method>/<slug>.json`), next to `"url"`; `manifest.json` has `timeline` (relative to its folder) next to `file`.
+
+The log entries it is built from (additive to the log below): `begin` has `screen: {"width": px, "height": px}` (the display); an `action` entry has `action` (the kind above), and, when it is about a component, `tag` and `bounds` as above.
+
 ## What CI does
 
 The job `ui-tests` of `android_pr.yml` calls `android_pr_ui_tests.yml`, in parallel with the build, and it is **not required** at first ([required-checks.md](required-checks.md#promoting-the-ui-test-job)). Its first job only looks whether the app has UI tests and which
