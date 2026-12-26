@@ -137,6 +137,9 @@ def stitch_demos(log_path, segments, out_dir, runner, work):
         covering = segments_for(demo.start_ms, demo.stop_ms, segments)
         if not covering:
             raise StitchError(f"No part of the recording covers demo '{demo.title}'.")
+        unsynced = [s for s in covering if not s.synced]
+        if unsynced:
+            raise StitchError(f"demo '{demo.title}': the recording could not be tied to the log by the flash: {unsynced[0].unsynced_reason}.")
         try:
             video, start_ms = join(covering, Path(work) / f"joined_{covering[0].index}_{len(covering)}.mp4", runner)
         except RuntimeError as error:
@@ -208,11 +211,7 @@ def stitch_recorded(args, runner, test_dir, log, segments, work):
         return EXIT_STITCH_FAILED
     print("::group::Stitch the demos", flush=True)
     try:
-        entries = parse_log(log)
-        sync_segments(segments, entries)
-        if getattr(args, "require_flash", False) and not all(s.synced for s in segments):
-            print("::error title=No flash::The recording could not be tied to the log by the flash (--require-flash): the library does not log a flash, or it is not in the video.", flush=True)
-            return EXIT_STITCH_FAILED
+        sync_segments(segments, parse_log(log))
         clips = stitch_demos(log, segments, test_dir, runner, work)
     except StitchError as error:
         print(f"::error title=Demo not stitched::{args.test}: {error}", flush=True)
@@ -266,7 +265,6 @@ def build_parser():
     r.add_argument("--test")
     r.add_argument("--out", required=True)
     r.add_argument("--record", action="store_true")
-    r.add_argument("--require-flash", action="store_true", help="fail when a recording could not be tied to the log by its flash (the self-test of the library)")
     r.add_argument("--apks", default=DEFAULT_APKS, help="the folder that `assemble` made")
     a = sub.add_parser("assemble")
     a.add_argument("--out", required=True)

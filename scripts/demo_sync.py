@@ -10,8 +10,8 @@ number seconds away, and is out-voted).
 
     python3 scripts/demo_sync.py rec_0.mp4 --flashes 1700000010000 1700000020000 --launch 1700000000000     # prints the start of the video, device clock ms
 
-Without a flash (a log of an older library version, a flash that could not be drawn) the start is the launch clock + FALLBACK_LAG_MS and a warning says that the
-captions may be off by a few tenths of a second.
+There is no fallback: without a flash (a log of an older library version, a flash that could not be drawn or found) the demos of that recording are not
+stitched and the job fails, naming the reason: a guess would put the captions off by a few tenths of a second, which is the bug this fixes.
 """
 
 import argparse
@@ -28,7 +28,6 @@ SHARE = 0.6                 # the share of the pixels of a frame that is magenta
                             # visible (the emulator measured 75% for a full flash) and no app screen is mostly magenta
 AGREE_MS = 100              # starts this close are the same answer
 START_WINDOW_MS = (-150, 4000)   # the first frame is this long after the launch of `screenrecord`, at the earliest and the latest
-FALLBACK_LAG_MS = 500       # without a flash: six first frames were measured 130-520 ms after the launch
 
 
 def is_flash_frame(frame):
@@ -99,26 +98,26 @@ def start_from_flashes(flash_times_ms, onsets, launch_ms, latency_ms=FLASH_LATEN
 
 
 def sync_segments(segments, entries, flash_onsets_of=None, out=print):
-    """Sets `start_ms` of each segment: from the flashes when there are some, else the launch clock + FALLBACK_LAG_MS. Prints what it did."""
+    """Sets `start_ms` and `synced` of each segment whose flashes are found, and says what was found. A segment that could not be tied to the log is left with
+    `synced` False and the reason in `unsynced_reason`: `ui_demos.stitch_demos` fails for a demo that falls in one."""
     flash_times = [int(e["epochMs"]) for e in entries if e.get("kind") == "flash"]
     out(f"Sync: the log has {len(flash_times)} flash entries at {flash_times}")
     for segment in segments:
-        found = None
-        if flash_times:
-            try:
-                frames = rgb_frames(segment.local) if flash_onsets_of is None else None
-                if frames is not None:
-                    out(f"Sync: segment {segment.index}: {describe_frames(frames)}")
-                onsets = flash_onsets_of(segment.local) if flash_onsets_of is not None else flash_onsets(frames)
-            except RuntimeError as error:
-                out(f"::warning::Sync: segment {segment.index} could not be read: {error}")
-                onsets = []
-            found = start_from_flashes(flash_times, onsets, segment.launch_ms)
+        segment.synced = False
+        if not flash_times:
+            segment.unsynced_reason = "the log has no flash (the library of the app is older than the flash, or the flash could not be drawn)"
+            continue
+        try:
+            frames = rgb_frames(segment.local) if flash_onsets_of is None else None
+            if frames is not None:
+                out(f"Sync: segment {segment.index}: {describe_frames(frames)}")
+            onsets = flash_onsets_of(segment.local) if flash_onsets_of is not None else flash_onsets(frames)
+        except RuntimeError as error:
+            segment.unsynced_reason = f"the recording could not be read: {error}"
+            continue
+        found = start_from_flashes(flash_times, onsets, segment.launch_ms)
         if found is None:
-            segment.start_ms = segment.launch_ms + FALLBACK_LAG_MS
-            why = "the log has no flash" if not flash_times else "no flash of the log was found in the video"
-            out(f"::warning title=Captions may be off::Sync: segment {segment.index}: {why}; the first frame is taken to be {FALLBACK_LAG_MS} ms after the launch, "
-                f"so the captions can be off by a few tenths of a second.")
+            segment.unsynced_reason = "no flash of the log was found in the recording"
             continue
         start, agreeing, candidates = found
         out(f"Sync: segment {segment.index}: the first frame is at {start} ({start - segment.launch_ms:+d} ms from the launch): "

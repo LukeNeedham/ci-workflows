@@ -391,7 +391,18 @@ def demo_entries():
             entry("action", 6, caption="See: Flag"), entry("demoStop", 7, title="Add a flag"), entry("end", 8)]
 
 
+def synced_by_hand(segments, entries, **kwargs):
+    """Stands in for demo_sync.sync_segments: the fixtures are recordings of a test pattern, with no flash in them."""
+    for segment in segments:
+        segment.synced = True
+
+
 class RunRecordTest(unittest.TestCase):
+    def setUp(self):
+        patcher = mock.patch.object(u, "sync_segments", synced_by_hand)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
     @classmethod
     def setUpClass(cls):
         cls.dir = tempfile.TemporaryDirectory()
@@ -448,13 +459,16 @@ class RunRecordTest(unittest.TestCase):
         self.assertEqual(3, code)
         self.assertIn("No log", text)
 
-    def test_require_flash_fails_when_the_log_has_no_flash(self):
+    def test_a_recording_that_cannot_be_tied_to_the_log_by_a_flash_is_exit_3_and_has_no_fallback(self):
+        mock.patch.stopall()
         out = Path(tempfile.mkdtemp())
         apks = write_apks(Path(tempfile.mkdtemp()))
         runner = FakeRunner(files={"/sdcard/rec_0.mp4": self.video, "/sdcard/Android/media/com.x/uidemo": self.logs})
-        code, text = quiet(u.main, ["run", "--test", TEST_ID, "--out", str(out), "--record", "--require-flash", "--apks", str(apks)], runner)
+        code, text = quiet(u.main, ["run", "--test", TEST_ID, "--out", str(out), "--record", "--apks", str(apks)], runner)
         self.assertEqual(3, code)
-        self.assertIn("No flash", text)
+        self.assertIn("could not be tied to the log by the flash", text)
+        self.assertIn("the log has no flash", text)
+        self.assertFalse(list(Path(out).rglob("*.mp4")))
 
     def test_a_demo_in_the_second_segment_uses_the_start_of_that_segment(self):
         entries = [entry("begin", 1, test="X.y"), entry("demoStart", 200, title="Late"), entry("action", 201, caption="Tap: x"),
@@ -464,8 +478,8 @@ class RunRecordTest(unittest.TestCase):
             make_recording(video, 16)
             log = Path(d, "X.y.jsonl")
             log.write_text(log_lines(*entries))
-            first = dr.Segment(0, "r0", START, Path(d, "none.mp4"), 170)
-            second = dr.Segment(1, "r1", START + 190_000, video, 16)  # the segment starts at 190 s: the demo is 10 s into it
+            first = dr.Segment(0, "r0", START, Path(d, "none.mp4"), 170, synced=True)
+            second = dr.Segment(1, "r1", START + 190_000, video, 16, synced=True)  # the segment starts at 190 s: the demo is 10 s into it
             clips, _ = quiet(u.stitch_demos, log, [first, second], Path(d, "out"), drun.Runner(), d)
             self.assertEqual(["late.mp4"], [c["file"] for c in clips])
             self.assertAlmostEqual(5.35, clips[0]["durationSec"], delta=0.2)  # 9.5 s .. demoStop at 15 s - 0.15

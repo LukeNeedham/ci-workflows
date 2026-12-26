@@ -88,30 +88,26 @@ class SyncSegmentsTest(unittest.TestCase):
         self.assertTrue(segment.synced)
         self.assertIn("Sync: segment 0", lines[-1])
 
-    def test_without_a_flash_in_the_log_the_estimate_is_used_with_a_warning(self):
+    def test_without_a_flash_in_the_log_the_segment_is_not_synced_and_says_why(self):
         segment = dr.Segment(0, "r0", LAUNCH, Path("a"), 20.0)
-        lines = []
-        sy.sync_segments([segment], [{"kind": "action", "epochMs": LAUNCH + 1, "caption": "Tap"}], flash_onsets_of=lambda p: [], out=lines.append)
-        self.assertEqual(LAUNCH + sy.FALLBACK_LAG_MS, segment.start_ms)
+        sy.sync_segments([segment], [{"kind": "action", "epochMs": LAUNCH + 1, "caption": "Tap"}], flash_onsets_of=lambda p: [], out=lambda *_: None)
         self.assertFalse(segment.synced)
-        self.assertIn("::warning", lines[-1])
-        self.assertIn("no flash", lines[-1])
+        self.assertEqual(LAUNCH, segment.start_ms)   # no estimate is made
+        self.assertIn("the log has no flash", segment.unsynced_reason)
 
-    def test_a_flash_in_the_log_but_not_in_the_video_uses_the_estimate(self):
+    def test_a_flash_in_the_log_but_not_in_the_video_is_not_synced(self):
         segment = dr.Segment(0, "r0", LAUNCH, Path("a"), 20.0)
-        lines = []
-        sy.sync_segments([segment], self.entries(), flash_onsets_of=lambda p: [], out=lines.append)
-        self.assertEqual(LAUNCH + sy.FALLBACK_LAG_MS, segment.start_ms)
-        self.assertIn("found in the video", lines[-1])
+        sy.sync_segments([segment], self.entries(), flash_onsets_of=lambda p: [], out=lambda *_: None)
+        self.assertFalse(segment.synced)
+        self.assertIn("found in the recording", segment.unsynced_reason)
 
-    def test_an_unreadable_video_uses_the_estimate(self):
+    def test_an_unreadable_video_is_not_synced(self):
         def fail(path):
             raise RuntimeError("no moov atom")
         segment = dr.Segment(0, "r0", LAUNCH, Path("a"), 20.0)
-        lines = []
-        sy.sync_segments([segment], self.entries(), flash_onsets_of=fail, out=lines.append)
-        self.assertEqual(LAUNCH + sy.FALLBACK_LAG_MS, segment.start_ms)
-        self.assertIn("could not be read", " ".join(lines))
+        sy.sync_segments([segment], self.entries(), flash_onsets_of=fail, out=lambda *_: None)
+        self.assertFalse(segment.synced)
+        self.assertIn("could not be read", segment.unsynced_reason)
 
     def test_each_segment_has_its_own_start(self):
         a = dr.Segment(0, "r0", LAUNCH, Path("a"), 20.0)

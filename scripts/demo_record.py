@@ -36,6 +36,7 @@ class Segment:
     seconds: float = 0.0
     launch_ms: int = None  # the device clock when the segment was launched (what start_ms was before the correction)
     synced: bool = False
+    unsynced_reason: str = ""
 
     def __post_init__(self):
         if self.launch_ms is None:
