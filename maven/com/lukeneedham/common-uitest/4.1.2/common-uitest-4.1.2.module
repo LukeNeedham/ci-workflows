@@ -1,0 +1,125 @@
+{
+  "formatVersion": "1.1",
+  "component": {
+    "group": "com.lukeneedham",
+    "module": "common-uitest",
+    "version": "4.1.2",
+    "attributes": {
+      "org.gradle.status": "release"
+    }
+  },
+  "createdBy": {
+    "gradle": {
+      "version": "8.14.3"
+    }
+  },
+  "variants": [
+    {
+      "name": "releaseVariantReleaseApiPublication",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.libraryelements": "aar",
+        "org.gradle.usage": "java-api"
+      },
+      "dependencies": [
+        {
+          "group": "com.lukeneedham",
+          "module": "common",
+          "version": {
+            "requires": "4.1.2"
+          }
+        },
+        {
+          "group": "junit",
+          "module": "junit",
+          "version": {
+            "requires": "4.13.2"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.2.21"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "common-uitest-4.1.2.aar",
+          "url": "common-uitest-4.1.2.aar",
+          "size": 60122,
+          "sha512": "58de19ac58ea3e83fe48881aade27a94e17e38faa7582863531be8f30212f6112aff37fdeacfac6195058059587fa1100b06d82d7652b869c7e0cc6958fca6fb",
+          "sha256": "b1a7c6edcab5f3dff3ddef6409b07b269cabfa5bf973f5d9d424468c7f601eb4",
+          "sha1": "68c6ffd2745539c93115ced9bc6d7f790cb16232",
+          "md5": "2dcf5cf8121b1cbe22a23c75a7f5fadb"
+        }
+      ]
+    },
+    {
+      "name": "releaseVariantReleaseRuntimePublication",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.libraryelements": "aar",
+        "org.gradle.usage": "java-runtime"
+      },
+      "dependencies": [
+        {
+          "group": "androidx.compose.ui",
+          "module": "ui-test-junit4",
+          "version": {
+            "requires": "1.10.3"
+          }
+        },
+        {
+          "group": "androidx.test.uiautomator",
+          "module": "uiautomator",
+          "version": {
+            "requires": "2.3.0"
+          }
+        },
+        {
+          "group": "androidx.test",
+          "module": "runner",
+          "version": {
+            "requires": "1.7.0"
+          }
+        },
+        {
+          "group": "com.lukeneedham",
+          "module": "common",
+          "version": {
+            "requires": "4.1.2"
+          }
+        },
+        {
+          "group": "junit",
+          "module": "junit",
+          "version": {
+            "requires": "4.13.2"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.2.21"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "common-uitest-4.1.2.aar",
+          "url": "common-uitest-4.1.2.aar",
+          "size": 60122,
+          "sha512": "58de19ac58ea3e83fe48881aade27a94e17e38faa7582863531be8f30212f6112aff37fdeacfac6195058059587fa1100b06d82d7652b869c7e0cc6958fca6fb",
+          "sha256": "b1a7c6edcab5f3dff3ddef6409b07b269cabfa5bf973f5d9d424468c7f601eb4",
+          "sha1": "68c6ffd2745539c93115ced9bc6d7f790cb16232",
+          "md5": "2dcf5cf8121b1cbe22a23c75a7f5fadb"
+        }
+      ]
+    }
+  ]
+}
