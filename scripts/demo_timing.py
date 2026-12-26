@@ -74,7 +74,7 @@ def is_blank(frame):
     return mean >= BLANK_MEAN and spread <= BLANK_SPREAD
 
 
-def problems(app_changes, bar_changes, last_frame, seconds, max_lag=MAX_LAG, window=WINDOW, first_change_limit=FIRST_CHANGE_LIMIT, hold=HOLD, big_changes=None):
+def problems(app_changes, bar_changes, last_frame, seconds, max_lag=MAX_LAG, window=WINDOW, first_change_limit=FIRST_CHANGE_LIMIT, hold=HOLD, big_changes=None, first_action=None):
     """The timing problems of one clip, from the starts of the events of the picture and of the captions (see the module doc). [] when it is fine."""
     found = []
     if not bar_changes:
@@ -85,8 +85,9 @@ def problems(app_changes, bar_changes, last_frame, seconds, max_lag=MAX_LAG, win
         if first < first_caption - max_lag:
             found.append(f"the picture changes at {first:.2f} s but the first caption only appears at {first_caption:.2f} s "
                          f"({first_caption - first:.2f} s late, limit {max_lag:.2f} s): the first action is not on screen before its caption")
-        elif first > first_caption + first_change_limit:
-            found.append(f"the first change of the picture ({first:.2f} s) is {first - first_caption:.2f} s after the first caption ({first_caption:.2f} s)")
+        elif first > (first_caption if first_action is None else first_action) + first_change_limit:
+            found.append(f"the first change of the picture ({first:.2f} s) is {first - (first_caption if first_action is None else first_action):.2f} s after the first "
+                         f"{'caption' if first_action is None else 'step that changes something'}")
         for caption in bar_changes[1:]:
             late = [t for t in app_changes if caption - window <= t < caption - max_lag]
             if late:
@@ -111,13 +112,29 @@ def profile(frames, fps=FPS, bucket=0.1):
     return "".join(out)
 
 
+def frame_art(frames, index, title, size=SMALL, columns=36, rows=36):
+    """A frame as text for the log (the pictures of a run cannot be downloaded from a session): a ramp of ten characters, dark to light."""
+    index = max(0, min(len(frames) - 1, index))
+    frame = frames[index]
+    ramp = " .:-=+*#%@"[::-1]
+    bw, bh = size[0] // columns, size[1] // rows
+    lines = []
+    for r in range(rows):
+        line = ""
+        for c in range(columns):
+            block = [frame[(r * bh + y) * size[0] + c * bw + x] for y in range(bh) for x in range(bw)]
+            line += ramp[min(9, sum(block) // len(block) * 10 // 256)]
+        lines.append(line.rstrip())
+    return f"Frame {title}:\n" + "\n".join(lines)
+
+
 def known_captions(video):
     """The start of each step as the stitcher wrote it next to the clip, or None (then the bar is measured: a caption that replaces another of
     almost the same pixels can be missed)."""
     sidecar = Path(video).with_suffix(".captions.json")
     if not sidecar.is_file():
         return None
-    return [c["start"] for c in json.loads(sidecar.read_text())]
+    return json.loads(sidecar.read_text())
 
 
 def measure(video, run=subprocess.run, fps=FPS):
@@ -131,8 +148,13 @@ def measure(video, run=subprocess.run, fps=FPS):
         raise RuntimeError(f"{video} has no frames")
     print(f"Picture profile of {Path(video).name}, one character per 0.1 s: {profile(app, fps)}", flush=True)
     known = known_captions(video)
-    captions = known if known is not None else groups(change_times(bar, BAR_DIFF, fps))
-    return groups(change_times(app, APP_DIFF, fps)), captions, app[-1], len(app) / fps, change_times(app, HOLD_DIFF, fps)
+    captions = [c["start"] for c in known] if known is not None else groups(change_times(bar, BAR_DIFF, fps))
+    # the first step that changes something: a `See` changes nothing, so the first change of the picture belongs to a later step
+    action = next((c["start"] for c in known if not c["text"].split(". ", 1)[-1].startswith("See")), None) if known else None
+    big = change_times(app, HOLD_DIFF, fps)
+    for t in big[:4] + [len(app) / fps - 0.05]:
+        print(frame_art(app, int(t * fps), f"{Path(video).name} at {t:.2f} s"), flush=True)
+    return groups(change_times(app, APP_DIFF, fps)), captions, app[-1], len(app) / fps, big, action
 
 
 def check_manifest(manifest, max_lag=MAX_LAG, run=subprocess.run, out=print):
@@ -142,9 +164,9 @@ def check_manifest(manifest, max_lag=MAX_LAG, run=subprocess.run, out=print):
     for clip in json.loads(path.read_text()).get("clips", []):
         where = f"'{clip.get('demo')}' of {clip.get('test')}"
         video = path.parent / clip["file"]
-        app, bar, last, seconds, big = measure(video, run)
+        app, bar, last, seconds, big, action = measure(video, run)
         out(f"Timing of {where}: {seconds:.2f} s; picture changes at {[round(t, 2) for t in app]}; captions at {[round(t, 2) for t in bar]}; big changes at {[round(t, 2) for t in big]}")
-        found += [f"{where}: {p}" for p in problems(app, bar, last, seconds, max_lag, big_changes=big)]
+        found += [f"{where}: {p}" for p in problems(app, bar, last, seconds, max_lag, big_changes=big, first_action=action)]
     return found
 
 
@@ -158,7 +180,7 @@ def main(argv):
     m.add_argument("clip")
     args = parser.parse_args(argv)
     if args.command == "measure":
-        app, bar, last, seconds, _ = measure(args.clip)
+        app, bar, last, seconds, _, _ = measure(args.clip)
         print(json.dumps({"seconds": round(seconds, 2), "pictureChanges": [round(t, 2) for t in app], "captionChanges": [round(t, 2) for t in bar],
                           "endsBlank": is_blank(last)}))
         return 0

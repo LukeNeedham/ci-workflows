@@ -89,9 +89,13 @@ class MeasureTest(unittest.TestCase):
 
     def test_the_captions_written_by_the_stitcher_are_used_when_they_exist(self):
         clip = self.clip("known", seconds=5, app_at=[1.2], bar_at=[], app_values=[100, 160], bar_values=[0])
-        clip.with_suffix(".captions.json").write_text(json.dumps([{"text": "a", "start": 1.0, "end": 3.0}]))
+        clip.with_suffix(".captions.json").write_text(json.dumps([{"text": "1. See: a", "start": 0.5, "end": 1.0}, {"text": "2. Tap: b", "start": 1.0, "end": 3.0}]))
         with contextlib.redirect_stdout(io.StringIO()):
             self.assertEqual([], t.check_manifest(self.manifest("known", clip)))
+
+    def test_a_see_first_demo_is_measured_from_its_first_changing_step(self):
+        self.assertEqual([], t.problems([2.6], [0.5, 2.5], b"\x20" * 100, 6.0, first_action=2.5))
+        self.assertTrue(t.problems([2.6], [0.5, 2.5], b"\x20" * 100, 6.0))
 
     def test_a_blinking_cursor_does_not_break_the_held_end(self):
         self.assertEqual([], t.problems([1.2, 4.6], [1.0], b"\x20" * 100, 5.0, big_changes=[1.2]))
