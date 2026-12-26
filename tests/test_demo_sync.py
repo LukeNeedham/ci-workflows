@@ -25,6 +25,11 @@ class BestStartTest(unittest.TestCase):
             self.assertAlmostEqual(TRUE_START, start, delta=60, msg=f"prior off by {error} ms")
             self.assertGreaterEqual(matched, 6)
 
+    def test_a_first_frame_before_the_launch_is_not_a_candidate(self):
+        actions, onsets = scenario()
+        start, _, _ = sy.best_start(actions, onsets, TRUE_START + 500, 14.0, earliest_ms=TRUE_START - 100)
+        self.assertGreaterEqual(start, TRUE_START - 150)
+
     def test_a_tap_with_no_change_does_not_hurt(self):
         actions, onsets = scenario()
         actions.append(TRUE_START + 5000)  # a tap that changed nothing

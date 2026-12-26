@@ -9,7 +9,7 @@ clocks is the one that makes them coincide:
     onsets               seconds from the start of the video at which the picture started to change (`demo_timing.groups` of the frame differences)
     start_ms             the device clock of the first frame: the candidate that puts the most taps on a change of the picture
 
-`best_start` tries every candidate within SEARCH_MS of the prior (the end anchor, or the launch clock) in frame steps, scores each by how many taps have
+`best_start` tries every candidate within SEARCH_MS of the prior (the launch clock + PRIOR_LAG_MS: the end anchor drifted by up to 1 s and is only the fallback) in frame steps, scores each by how many taps have
 a change of the picture right after them, then moves to the median residual. It returns None when too few taps match (the clip has no usable changes):
 the caller keeps the prior and says so. Pure functions, unit-tested with synthetic times; only `onsets_of` reads a video.
 """
@@ -18,7 +18,9 @@ import statistics
 
 from demo_timing import APP_DIFF, SMALL, gray_frames, change_times, groups
 
-SEARCH_MS = 1000          # the true start is within this of the prior
+SEARCH_MS = 1300          # the true start is within this of the prior
+PRIOR_LAG_MS = 500        # the prior is the launch clock plus this: six first frames were measured 134-516 ms after it, while the end anchor was off by up to 1 s
+EARLY_MS = 150            # a first frame cannot be before the launch (clock jitter aside)
 STEP_MS = 1000 / 30       # one frame
 EFFECT_DELAY = 0.10       # s: a tap shows on screen this long after it is logged (dispatch + one or two frames); the same for every action
 MATCH = 0.30              # s: a change this close to where a tap should show counts as the tap's
@@ -51,7 +53,7 @@ def score(actions_ms, start_ms, onsets):
     return total
 
 
-def best_start(actions_ms, onsets, prior_ms, seconds, search_ms=SEARCH_MS):
+def best_start(actions_ms, onsets, prior_ms, seconds, search_ms=SEARCH_MS, earliest_ms=None):
     """(start_ms, matched, inside) for the video, or None. `seconds` is the length of the video: only the taps inside it count."""
     inside = [a for a in actions_ms if prior_ms - search_ms <= a <= prior_ms + seconds * 1000 + search_ms]
     if len(inside) < MIN_MATCHED or not onsets:
@@ -60,6 +62,8 @@ def best_start(actions_ms, onsets, prior_ms, seconds, search_ms=SEARCH_MS):
     steps = int(search_ms / STEP_MS)
     for k in sorted(range(-steps, steps + 1), key=abs):  # nearest to the prior first: it wins a tie
         candidate = prior_ms + k * STEP_MS
+        if earliest_ms is not None and candidate < earliest_ms:
+            continue
         s = score(inside, candidate, onsets)
         if s > best_score + 1e-9:
             best, best_score = candidate, s
@@ -82,7 +86,8 @@ def sync_segments(segments, entries, onsets=onsets_of, out=print):
     actions = action_times(entries)
     for segment in segments:
         try:
-            found = best_start(actions, onsets(segment.local), segment.start_ms, segment.seconds)
+            found = best_start(actions, onsets(segment.local), segment.launch_ms + PRIOR_LAG_MS, segment.seconds,
+                               earliest_ms=segment.launch_ms - EARLY_MS)
         except RuntimeError as error:
             out(f"::warning::Sync: segment {segment.index} could not be read: {error}")
             found = None
