@@ -1,7 +1,7 @@
 package com.lukeneedham.common.uitest
 
 /**
- * The state of the emulator, changed from the test with shell commands. Only in a scenario, never in `Steps`. Font size, theme and orientation
+ * The state of the emulator, changed from the test with shell commands. Only in a scenario, never in `Routine`. Font size, theme and orientation
  * recreate the activity, so each call waits until the UI is idle again. A test is reset to the baseline before and after (online, default
  * font size, light, portrait), so it never has to undo what it did.
  */

@@ -1,4 +1,4 @@
-"""What a scenario or a `Steps { }` block does, read from its text: the actions, the `demo { }` blocks and the `system` calls
+"""What a scenario or a `Routine { }` block does, read from its text: the actions, the `demo { }` blocks and the `system` calls
 (the DSL of common-uitest: docs/ui-tests.md)."""
 
 import re
@@ -7,8 +7,8 @@ from dataclasses import dataclass, field
 from .. import scan as k
 from . import kotlin as kt
 
-ACTIONS = ("tap", "longPress", "typeText", "clearText", "scrollTo", "swipe", "goBack", "see", "seeNot", "note", "steps")
-CHANGING = frozenset({"tap", "longPress", "typeText", "clearText", "scrollTo", "swipe", "goBack", "steps"})
+ACTIONS = ("tap", "longPress", "typeText", "clearText", "scrollTo", "swipe", "goBack", "see", "seeNot", "note", "perform")
+CHANGING = frozenset({"tap", "longPress", "typeText", "clearText", "scrollTo", "swipe", "goBack", "perform"})
 ACTION = re.compile(r"(?<![\w.])(" + "|".join(ACTIONS) + r")\s*\(")
 DEMO = re.compile(r"(?<![\w.])demo\s*\(")
 SYSTEM = re.compile(r"(?<![\w.])system\s*\.\s*(\w+)")

@@ -343,7 +343,7 @@ FEEDBACK_BULLET = (
 UI_TESTS_BULLET = (
     "- **Write UI tests for every new feature, and list the ones to record in `PRs/<branch>/pr.json` `demos`.** A feature that changes what the user sees gets a flow test\n"
     "  (`XFlowTest`, `UiTestRule` and the DSL of `common-uitest`, no Compose or Espresso imports), `XPageTags` objects whose tags have descriptions (they are the captions of the demo video), and\n"
-    "  `XFlowSteps` for shared setup. `demos` lists the full `package.Class#method` names (at most 5) of the tests to record as videos on the PR: the new ones, **and the existing ones whose screens you changed,\n"
+    "  `XFlowRoutines` (`Routine`, run with `perform(...)`) for shared setup. `demos` lists the full `package.Class#method` names (at most 5) of the tests to record as videos on the PR: the new ones, **and the existing ones whose screens you changed,\n"
     "  even when the test code did not change**. Do not add UI tests to code that already exists unless asked. Only an app that has UI tests runs the emulator job; the rules are `UIT-*` in `docs/ui-tests.md` of `LukeNeedham/ci-workflows` and in the skill.\n"
 )
 

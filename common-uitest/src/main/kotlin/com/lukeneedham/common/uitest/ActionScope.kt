@@ -106,9 +106,9 @@ public open class ActionScope internal constructor(internal val driver: UiDriver
         driver.note(text)
     }
 
-    /** Runs the reusable [steps] here, as if they were written in place. */
-    public fun steps(steps: Steps) {
-        steps.block(this)
+    /** Runs the reusable [routine] here, as if they were written in place. */
+    public fun perform(routine: Routine) {
+        routine.block(this)
     }
 
     /** For system or third-party screens with no tag; [ExternalTags] says how to find them and needs a `// lint:ignore UIT-15: reason`. */

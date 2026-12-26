@@ -11,7 +11,7 @@ feature" is for new sessions only ([in the managed `CLAUDE.md` block and the ski
 - [The pieces](#the-pieces)
 - [Tags](#tags)
 - [A flow test](#a-flow-test)
-- [Steps](#steps)
+- [Routines](#routines)
 - [Demos and `pr.json`](#demos-and-prjson)
 - [System actions](#system-actions)
 - [Outside the app: `ExternalTags`](#outside-the-app-externaltags)
@@ -29,7 +29,7 @@ feature" is for new sessions only ([in the managed `CLAUDE.md` block and the ski
 | Piece | Where | What |
 |---|---|---|
 | `StaticTag`, `DynamicTag`, `TagGroup`, `Modifier.testTag(StaticTag)` | `common` (main, public) | A test tag that has a value (unique) **and a description** (the caption of the video). The only public additions of `common` for this |
-| `common-uitest` | a Gradle module of this repo, released with `common` under the same version | The test API: `UiTestRule`, the scenario DSL, `Steps`, the system actions, `ExternalTags`, and the log. An app has it as `androidTestImplementation(libs.common.uitest)`; the Compose and UiAutomator test libraries come with it and **never reach `common` or the app's main code** |
+| `common-uitest` | a Gradle module of this repo, released with `common` under the same version | The test API: `UiTestRule`, the scenario DSL, `Routine`, the system actions, `ExternalTags`, and the log. An app has it as `androidTestImplementation(libs.common.uitest)`; the Compose and UiAutomator test libraries come with it and **never reach `common` or the app's main code** |
 | `scripts/stitch_demo.py` | this repo | Cuts the recording at the demo ranges, burns the captions in |
 | `scripts/ui_demos.py` | this repo | The orchestration, used by the PR job and by the self-test: detect, run (with or without recording), manifest, check, publish, unpublish |
 | `UIT-*` rules | `checks/structure/` | The lint of the tests, in the `conventions` job and in the hook |
@@ -75,7 +75,7 @@ class FavouritesFlowTest {
 
     @Test
     fun addFlagToFavourites() = ui.scenario {
-        steps(FavouritesFlowSteps.flagList)
+        perform(FavouritesFlowRoutines.openFlagList)
         demo("Favourite a flag") {
             scrollTo(FlagListPageItems.franceCard, inside = FlagListPageTags.flagList)
             tap(FlagListPageItems.franceCard)
@@ -99,7 +99,7 @@ A test imports nothing from `androidx.compose.ui.test`, Espresso or UiAutomator 
 | `goBack()` | `Go back` | Back, given to the activity's own back dispatcher |
 | `see(tag)`, `see(tag, text = "...")`, `seeNot(tag)` | `See: ...`, `See no: ...` | Waits until the node is shown (with exactly this text) or gone |
 | `note("Text")` | the text | A caption in the video, nothing is done |
-| `steps(FavouritesFlowSteps.flagList)` | (its actions) | [Reusable setup](#steps) |
+| `perform(FavouritesFlowRoutines.openFlagList)` | (its actions) | [Reusable setup](#routines) |
 
 Every action **writes its caption to the log, then performs**, and waits up to `UiTestDefaults.timeout` (10 s, `timeout = 20.seconds` per call, at most 30 s, `UIT-10`) for its node, so a test has no sleeps.
 A caption is made only from the kind of action and the **description of the tag**. Inside a `demo { }` the library lets the result stay on screen for 600 ms after each action, so the video can be read.
@@ -107,20 +107,20 @@ A caption is made only from the kind of action and the **description of the tag*
 `UiTestRule` also: puts the emulator in a **baseline** before each test (online, default font size, light theme, portrait) and again after it, **also when the test fails**; takes a **screenshot when it fails**; writes the
 [log](#the-log). Length limits (`UIT-2`): a test method is at most 25 lines and a scenario at most 30 actions. Test methods are named for what they check, never start with `test`, and are unique in the app (`UIT-5`, `UIT-19`).
 
-## Steps
+## Routines
 
-Setup that several tests share is a value in an `XFlowSteps` object (`<app package>.uitest.steps`), written once:
+Setup that several tests share is a value in an `XFlowRoutines` object (`<app package>.uitest.routines`), written once:
 
 ```kotlin
-object FavouritesFlowSteps {
-    val flagList = Steps {
+object FavouritesFlowRoutines {
+    val openFlagList = Routine {
         tap(HomePageTags.flagsTab)
         see(FlagListPageTags.list)
     }
 }
 ```
 
-A `Steps` block has no `demo` and no `system` (the compiler stops you), at most 8 actions, and may use another `steps(...)` up to two deep (`UIT-16`).
+A routine has no `demo` and no `system` (the compiler stops you), at most 8 actions, and may use another `perform(...)` up to two deep (`UIT-16`).
 
 ## Demos and `pr.json`
 
@@ -139,7 +139,7 @@ changes when the code under it changes, and a stale video on the PR is worse tha
 
 ## System actions
 
-Inside a scenario only (not in a `demo`, not in `Steps`, `UIT-22`), `system` changes the emulator, as a step before the demo:
+Inside a scenario only (not in a `demo`, not in a routine, `UIT-22`), `system` changes the emulator, as a step before the demo:
 
 ```kotlin
 system.network(Network.Offline)        // Online | Offline
@@ -233,7 +233,7 @@ and find nothing in an app without UI tests. The instrumented source set is read
 
 | Id | Severity | Rule |
 |---|---|---|
-| `UIT-1` | error | Names and files: `XFlowTest` in `<app package>.uitest.flows`, `XFlowSteps` in `<app package>.uitest.steps`, `XPageTags`/`XSheetTags` next to their page, `XPageItems`/`XSheetItems` in the instrumented source set; one declaration per file, named after it |
+| `UIT-1` | error | Names and files: `XFlowTest` in `<app package>.uitest.flows`, `XFlowRoutines` in `<app package>.uitest.routines`, `XPageTags`/`XSheetTags` next to their page, `XPageItems`/`XSheetItems` in the instrumented source set; one declaration per file, named after it |
 | `UIT-2` | error | Length: a test body is at most 25 lines, a scenario 30 actions, a demo 10 actions, and a demo ends with a `see` (or `seeNot`) |
 | `UIT-3` | error | A test is only DSL calls: no imports from `androidx.compose.ui.test`, Espresso or UiAutomator; no `Thread.sleep`, `delay`, `runBlocking`, `runTest`; no `for`, `while`, `if`, `when`, `repeat` in a scenario or steps; no `UiDevice`, `Settings`, shell, `InstrumentationRegistry` |
 | `UIT-4` | error | A tags object extends `TagGroup`, has an `XPage`/`XSheet` in its package and a unique name; `Modifier.testTag("literal")` fails (once the app has UI tests) |
@@ -245,18 +245,18 @@ and find nothing in an app without UI tests. The instrumented source set is read
 | `UIT-9` | error | No `@Ignore`, `assume...`, `@Test(expected = ...)`, `@FixMethodOrder`, `@BeforeClass`, `@Before` |
 | `UIT-10` | error | No waiting or threading (`Thread`, `launch`, `async`, `waitForIdle`, `waitUntil`, ...); a `timeout` argument is at most 30 s |
 | `UIT-11` | warning | No clock or randomness in a test |
-| `UIT-12` | error | A demo has a changing action (`tap`, `typeText`, `scrollTo`, `swipe`, `goBack`, `longPress`, `clearText`, `steps`) besides its final `see` |
+| `UIT-12` | error | A demo has a changing action (`tap`, `typeText`, `scrollTo`, `swipe`, `goBack`, `longPress`, `clearText`, `perform`) besides its final `see` |
 | `UIT-13` | error | A test uses only `StaticTag`s read from `XPageTags` or `XPageItems`: no string as a tag, no raw matcher (`onNode...`, `hasText`, `hasTestTag`, `By.`) |
 | `UIT-14` | warning | Every tag is used in main code, and a page uses only its own tags |
 | `UIT-15` | error | `ExternalTags` needs `// lint:ignore UIT-15: reason` |
-| `UIT-16` | error | `Steps { }` only in an `XFlowSteps` object, at most 8 actions, no `demo`, `steps(...)` nested at most two deep |
+| `UIT-16` | error | A `Routine { }` only in an `XFlowRoutines` object, at most 8 actions, no `demo`, `perform(...)` nested at most two deep |
 | `UIT-17` | error | Descriptions, titles, labels and notes: capital first, no final full stop, at most 40 characters (60 for a title), only letters, digits, spaces and `- , ( ) '`; labels, notes and titles are literals or constants |
 | `UIT-18` | error | No secret-looking literal in `typeText` (`ghp_`, `Bearer`, password, long random strings): captions are public |
 | `UIT-19` | error | Test method names are unique in the app and at most 60 characters |
 | `UIT-20` | error | `demos` has no duplicates and at most 5 entries |
 | `UIT-21` | warning | The PR adds a `@Test` that is not in `demos`, or changes a page whose `XPageTags` are used by tests that are not |
-| `UIT-22` | error | `system.*` only in a scenario, never in `Steps` or a `demo` |
-| `UIT-23` | error | A dynamic tag is invoked only as the initializer of a `val` inside an `XPageItems`/`XSheetItems` object of the instrumented source set, never in a test, in `Steps` or as an argument; the same dynamic tag with the same id appears once in the tests; labels follow `UIT-17` |
+| `UIT-22` | error | `system.*` only in a scenario, never in a routine or a `demo` |
+| `UIT-23` | error | A dynamic tag is invoked only as the initializer of a `val` inside an `XPageItems`/`XSheetItems` object of the instrumented source set, never in a test, in a routine or as an argument; the same dynamic tag with the same id appears once in the tests; labels follow `UIT-17` |
 | `UIT-24` | warning | The lambda of a dynamic tag, `tag { name -> ... }`, uses its parameter |
 
 ## Adopting it in an app
@@ -267,7 +267,7 @@ and find nothing in an app without UI tests. The instrumented source set is read
 
 ## How apps learn it
 
-The managed `CLAUDE.md` block (`scripts/sync_apps.py`) and the skill `lukeneedham-conventions` say: **write UI tests for a new feature** (a flow test, tags with descriptions, steps), and **list the tests to record in `pr.json` `demos`**, re-listing existing tests whose
+The managed `CLAUDE.md` block (`scripts/sync_apps.py`) and the skill `lukeneedham-conventions` say: **write UI tests for a new feature** (a flow test, tags with descriptions, routines), and **list the tests to record in `pr.json` `demos`**, re-listing existing tests whose
 screens you changed. They reach the apps through the *Sync from ci-workflows* PR; no app's copy is edited by hand.
 
 ## Decisions
@@ -293,6 +293,7 @@ Taken without the owner, in the order they came up; change any of them here and 
 - **The emulator**: Pixel 6, API 34, x86_64, `google_apis`, SwiftShader, SystemUI demo mode, one configuration shared by the apps and the self-test (`.github/actions/emulator`). The only retry is a second boot when the first warm-up boot fails (on a cache miss of the AVD).
 - **`UIT-21` is not run by the `conventions` job yet**: that job has `contents: read` and a shallow checkout, so it has no list of the PR's files; the rule works where `--changed-files` is given.
 - **Back goes to the activity's back dispatcher, not to Espresso or a key event**: the self-test on a CI emulator showed Espresso's `pressBack` waiting 10 s for a window with focus, and a key event through UiAutomator not reaching the app's `BackHandler`. The dispatcher is what a key press ends in.
+- **A reusable group of actions is a `Routine`, run with `perform(...)`**, defined in an `XFlowRoutines` object (`<app package>.uitest.routines`) and named for what it does (`openFlagList`): "steps" said nothing about what it was.
 - **Names** (decided with the owner while the PR was written): `StaticTag` for a tag with a fixed value, `DynamicTag` for one that needs an id, one overloaded delegate `tag("...")` / `tag { name -> ... }`, `XPageItems`/`XSheetItems` objects in the test source set for the specific tags a test uses (`UIT-23`), `ExternalTags` for the UiAutomator escape hatch.
 - **Detection of an app with UI tests** is a file in `src/androidInstrumentedTest` or `src/androidTest` that mentions `UiTestRule`; nothing else switches the jobs on.
 

@@ -1,4 +1,4 @@
-"""The UI tests of an app, as the UIT rules see them (docs/ui-tests.md): the flow tests, the `XFlowSteps` objects and the tags objects found in
+"""The UI tests of an app, as the UIT rules see them (docs/ui-tests.md): the flow tests, the `XFlowRoutines` objects and the tags objects found in
 the Kotlin files, read once per run. The instrumented source set (`src/androidInstrumentedTest/` or `src/androidTest/` of a module) is read
 for these rules only: every other rule skips the tests.
 
@@ -16,7 +16,7 @@ from . import kotlin as kt
 INSTRUMENTED_SOURCE_SETS = ("androidInstrumentedTest", "androidTest")
 DSL_MARKER = re.compile(r"\bUiTestRule\b|\bcom\.lukeneedham\.common\.uitest\b")
 TAGS_IMPORT = re.compile(r"\bcom\.lukeneedham\.common\.uitag\b")
-STEPS_BLOCK = re.compile(r"(?<![\w.])Steps\s*\{")
+ROUTINE_BLOCK = re.compile(r"(?<![\w.])Routine\s*\{")
 TAG_DELEGATE = re.compile(r"\bby\s+tag\b\s*([({])")
 ITEMS_NAME = re.compile(r"[A-Z]\w*(?:Page|Sheet)Items")
 FLOW_NAME = re.compile(r"[A-Z]\w*FlowTest")
@@ -55,7 +55,7 @@ class Test:
 
 
 @dataclass
-class StepsBlock:
+class RoutineBlock:
     f: object
     offset: int
     span: tuple
@@ -87,14 +87,14 @@ class UiApp:
         self.classes = {f.path: [self.type_of(f, d) for d in f.decls if d.is_type] for f in ctx.all_files if is_instrumented(f.rel) or TAGS_IMPORT.search(f.clean)}
         self.tests = [t for f in self.ui_files for c in self.classes[f.path] if c.decl.kind == "class" for t in self.tests_of(c)]
         self.flow_classes = [c for f in self.ui_files for c in self.classes[f.path] if c.decl.kind == "class" and self.is_flow_class(c)]
-        self.steps_objects = [c for f in self.ui_files for c in self.classes[f.path] if c.decl.kind == "object" and (c.name.endswith("Steps") or STEPS_BLOCK.search(c.decl.text))]
+        self.routine_objects = [c for f in self.ui_files for c in self.classes[f.path] if c.decl.kind == "object" and (c.name.endswith("Routine") or ROUTINE_BLOCK.search(c.decl.text))]
         self.tag_objects = [c for fs in self.classes.values() for c in fs if c.decl.kind == "object" and re.search(r"\bTagGroup\b", c.decl.supertypes)]
         self.tag_like = [c for f in ctx.all_files if TAGS_IMPORT.search(f.clean) for c in self.classes[f.path]
                          if c.decl.kind == "object" and c.name.endswith("Tags")]
         self.items_objects = [c for f in ctx.all_files if is_instrumented(f.rel) for c in self.classes[f.path]
                               if c.decl.kind == "object" and ITEMS_NAME.fullmatch(c.name)]
-        self.steps_blocks = [b for f in self.ui_files for b in self.steps_of(f)]
-        self.dsl_files = sorted({c.f.path: c.f for c in self.flow_classes + self.steps_objects}.values(), key=lambda f: f.path)
+        self.routine_blocks = [b for f in self.ui_files for b in self.routine_of(f)]
+        self.dsl_files = sorted({c.f.path: c.f for c in self.flow_classes + self.routine_objects}.values(), key=lambda f: f.path)
         self.tag_entries = [e for c in self.tag_objects for e in self.entries_of(c)]
 
     @property
@@ -116,14 +116,14 @@ class UiApp:
     def tests_of(self, c):
         return [Test(c, m, dsl.analyze(c.f, m.body) if m.body else None) for m in c.members if m.kind == "fun" and m.has("Test")]
 
-    def steps_of(self, f):
+    def routine_of(self, f):
         blocks = []
-        for m in STEPS_BLOCK.finditer(f.clean):
+        for m in ROUTINE_BLOCK.finditer(f.clean):
             open_brace = m.end() - 1
             span = (m.end(), k.balanced(f.clean, open_brace))
             container = next((c for c in self.classes[f.path] if c.span and c.span[0] <= m.start() < c.span[1] and c.decl.kind == "object"), None)
             name = re.search(r"(?:val|var)\s+(\w+)[^=\n]*=\s*$", f.clean[max(0, m.start() - 120):m.start()])
-            blocks.append(StepsBlock(f, m.start(), span, container, name.group(1) if name else "", dsl.analyze(f, span)))
+            blocks.append(RoutineBlock(f, m.start(), span, container, name.group(1) if name else "", dsl.analyze(f, span)))
         return blocks
 
     def entries_of(self, c):

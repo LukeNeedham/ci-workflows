@@ -1,7 +1,7 @@
 import unittest
 
 import _paths  # noqa: F401
-from uitests_fixtures import CONTENT, FLOW, GOOD, ITEMS, MAIN, STEPS, TAGS, TESTS, found, replace, rules_of
+from uitests_fixtures import CONTENT, FLOW, GOOD, ITEMS, MAIN, ROUTINES, TAGS, TESTS, found, replace, rules_of
 
 FLOW_BODY = "        swipe(HomePageTags.list, SwipeDirection.Up, timeout = 20.seconds)\n"
 
@@ -25,9 +25,9 @@ class Names(unittest.TestCase):
         self.assertEqual(["UIT-1"], solo(replace(FLOW, "package com.x.uitest.flows", "package com.x.uitest")))
         self.assertEqual(["UIT-1"], solo(replace(FLOW, "class HomeFlowTest {", "class Helper\n\nclass HomeFlowTest {")))
 
-    def test_steps_are_in_an_x_flow_steps_object_in_the_steps_package(self):
-        self.assertEqual(["UIT-1", "UIT-16"], solo(replace(STEPS, "object HomeFlowSteps", "object HomeSteps")))
-        self.assertEqual(["UIT-1"], solo(replace(STEPS, "package com.x.uitest.steps", "package com.x.steps")))
+    def test_routines_are_in_an_x_flow_routines_object_in_the_routines_package(self):
+        self.assertEqual(["UIT-1", "UIT-16"], solo(replace(ROUTINES, "object HomeFlowRoutines", "object HomeRoutines")))
+        self.assertEqual(["UIT-1"], solo(replace(ROUTINES, "package com.x.uitest.routines", "package com.x.routines")))
 
     def test_tags_are_x_page_tags_or_x_sheet_tags_in_their_own_file(self):
         self.assertIn("UIT-1", solo(replace(TAGS, "object HomePageTags", "object HomeTags")))
@@ -89,8 +89,8 @@ class RawApis(unittest.TestCase):
     def test_no_raw_shell_or_ui_device(self):
         self.assertEqual(["UIT-3"], solo(in_scenario("UiDevice.getInstance(x)")))
 
-    def test_control_flow_in_steps_is_found_too(self):
-        self.assertEqual(["UIT-3"], solo(replace(STEPS, "see(HomePageTags.list)", "if (true) { see(HomePageTags.list) }")))
+    def test_control_flow_in_a_routine_is_found_too(self):
+        self.assertEqual(["UIT-3"], solo(replace(ROUTINES, "see(HomePageTags.list)", "if (true) { see(HomePageTags.list) }")))
 
 
 class Junit(unittest.TestCase):
@@ -153,29 +153,29 @@ class Ignores(unittest.TestCase):
         self.assertEqual([], solo(files))
 
 
-class Steps(unittest.TestCase):
-    def test_steps_outside_a_flow_steps_object_fail(self):
-        files = replace(FLOW, "class HomeFlowTest {", "class HomeFlowTest {\n    val local = Steps { tap(HomePageTags.list) }\n")
+class Routine(unittest.TestCase):
+    def test_a_routine_outside_a_flow_routines_object_fails(self):
+        files = replace(FLOW, "class HomeFlowTest {", "class HomeFlowTest {\n    val local = Routine { tap(HomePageTags.list) }\n")
         self.assertIn("UIT-16", solo(files))
 
-    def test_steps_have_at_most_8_actions_and_no_demo(self):
+    def test_a_routine_has_at_most_8_actions_and_no_demo(self):
         many = "        " + "tap(HomePageTags.list); " * 9 + "\n"
-        self.assertEqual(["UIT-16"], solo(replace(STEPS, "        clearText(HomePageTags.search)\n", many)))
-        self.assertEqual(["UIT-16"], solo(replace(STEPS, "        clearText(HomePageTags.search)\n", '        demo("Inner") { tap(HomePageTags.list) }\n')))
+        self.assertEqual(["UIT-16"], solo(replace(ROUTINES, "        clearText(HomePageTags.search)\n", many)))
+        self.assertEqual(["UIT-16"], solo(replace(ROUTINES, "        clearText(HomePageTags.search)\n", '        demo("Inner") { tap(HomePageTags.list) }\n')))
 
-    def test_steps_nest_two_deep_at_most(self):
-        files = replace(STEPS, "    val clearSearch = Steps {", "    val first = Steps { steps(HomeFlowSteps.second) }\n    val second = Steps { steps(HomeFlowSteps.third) }\n    val third = Steps { tap(HomePageTags.list) }\n    val clearSearch = Steps {")
+    def test_routines_nest_two_deep_at_most(self):
+        files = replace(ROUTINES, "    val clearSearch = Routine {", "    val first = Routine { perform(HomeFlowRoutines.second) }\n    val second = Routine { perform(HomeFlowRoutines.third) }\n    val third = Routine { tap(HomePageTags.list) }\n    val clearSearch = Routine {")
         found_rules = {(v[0], v[2]) for v in found({p: t for p, t in files.items() if not p.startswith("PRs/")})}
         self.assertEqual(1, len([r for r in found_rules if r[0] == "UIT-16"]))
-        two = replace(STEPS, "    val clearSearch = Steps {", "    val first = Steps { steps(HomeFlowSteps.clearSearch) }\n    val clearSearch = Steps {")
+        two = replace(ROUTINES, "    val clearSearch = Routine {", "    val first = Routine { perform(HomeFlowRoutines.clearSearch) }\n    val clearSearch = Routine {")
         self.assertEqual([], solo(two))
 
-    def test_a_cycle_of_steps_fails(self):
-        files = replace(STEPS, "    val clearSearch = Steps {", "            val a = Steps { steps(HomeFlowSteps.b) }\n    val b = Steps { steps(HomeFlowSteps.a) }\n    val clearSearch = Steps {")
+    def test_a_cycle_of_routines_fails(self):
+        files = replace(ROUTINES, "    val clearSearch = Routine {", "            val a = Routine { perform(HomeFlowRoutines.b) }\n    val b = Routine { perform(HomeFlowRoutines.a) }\n    val clearSearch = Routine {")
         self.assertIn("UIT-16", solo(files))
 
-    def test_system_is_not_in_steps_or_a_demo(self):
-        self.assertEqual(["UIT-22"], solo(replace(STEPS, "        clearText(HomePageTags.search)\n", "                system.network(Network.Offline)\n")))
+    def test_system_is_not_in_a_routine_or_a_demo(self):
+        self.assertEqual(["UIT-22"], solo(replace(ROUTINES, "        clearText(HomePageTags.search)\n", "                system.network(Network.Offline)\n")))
         inside = replace(FLOW, "            goBack()\n            see(HomePageTags.banner)\n", "            system.theme(Theme.Dark)\n            goBack()\n            see(HomePageTags.banner)\n")
         self.assertEqual(["UIT-22"], solo(inside))
 
@@ -285,7 +285,7 @@ class Items(unittest.TestCase):
 
     def test_a_dynamic_tag_is_called_only_for_an_item_of_the_instrumented_set(self):
         self.assertIn("UIT-23", solo(in_scenario('val row = HomePageTags.fruit("z", "Zed")')))
-        self.assertIn("UIT-23", solo(replace(STEPS, "clearText(HomePageTags.search)", 'tap(HomePageTags.fruit("z", "Zed"))')))
+        self.assertIn("UIT-23", solo(replace(ROUTINES, "clearText(HomePageTags.search)", 'tap(HomePageTags.fruit("z", "Zed"))')))
         self.assertEqual(["UIT-23"], solo(replace(ITEMS, "val mangoRow = HomePageTags.fruit(\"mango\", label = \"Mango\")", "val mangoRow = HomePageTags.fruit(\"apple\", label = \"Mango\")")))
         self.assertEqual(["UIT-23"], solo(replace(ITEMS, "val mangoRow", "fun f() = HomePageTags.fruit(\"x\")\n    val mangoRow")))
 

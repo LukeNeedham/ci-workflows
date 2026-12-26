@@ -3,8 +3,8 @@
 MAX_METHOD_LINES = 25  # UIT-2: the body of a test method
 MAX_SCENARIO_ACTIONS = 30  # UIT-2: actions in one scenario, `demo` blocks included
 MAX_DEMO_ACTIONS = 10  # UIT-2: actions in one `demo { }`
-MAX_STEPS_ACTIONS = 8  # UIT-16: actions in one `Steps { }`
-MAX_STEPS_DEPTH = 2  # UIT-16: `steps(...)` nested in `steps(...)`, the outer one counted
+MAX_ROUTINE_ACTIONS = 8  # UIT-16: actions in one `Routine { }`
+MAX_ROUTINE_DEPTH = 2  # UIT-16: `perform(...)` nested in `perform(...)`, the outer one counted
 MAX_TEXT = 40  # UIT-6, UIT-17: description of a tag, label, note
 MAX_TITLE = 60  # UIT-17: title of a demo
 MAX_TIMEOUT_SECONDS = 30  # UIT-10: the `timeout` of an action

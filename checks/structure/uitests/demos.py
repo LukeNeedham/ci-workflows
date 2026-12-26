@@ -16,7 +16,7 @@ def check_length(app, t):
     f, m, body = t.cls.f, t.member, t.body
     lines = body_lines(f, body.span)
     if lines > n.MAX_METHOD_LINES:
-        app.report(f, m.keyword, "UIT-2", f"`{m.name}` has {lines} lines: a test is at most {n.MAX_METHOD_LINES}; move the setup into `XFlowSteps` or split the test", m.first_line)
+        app.report(f, m.keyword, "UIT-2", f"`{m.name}` has {lines} lines: a test is at most {n.MAX_METHOD_LINES}; move the setup into `XFlowRoutines` or split the test", m.first_line)
     if len(body.calls) > n.MAX_SCENARIO_ACTIONS:
         app.report(f, m.keyword, "UIT-2", f"`{m.name}` has {len(body.calls)} actions: a scenario is at most {n.MAX_SCENARIO_ACTIONS}", m.first_line)
     for d in body.demos:

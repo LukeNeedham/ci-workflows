@@ -49,7 +49,7 @@ def bodies(app):
     for t in app.tests:
         if t.body:
             yield t.cls.f, t.body, t.member.first_line
-    for b in app.steps_blocks:
+    for b in app.routine_blocks:
         yield b.f, b.body, None
 
 

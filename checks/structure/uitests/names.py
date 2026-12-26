@@ -5,7 +5,7 @@ from collections import defaultdict
 
 from . import limits as n
 
-STEPS_NAME = re.compile(r"[A-Z]\w*FlowSteps")
+ROUTINE_NAME = re.compile(r"[A-Z]\w*FlowRoutines")
 TAGS_NAME = re.compile(r"[A-Z]\w*(?:Page|Sheet)Tags")
 FLOW_NAME = re.compile(r"[A-Z]\w*FlowTest")
 
@@ -34,14 +34,14 @@ def check_flow_tests(app):
         one_declaration(app, c, "a flow test")
 
 
-def check_steps(app):
-    for c in app.steps_objects:
+def check_routines(app):
+    for c in app.routine_objects:
         d = c.decl
-        if not STEPS_NAME.fullmatch(d.name):
-            app.report(c.f, d.keyword, "UIT-1", f"`{d.name}` holds steps: the object is named `XFlowSteps` (`FavouritesFlowSteps`)", d.first_line)
-        if not in_package(c.f.package, "uitest.steps"):
-            app.report(c.f, d.keyword, "UIT-1", f"`{d.name}` is in `{c.f.package}`: steps are in the package `<app package>.uitest.steps`", d.first_line)
-        one_declaration(app, c, "a steps object")
+        if not ROUTINE_NAME.fullmatch(d.name):
+            app.report(c.f, d.keyword, "UIT-1", f"`{d.name}` holds routines: the object is named `XFlowRoutines` (`FavouritesFlowRoutines`)", d.first_line)
+        if not in_package(c.f.package, "uitest.routines"):
+            app.report(c.f, d.keyword, "UIT-1", f"`{d.name}` is in `{c.f.package}`: routines are in the package `<app package>.uitest.routines`", d.first_line)
+        one_declaration(app, c, "a routines object")
 
 
 def check_tags(app):
@@ -80,7 +80,7 @@ def check_test_names(app):
 
 def check(ctx, app):
     check_flow_tests(app)
-    check_steps(app)
+    check_routines(app)
     check_tags(app)
     check_items(ctx, app)
     check_test_names(app)

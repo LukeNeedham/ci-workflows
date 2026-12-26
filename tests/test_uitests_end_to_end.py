@@ -7,7 +7,7 @@ from checks import conventions
 from checks.structure import all_rules
 from checks.structure.severity import ERRORS, severity
 from checks.structure.uitests import RULES, WARNINGS
-from uitests_fixtures import FLOW, GOOD, STEPS, TAGS, found, replace, rules_of, write
+from uitests_fixtures import FLOW, GOOD, ROUTINES, TAGS, found, replace, rules_of, write
 
 
 class GoodApp(unittest.TestCase):
@@ -20,7 +20,7 @@ class GoodApp(unittest.TestCase):
         self.assertEqual([], rules_of(files, only=FLOW))
         broken = replace(FLOW, "see(HomePageTags.banner)\n        }", "tap(HomePageTags.banner)\n        }")
         self.assertEqual(["UIT-2"], rules_of(broken, only=FLOW))
-        self.assertEqual([], rules_of(broken, only=STEPS))
+        self.assertEqual([], rules_of(broken, only=ROUTINES))
 
 
 class InertWithoutUiTests(unittest.TestCase):
@@ -31,7 +31,7 @@ class InertWithoutUiTests(unittest.TestCase):
             "app/src/androidTest/kotlin/com/x/OldTest.kt":
                 'package com.x\n\nimport androidx.test.espresso.Espresso\nimport androidx.compose.ui.test.onNodeWithTag\n\n'
                 'class OldTest {\n    @Ignore @Before\n    @Test(expected = Foo::class)\n    fun testIt() { Thread.sleep(1); onNodeWithTag("x"); Random.nextInt() }\n}\n',
-            "app/src/androidInstrumentedTest/kotlin/com/x/AnotherTest.kt": 'package com.x\n\nclass AnotherTest { @Test fun testThat() { delay(5) } }\nobject FooTags\nobject HelpSteps { val a = Steps { } }\n',
+            "app/src/androidInstrumentedTest/kotlin/com/x/AnotherTest.kt": 'package com.x\n\nclass AnotherTest { @Test fun testThat() { delay(5) } }\nobject FooTags\nobject HelpSteps { val a = Routine { } }\n',
             "PRs/old/pr.json": '{"type": "ci", "description": "d"}',
         }
         self.assertEqual([], found(files))

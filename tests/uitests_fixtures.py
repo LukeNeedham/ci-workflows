@@ -11,7 +11,7 @@ from checks import conventions
 MAIN = "app/src/main/kotlin/com/x/ui/"
 TESTS = "app/src/androidTest/kotlin/com/x/uitest/"
 FLOW = TESTS + "flows/HomeFlowTest.kt"
-STEPS = TESTS + "steps/HomeFlowSteps.kt"
+ROUTINES = TESTS + "routines/HomeFlowRoutines.kt"
 TAGS = MAIN + "HomePageTags.kt"
 CONTENT = MAIN + "HomePageContent.kt"
 ITEMS = "app/src/androidTest/kotlin/com/x/ui/HomePageItems.kt"
@@ -71,7 +71,7 @@ GOOD = {
         import com.lukeneedham.common.uitest.UiTestRule
         import com.x.ui.HomePageItems
         import com.x.ui.HomePageTags
-        import com.x.uitest.steps.HomeFlowSteps
+        import com.x.uitest.routines.HomeFlowRoutines
         import org.junit.Rule
         import org.junit.Test
 
@@ -85,7 +85,7 @@ GOOD = {
                     see(HomePageTags.list)
                     typeText(HomePageTags.search, "an")
                     see(HomePageItems.mangoRow)
-                    steps(HomeFlowSteps.clearSearch)
+                    perform(HomeFlowRoutines.clearSearch)
                     see(HomePageTags.list)
                 }
                 note("Done searching")
@@ -110,14 +110,14 @@ GOOD = {
             }
         }
     ''',
-    STEPS: '''
-        package com.x.uitest.steps
+    ROUTINES: '''
+        package com.x.uitest.routines
 
-        import com.lukeneedham.common.uitest.Steps
+        import com.lukeneedham.common.uitest.Routine
         import com.x.ui.HomePageTags
 
-        object HomeFlowSteps {
-            val clearSearch = Steps {
+        object HomeFlowRoutines {
+            val clearSearch = Routine {
                 clearText(HomePageTags.search)
                 see(HomePageTags.list)
             }
@@ -156,7 +156,7 @@ def rules_of(files, **kwargs):
 
 
 def changed(**edits):
-    """GOOD with the files of [edits] replaced; a name is the file in the order TAGS, FLOW, STEPS, CONTENT."""
+    """GOOD with the files of [edits] replaced; a name is the file in the order TAGS, FLOW, ROUTINES, CONTENT."""
     return {**GOOD, **edits}
 
 

@@ -1,6 +1,6 @@
 """The tests are only DSL calls: UIT-3 (no raw test APIs or control flow), UIT-9 (no JUnit tricks), UIT-10 (no threads, short timeouts),
 UIT-11 (no clock, no randomness), UIT-13 (only StaticTags), UIT-15 (ExternalTags needs a reason). Read from the text of the files that
-hold flow tests or steps."""
+hold flow tests or routines."""
 
 import re
 
@@ -20,7 +20,7 @@ JUNIT = [
     (re.compile(r"\bassume\w*\s*\(|\bAssume\b"), "assume...: a test that skips itself is deleted"),
     (re.compile(r"@Test\s*\(\s*expected\b"), "@Test(expected = ...): a test expects no exception"),
     (re.compile(r"@FixMethodOrder\b"), "@FixMethodOrder: the tests do not depend on each other"),
-    (re.compile(r"@BeforeClass\b|@Before\b"), "@Before: the setup is the rule's and `XFlowSteps`"),
+    (re.compile(r"@BeforeClass\b|@Before\b"), "@Before: the setup is the rule's and `XFlowRoutines`"),
 ]
 THREADS = re.compile(
     r"\bThread\b(?!\s*\.\s*sleep)|(?<![\w.])thread\s*\{|(?<![\w.])(?:launch|async)\s*[{(]|\bwithContext\b|\bExecutor\w*|\bHandler\b|\bTimer\b|"
@@ -54,9 +54,9 @@ def scan(app, f, pattern, rule, message, start=0, end=None, anchor=None):
 
 
 def bodies_of(app, f):
-    """The spans of the scenarios and Steps blocks of [f]."""
+    """The spans of the scenarios and Routine blocks of [f]."""
     spans = [t.body.span for t in app.tests if t.cls.f is f and t.body]
-    return spans + [b.span for b in app.steps_blocks if b.f is f]
+    return spans + [b.span for b in app.routine_blocks if b.f is f]
 
 
 def check_imports(app, f):
@@ -87,7 +87,7 @@ def check_file(app, f):
 
 def check_tag_arguments(app):
     """UIT-13: what a test acts on is a member of an `XPageTags` or an `XPageItems`, never a local, a call or a DynamicTag."""
-    for f, body in [(t.cls.f, t.body) for t in app.tests if t.body] + [(b.f, b.body) for b in app.steps_blocks]:
+    for f, body in [(t.cls.f, t.body) for t in app.tests if t.body] + [(b.f, b.body) for b in app.routine_blocks]:
         for call in body.calls:
             spans = call.arguments(f) if call.name in TAG_ACTIONS else []
             if not spans:

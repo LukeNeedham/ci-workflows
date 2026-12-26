@@ -18,7 +18,7 @@ def check_class(app, c):
         if is_rule(m):
             continue
         if not m.has("Test") or m.kind != "fun":
-            app.report(f, m.keyword, "UIT-8", f"`{m.name}` is something of its own in `{d.name}`: a flow test holds its rule and its tests, the setup is `XFlowSteps`", m.first_line)
+            app.report(f, m.keyword, "UIT-8", f"`{m.name}` is something of its own in `{d.name}`: a flow test holds its rule and its tests, the setup is `XFlowRoutines`", m.first_line)
         elif not SCENARIO_METHOD.match(f.clean, m.keyword):
             app.report(f, m.keyword, "UIT-8", f"`{m.name}` is written `fun {m.name}() = ui.scenario {{ ... }}`", m.first_line)
 
