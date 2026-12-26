@@ -505,7 +505,7 @@ class RunRecordTest(unittest.TestCase):
             second = dr.Segment(1, "r1", START + 190_000, video, 16)  # the segment starts at 190 s: the demo is 10 s into it
             clips, _ = quiet(u.stitch_demos, log, [first, second], Path(d, "out"), drun.Runner(), d)
             self.assertEqual(["late.mp4"], [c["file"] for c in clips])
-            self.assertAlmostEqual(5.5, clips[0]["durationSec"], delta=0.2)  # 9.5 s .. demoStop at 15 s
+            self.assertAlmostEqual(5.35, clips[0]["durationSec"], delta=0.2)  # 9.5 s .. demoStop at 15 s - 0.15
 
 
 class ManifestTest(unittest.TestCase):

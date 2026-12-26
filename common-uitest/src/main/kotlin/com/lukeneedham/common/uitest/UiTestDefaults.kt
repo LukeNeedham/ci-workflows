@@ -15,6 +15,9 @@ public object UiTestDefaults {
     /** What the video of a demo lingers after each action, so the result of a tap can be seen. Only inside a `demo { }`. */
     internal val demoPause: Duration = 1500.milliseconds
 
+    /** How long the screen is still before `demoStart` (a setup action just before it may still be animating): the clip starts 0.5 s before demoStart and must show a still screen. */
+    internal val demoLeadIn: Duration = 700.milliseconds
+
     /** The shortest a demo lasts, from `demoStart` to `demoStop`: the last state stays on screen until then, so a short demo is still readable and ends on the app, not on a closing window. */
     internal val demoMinimum: Duration = 4500.milliseconds
 }

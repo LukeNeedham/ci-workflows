@@ -6,7 +6,7 @@
 
 The log is written by the Kotlin `UiTestRule` on the device (one JSON object per line, `epochMs` is the device clock, see
 docs/ui-tests.md). Only what lies between a `demoStart` and its `demoStop` is kept, so the setup of a test is trimmed. Per demo,
-`<slug of the title>.mp4` is written to the output folder: starting 0.5 s before `demoStart` (the screen before the first action) and ending exactly at `demoStop` (the activity is closed right after, a later frame is blank; the demo itself holds the last state on screen, see `UiDriver.demo`), clamped to the recording, re-encoded
+`<slug of the title>.mp4` is written to the output folder: starting 0.5 s before `demoStart` (the screen before the first action) and ending 0.15 s before `demoStop` (the activity is closed right after it, and a frame later is blank; the demo itself holds the last state on screen, see `UiDriver.demo`), clamped to the recording, re-encoded
 (frame accurate, and a constant frame rate, because `screenrecord` records a variable one), scaled to a width of 720, h264/yuv420p,
 `faststart`. Every `action`, `note` and `system` entry between the two is a step, shown from its own time to the time of the next
 entry (the last one until `demoStop`), as white text, left aligned and numbered ("1. Tap: Credits button", "2. ..."), in a black bar **below**
@@ -32,7 +32,8 @@ from dataclasses import dataclass
 from pathlib import Path
 
 PADDING_SECONDS = 0.5   # before demoStart: the screen BEFORE the first action is on screen first (the tap's result must not be in frame 1)
-TAIL_SECONDS = 0.0      # after demoStop: none, the activity is closed right after the test ends and the recording then shows a blank window
+TAIL_SECONDS = -0.15    # relative to demoStop: the clip ends this much BEFORE it. The activity is closed right after demoStop and the clip must not catch the first frame of
+                        # that (the end anchor is exact only to a few tens of ms; the self-test saw a change in the last frame at 0.0)
 MIN_SECONDS = 4.0
 MAX_SECONDS = 60.0
 WIDTH = 720

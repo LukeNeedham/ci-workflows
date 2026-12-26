@@ -39,6 +39,9 @@ internal class UiDriver(val rule: ComposeTestRule, val log: UiLog, val shell: Em
 
     fun demo(title: String, block: () -> Unit) {
         require(demoTitles.add(title)) { "The demo '$title' is used twice in this test: a title is unique in a test" }
+        // Let what came before settle first: the clip starts a little before demoStart, and that screen must be still (the first action's effect is the first change)
+        rule.waitForIdle()
+        Thread.sleep(UiTestDefaults.demoLeadIn.inWholeMilliseconds)
         log.demoStart(title)
         inDemo = true
         val began = System.nanoTime()
