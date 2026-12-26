@@ -1,0 +1,10 @@
+{
+  "type": "llm",
+  "session": "https://claude.ai/code/session_011Hqj27StHHUGSBG3XD5a9b",
+  "description": "The debug bar of `DebugRoot` now shows the PR title instead of the branch name, and \"main\" instead of \"Not a pull request build\".\n- **CI** (`scripts/pr_info.py`, PR build): also writes the PR `title` into `pr-info.json`.\n- **Library**: shows the title, or the branch for a file without one; builds that are not a PR show \"main\". Only internal code changes, the public API is the same.",
+  "testing": [
+    "Open a PR debug build of an app on the new `common` release.",
+    "Check that the bar shows the PR's title, not its branch name.",
+    "Open a build that is not a PR build and check that the bar says \"main\"."
+  ]
+}
