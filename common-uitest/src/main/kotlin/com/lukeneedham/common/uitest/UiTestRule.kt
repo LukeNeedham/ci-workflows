@@ -26,7 +26,7 @@ public class UiTestRule(activity: KClass<out ComponentActivity>) : TestRule {
         val files = UiTestFiles(description)
         val log = UiLog(files.log)
         val shell = EmulatorShell()
-        driver = UiDriver(compose, log, shell, back = ::pressBack, flash = ::showFlash)
+        driver = UiDriver(compose, log, shell, back = ::pressBack, flash = ::showFlash, windowOrigin = ::windowOnScreen)
         return RuleChain.outerRule(UiTestSession(log, files, shell))
             .around(EmulatorBaseline(shell))
             .around(compose)
@@ -37,6 +37,17 @@ public class UiTestRule(activity: KClass<out ComponentActivity>) : TestRule {
     // Handed to the activity's own dispatcher, on its thread: a key event needs a window with the input focus, which a CI emulator does not always give
     private fun pressBack() {
         compose.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+    }
+
+    /** Where the window of the activity is on the display: what `boundsInWindow` of a node needs to become display coordinates. */
+    private fun windowOnScreen(): Pair<Int, Int> {
+        var origin = 0 to 0
+        compose.activityRule.scenario.onActivity { activity ->
+            val location = IntArray(2)
+            activity.window.decorView.getLocationOnScreen(location)
+            origin = location[0] to location[1]
+        }
+        return origin
     }
 
     /**

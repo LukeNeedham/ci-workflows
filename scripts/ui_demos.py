@@ -230,14 +230,14 @@ def merge_manifests(out, pr, commit, repo):
         part = json.loads(path.read_text())
         for clip in part["clips"]:
             clips.append({"test": part["test"], "testId": part["testId"], "demo": clip["demo"], "file": f"{path.parent.name}/{clip['file']}",
-                          "durationSec": clip["durationSec"], "captions": clip["captions"]})
+                          "timeline": f"{path.parent.name}/{clip['timeline']}", "durationSec": clip["durationSec"], "steps": clip["steps"]})
     manifest = {"version": MANIFEST_VERSION, "pr": int(pr), "commit": commit, "repo": repo, "clips": clips}
     (Path(out) / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
     return manifest
 
 
 def check_manifest(path, min_clips=1, probe=probe_seconds):
-    """The problems of a manifest: too few clips, a missing file, a clip outside 4..60 s. [] when it is fine."""
+    """The problems of a manifest: too few clips, a missing clip or timeline, a clip outside 4..60 s. [] when it is fine."""
     path = Path(path)
     problems = []
     clips = json.loads(path.read_text()).get("clips", [])
@@ -249,6 +249,9 @@ def check_manifest(path, min_clips=1, probe=probe_seconds):
         if not video.is_file():
             problems.append(f"The clip of {where} is missing: {clip.get('file')}.")
             continue
+        timeline = path.parent / clip.get("timeline", "")
+        if not clip.get("timeline") or not timeline.is_file():
+            problems.append(f"The timeline of {where} is missing: {clip.get('timeline')}.")
         seconds = probe(video)
         if not MIN_CLIP_SECONDS <= seconds <= MAX_CLIP_SECONDS:
             problems.append(f"The clip of {where} lasts {seconds:.1f} s, it must be {MIN_CLIP_SECONDS:.0f} to {MAX_CLIP_SECONDS:.0f} s.")

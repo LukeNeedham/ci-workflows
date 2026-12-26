@@ -63,7 +63,7 @@ of a block is in a hidden `<!-- name: JSON -->` line inside it, so the wording o
 | `problem` | what is wrong with the file (instead of the two above) | |
 | `build` | the build: in progress, succeeded, failed, cancelled | `build-data`: `state`, `commit`, `apk`, `run`, `time`, `previousApk` |
 | `previews-diff` | the preview comparison, with the app icon ("App icon") as a change of its own when `app-icon.png` differs from `main`'s | `previews-data`: a list of `name`, `kind` (new, modified, removed), `before`, `after` |
-| `demos` | the demo videos of the UI tests, one link per clip, and which commit they were recorded on ([ui-tests.md](ui-tests.md)); only when clips were published | `demos-data`: `version` (1), `pr`, `commit`, and `clips`, a list of `test`, `demo`, `url`, `durationSec` |
+| `demos` | the demo videos of the UI tests, one link per clip, and which commit they were recorded on ([ui-tests.md](ui-tests.md)); only when clips were published | `demos-data`: `version` (1), `pr`, `commit`, and `clips`, a list of `test`, `demo`, `url`, `timeline`, `durationSec` |
 | `screenshots` | the README screenshots | |
 | `web-preview-link` | a website's preview | `web-data`: `state` (ready, needs-login, not-ready), `url`, `vercel` |
 
@@ -164,9 +164,10 @@ Recordings of the code of the PR at [`abc1234`](https://github.com/<owner>/<repo
 
 - 🎬 [FavouritesFlowTest.addFlagToFavourites: Favourite a flag](https://github.com/<owner>/<repo>/raw/demos/demos/42/<file>) (12 s)
 
-<!-- demos-data: {"version":1,"pr":42,"commit":"<sha>","clips":[{"test":"...","demo":"...","url":"...","durationSec":12.4}]} -->
+<!-- demos-data: {"version":1,"pr":42,"commit":"<sha>","clips":[{"test":"...","demo":"...","url":"...","timeline":"...","durationSec":12.4}]} -->
 <!-- /demos -->
 ```
 
 The description reads the manifest of the PR from the `demos` branch every time it is written, so every job that writes it keeps the block; the UI test job writes it once more right after publishing. CI's own commits (the README, the screenshots) do not
-record again, so the warning can show although the code is the same. AppHub reads `demos-data`.
+record again, so the warning can show although the code is the same. AppHub reads `demos-data`: `url` is the plain screen recording (nothing is burned into it) and `timeline` the URL of the JSON next to it, from which AppHub draws the captions and the highlights
+([ui-tests.md](ui-tests.md#the-timeline-of-a-clip-the-contract-between-ci-and-apphub)); a manifest of before the timelines has no `timeline`, and the clip is then plain video. The visible list only links the videos.

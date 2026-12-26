@@ -34,7 +34,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # The tests of the demo videos cut and caption real clips: they need ffmpeg and a font (installed only if the runner has none)
+      # The tests of the demo videos cut and encode real clips: they need ffmpeg (installed only if the runner has none)
       - uses: ./.github/actions/ffmpeg
 
       - name: Test the scripts

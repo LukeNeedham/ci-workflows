@@ -142,7 +142,7 @@ def markdown_text(text):
 
 
 def clip_url(repo, pr, file):
-    """The public URL of a clip of the manifest of PR [pr]: `file` is relative to the manifest, which is `demos/<pr>/manifest.json`."""
+    """The public URL of a clip (or of its timeline) of the manifest of PR [pr]: `file` is relative to the manifest, which is `demos/<pr>/manifest.json`."""
     return f"https://github.com/{repo}/raw/{DEMOS_BRANCH}/demos/{pr}/{urllib.parse.quote(file)}"
 
 
@@ -171,7 +171,10 @@ def demos_section(repo, pr, sha, manifest):
     for clip in clips:
         url = clip_url(repo, pr, clip["file"])
         lines.append(f"- 🎬 [{markdown_text(clip['test'])}: {markdown_text(clip['demo'])}]({url}) ({round(clip['durationSec'])} s)")
-        data.append({"test": clip["test"], "demo": clip["demo"], "url": url, "durationSec": clip["durationSec"]})
+        item = {"test": clip["test"], "demo": clip["demo"], "url": url, "durationSec": clip["durationSec"]}
+        if isinstance(clip.get("timeline"), str) and clip["timeline"]:  # a manifest of before the timelines has none: the clip is then plain video
+            item["timeline"] = clip_url(repo, pr, clip["timeline"])
+        data.append(item)
     lines += ["", data_comment("demos-data", {"version": 1, "pr": int(pr), "commit": commit, "clips": data}), DEMOS_END]
     return "\n".join(lines)
 
