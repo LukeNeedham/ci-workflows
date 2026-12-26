@@ -1,7 +1,7 @@
-name: ffmpeg and fonts
+name: ffmpeg
 description: >
-  Makes sure ffmpeg and a font are installed, which the demo videos of the UI tests need (scripts/stitch_demo.py cuts the screen
-  recording and burns the captions into it with the `drawtext` filter). The GitHub-hosted runners may or may not have them, so this
+  Makes sure ffmpeg and ffprobe are installed, which the demo videos of the UI tests need (scripts/stitch_demo.py cuts and re-encodes the screen
+  recording and reads the size of the clip; nothing is drawn on it, so no font is needed). The GitHub-hosted runners may or may not have them, so this
   installs them only when they are missing: nothing is done, and nothing is waited for, when they are there. docs/ui-tests.md.
 
 runs:
@@ -9,9 +9,9 @@ runs:
   steps:
     - shell: bash
       run: |
-        if command -v ffmpeg >/dev/null 2>&1 && command -v ffprobe >/dev/null 2>&1 && fc-list 2>/dev/null | grep -qi dejavu; then
-          echo "ffmpeg and the DejaVu font are installed: $(ffmpeg -version | head -n 1)"
+        if command -v ffmpeg >/dev/null 2>&1 && command -v ffprobe >/dev/null 2>&1; then
+          echo "ffmpeg is installed: $(ffmpeg -version | head -n 1)"
         else
           sudo apt-get update -qq
-          sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
+          sudo apt-get install -y -qq ffmpeg
         fi
