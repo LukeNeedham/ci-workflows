@@ -263,6 +263,8 @@ def stitch_one(demo, name, video, recording_seconds, record_start_ms, out, font,
         result = subprocess.run(command, capture_output=True, text=True)
     if result.returncode != 0:
         raise StitchError(f"ffmpeg failed for {where}: {result.stderr.strip()[-800:]}")
+    # the exact times of the steps, for the timing check of the self-test (`demo_timing.py`); not published (only mp4 files and the manifest are)
+    Path(out).with_suffix(".captions.json").write_text(json.dumps([{"text": c.text, "start": round(c.start, 3), "end": round(c.end, 3)} for c in captions]) + "\n")
     return probe_seconds(out), len(captions)
 
 

@@ -87,6 +87,15 @@ class MeasureTest(unittest.TestCase):
     def test_a_clip_with_the_caption_first_and_a_held_end_passes(self):
         self.assertEqual([], self.check("good", seconds=5, app_at=[1.2, 3.0], bar_at=[1.0, 2.8], app_values=[100, 160, 60], bar_values=[0, 90, 180]))
 
+    def test_the_captions_written_by_the_stitcher_are_used_when_they_exist(self):
+        clip = self.clip("known", seconds=5, app_at=[1.2], bar_at=[], app_values=[100, 160], bar_values=[0])
+        clip.with_suffix(".captions.json").write_text(json.dumps([{"text": "a", "start": 1.0, "end": 3.0}]))
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual([], t.check_manifest(self.manifest("known", clip)))
+
+    def test_a_blinking_cursor_does_not_break_the_held_end(self):
+        self.assertEqual([], t.problems([1.2, 4.6], [1.0], b"\x20" * 100, 5.0, big_changes=[1.2]))
+
     def test_captions_that_run_late_fail(self):
         found = self.check("late", seconds=5, app_at=[0.8, 3.0], bar_at=[1.4, 3.0], app_values=[100, 160, 60], bar_values=[0, 90, 180])
         self.assertTrue(any("late" in p for p in found), found)

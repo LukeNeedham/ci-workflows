@@ -28,6 +28,7 @@ BAR_DIFF = 0.4         # the same for the caption bar (text on black: a change i
 MAX_LAG = 0.15         # s: a change of the picture may come at most this long before the caption of its action
 WINDOW = 0.6           # s: only a change within this long before a caption is read as "that caption is late"
 FIRST_CHANGE_LIMIT = 2.0
+HOLD_DIFF = 0.8        # the held end only fails on a change this big (a closing window, a new screen); a blinking cursor is not one
 HOLD = 1.0             # s: the picture is still for the last HOLD seconds of the clip
 BLANK_MEAN = 245       # a last frame this bright and flat is a blank white window
 BLANK_SPREAD = 6
@@ -72,7 +73,7 @@ def is_blank(frame):
     return mean >= BLANK_MEAN and spread <= BLANK_SPREAD
 
 
-def problems(app_changes, bar_changes, last_frame, seconds, max_lag=MAX_LAG, window=WINDOW, first_change_limit=FIRST_CHANGE_LIMIT, hold=HOLD):
+def problems(app_changes, bar_changes, last_frame, seconds, max_lag=MAX_LAG, window=WINDOW, first_change_limit=FIRST_CHANGE_LIMIT, hold=HOLD, big_changes=None):
     """The timing problems of one clip, from the starts of the events of the picture and of the captions (see the module doc). [] when it is fine."""
     found = []
     if not bar_changes:
@@ -92,20 +93,32 @@ def problems(app_changes, bar_changes, last_frame, seconds, max_lag=MAX_LAG, win
                              f"(limit {max_lag:.2f} s)")
     if last_frame is not None and is_blank(last_frame):
         found.append("the clip ends on a blank white frame")
-    if any(t > seconds - hold for t in app_changes):
+    if any(t > seconds - hold for t in (app_changes if big_changes is None else big_changes)):
         found.append(f"the picture still changes in the last {hold:.1f} s: the final state is not held")
     return found
 
 
+def known_captions(video):
+    """The start of each step as the stitcher wrote it next to the clip, or None (then the bar is measured: a caption that replaces another of
+    almost the same pixels can be missed)."""
+    sidecar = Path(video).with_suffix(".captions.json")
+    if not sidecar.is_file():
+        return None
+    return [c["start"] for c in json.loads(sidecar.read_text())]
+
+
 def measure(video, run=subprocess.run, fps=FPS):
-    """(app event starts, caption event starts, last frame of the app, seconds) of a clip."""
+    """(app event starts, caption event starts, last frame of the app, seconds, big changes) of a clip: `big changes` are the starts of the changes of
+    more than HOLD_DIFF, what the held end is checked against."""
     app_crop = f"{WIDTH}:ih-{BAR_HEIGHT}:0:0"
     bar_crop = f"{WIDTH}:{BAR_HEIGHT}:0:ih-{BAR_HEIGHT}"
     app = gray_frames(video, app_crop, SMALL, fps, run)
     bar = gray_frames(video, bar_crop, (90, 14), fps, run)
     if not app or not bar:
         raise RuntimeError(f"{video} has no frames")
-    return groups(change_times(app, APP_DIFF, fps)), groups(change_times(bar, BAR_DIFF, fps)), app[-1], len(app) / fps
+    known = known_captions(video)
+    captions = known if known is not None else groups(change_times(bar, BAR_DIFF, fps))
+    return groups(change_times(app, APP_DIFF, fps)), captions, app[-1], len(app) / fps, change_times(app, HOLD_DIFF, fps)
 
 
 def check_manifest(manifest, max_lag=MAX_LAG, run=subprocess.run, out=print):
@@ -115,9 +128,9 @@ def check_manifest(manifest, max_lag=MAX_LAG, run=subprocess.run, out=print):
     for clip in json.loads(path.read_text()).get("clips", []):
         where = f"'{clip.get('demo')}' of {clip.get('test')}"
         video = path.parent / clip["file"]
-        app, bar, last, seconds = measure(video, run)
-        out(f"Timing of {where}: {seconds:.2f} s; picture changes at {[round(t, 2) for t in app]}; captions at {[round(t, 2) for t in bar]}")
-        found += [f"{where}: {p}" for p in problems(app, bar, last, seconds, max_lag)]
+        app, bar, last, seconds, big = measure(video, run)
+        out(f"Timing of {where}: {seconds:.2f} s; picture changes at {[round(t, 2) for t in app]}; captions at {[round(t, 2) for t in bar]}; big changes at {[round(t, 2) for t in big]}")
+        found += [f"{where}: {p}" for p in problems(app, bar, last, seconds, max_lag, big_changes=big)]
     return found
 
 
@@ -131,7 +144,7 @@ def main(argv):
     m.add_argument("clip")
     args = parser.parse_args(argv)
     if args.command == "measure":
-        app, bar, last, seconds = measure(args.clip)
+        app, bar, last, seconds, _ = measure(args.clip)
         print(json.dumps({"seconds": round(seconds, 2), "pictureChanges": [round(t, 2) for t in app], "captionChanges": [round(t, 2) for t in bar],
                           "endsBlank": is_blank(last)}))
         return 0
