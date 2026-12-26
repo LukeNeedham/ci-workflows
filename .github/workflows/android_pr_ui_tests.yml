@@ -7,6 +7,11 @@ name: Android PR UI tests
 # An app without UI tests (no instrumented source set with a file that mentions `UiTestRule`: scripts/app_config.py has_ui_tests) costs one
 # cheap job, `detect`: every other job has `needs.detect.outputs.has-ui-tests == 'true'` as its condition and is skipped.
 #
+# The APKs are built once (docs/ui-tests.md, "Decisions"): the job `apks` runs Gradle, and the two passes below only download them and run them on
+# the emulator with adb (no JDK, no Gradle, no checkout). So the Kotlin of the app is compiled once for the tests, not once per job.
+#   apks   `assembleDebug` and `assembleDebugAndroidTest` of the app in one Gradle run, the two APKs handed on as the artifact `ui-apks`. It starts
+#          with `detect`, in parallel with the build of android_pr.yml, and does not wait for it (nor for its screenshots and previews).
+#
 # Two passes, so that the demo videos cannot make a PR fail by themselves (the suite is the check):
 #   suite  pass 1, the whole instrumented suite, nothing recorded. Its exit code is the result of the check.
 #   demos  pass 2, only when the suite passed: the tests that PRs/<branch>/pr.json lists under `demos` (at most 5), one after the other in one
@@ -53,13 +58,13 @@ jobs:
           HEAD_REF: ${{ github.head_ref }}
         run: python3 "$CI_SCRIPTS/ui_demos.py" detect --root . --branch "$HEAD_REF"
 
-  # Pass 1: the whole suite, as the apps' own `connectedDebugAndroidTest`, nothing recorded
-  suite:
+  # The two APKs, built once for both passes: the app (the debug APK) and the instrumentation APK with the tests
+  apks:
     needs: detect
     if: ${{ needs.detect.outputs.has-ui-tests == 'true' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 45
-    # A newer push to the PR cancels the run of the older one, the demos job of that run included (the same group)
+    timeout-minutes: 30
+    # A newer push to the PR cancels the run of the older one, the jobs after this one included (the same group, never two of them at once)
     concurrency:
       group: android-pr-ui-tests-${{ github.repository }}-${{ github.event.pull_request.number }}
       cancel-in-progress: true
@@ -83,26 +88,58 @@ jobs:
         with:
           cache-read-only: ${{ github.event_name == 'pull_request' && github.base_ref == github.event.repository.default_branch }}
 
+      - name: Build the app and the tests
+        run: python3 "$CI_SCRIPTS/ui_demos.py" assemble --module :app --out ui-apks
+
+      # Only a hand-over to the jobs that run the tests; the APK of the PR for people is the one of the build job
+      - name: Keep the APKs for the jobs that run the tests
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui-apks
+          path: ui-apks/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
+          overwrite: true
+
+  # Pass 1: the whole suite, as the apps' own `connectedDebugAndroidTest`, nothing recorded. Needs no checkout, no JDK and no Gradle: it installs
+  # the APKs of `apks` and runs `am instrument` (scripts/ui_instrument.py)
+  suite:
+    needs: [detect, apks]
+    if: ${{ needs.detect.outputs.has-ui-tests == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    concurrency:
+      group: android-pr-ui-tests-${{ github.repository }}-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
+    permissions:
+      contents: read
+    steps:
+      - uses: LukeNeedham/ci-workflows/.github/actions/ci-scripts@main
+
+      - name: Get the APKs
+        uses: actions/download-artifact@v4
+        with:
+          name: ui-apks
+          path: ui-apks
+
       - name: Run the UI tests
         uses: LukeNeedham/ci-workflows/.github/actions/emulator@main
         with:
-          script: python3 "$CI_SCRIPTS/ui_demos.py" run --out ui-out/suite
+          script: python3 "$CI_SCRIPTS/ui_demos.py" run --apks ui-apks --out ui-out/suite
 
-      # The untrimmed log, recording and failure screenshot of the tests that failed, and the reports of Gradle that say which and why
+      # The untrimmed log, recording and failure screenshot of the tests that failed
       - name: Keep what a failed run left
         if: failure()
         uses: actions/upload-artifact@v4
         with:
           name: ui-tests-suite
-          path: |
-            ui-out/
-            **/build/reports/androidTests/
-            **/build/outputs/androidTest-results/
+          path: ui-out/
           if-no-files-found: ignore
           retention-days: 7
           overwrite: true
 
-  # Pass 2: the demos. Runs only when the suite passed: a failing suite already fails the PR, and a demo of a test that fails is worth nothing
+  # Pass 2: the demos, from the same APKs. Runs only when the suite passed: a failing suite already fails the PR, and a demo of a test that fails is worth nothing
   demos:
     needs: [detect, suite]
     if: ${{ needs.detect.outputs.has-ui-tests == 'true' && needs.detect.outputs.demos != '[]' && needs.detect.outputs.demos != '' }}
@@ -123,20 +160,11 @@ jobs:
     steps:
       - uses: LukeNeedham/ci-workflows/.github/actions/ci-scripts@main
 
-      - uses: actions/checkout@v4
+      - name: Get the APKs
+        uses: actions/download-artifact@v4
         with:
-          ref: ${{ github.event.pull_request.head.sha }}
-
-      - name: Set up JDK
-        uses: actions/setup-java@v4
-        with:
-          java-version: ${{ inputs.java-version }}
-          distribution: ${{ inputs.java-distribution }}
-
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          cache-read-only: ${{ github.event_name == 'pull_request' && github.base_ref == github.event.repository.default_branch }}
+          name: ui-apks
+          path: ui-apks
 
       # The clips are cut and captioned on this runner
       - uses: LukeNeedham/ci-workflows/.github/actions/ffmpeg@main
@@ -153,7 +181,7 @@ jobs:
       - name: Record the demos
         uses: LukeNeedham/ci-workflows/.github/actions/emulator@main
         with:
-          script: python3 "$CI_SCRIPTS/ui_demo_pass.py" --demos-file ui-out/demos-to-record.json --out ui-out/demos
+          script: python3 "$CI_SCRIPTS/ui_demo_pass.py" --demos-file ui-out/demos-to-record.json --apks ui-apks --out ui-out/demos
 
       - name: Make the manifest of the clips
         run: python3 "$CI_SCRIPTS/ui_demos.py" manifest --out ui-out/demos --pr "$PR_NUMBER" --commit "$PR_SHA" --repo "$GITHUB_REPOSITORY"
@@ -192,9 +220,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: ui-demos-failed
-          path: |
-            ui-out/demos/**/raw/**
-            **/build/reports/androidTests/
+          path: ui-out/demos/**/raw/**
           if-no-files-found: ignore
           retention-days: 7
           overwrite: true
