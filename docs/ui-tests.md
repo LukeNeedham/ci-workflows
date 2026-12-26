@@ -103,7 +103,7 @@ A test imports nothing from `androidx.compose.ui.test`, Espresso or UiAutomator 
 | `perform(FavouritesFlowRoutines.openFlagList)` | (its actions) | [Reusable setup](#routines) |
 
 Every action **writes its caption to the log, then performs**, and waits up to `UiTestDefaults.timeout` (10 s, `timeout = 20.seconds` per call, at most 30 s, `UIT-10`) for its node, so a test has no sleeps.
-A caption is made only from the kind of action and the **description of the tag**. Inside a `demo { }` the library lets the result stay on screen for 600 ms after each action, so the video can be read.
+A caption is made only from the kind of action and the **description of the tag**. Inside a `demo { }` the library lets the result stay on screen for 1.5 s after each action, so the video can be read.
 
 `UiTestRule` also: puts the emulator in a **baseline** before each test (online, default font size, light theme, portrait, **no notification over the app**: heads-up notifications are off and the shade is closed) and again after it, **also when the test fails**; takes a **screenshot when it fails**; writes the
 [log](#the-log). Length limits (`UIT-2`): a test method is at most 25 lines and a scenario at most 30 actions. Test methods are named for what they check, never start with `test`, and are unique in the app (`UIT-5`, `UIT-19`).
@@ -127,7 +127,7 @@ A routine has no `demo` and no `system` (the compiler stops you), at most 8 acti
 
 `demo("Title") { ... }` inside a scenario marks what is **recorded as a video**; the setup outside it is cut away. Several sequential demos in one test are allowed (the default is one); they are never nested (the scope
 types stop that), titles are unique in a test, at most 60 characters, and a demo has at most 10 actions, **ends with a `see`** and has at least one action that changes something besides it (`UIT-2`, `UIT-5`, `UIT-12`).
-A test with no `demo` produces no video. A demo must last 2 to 60 seconds.
+A test with no `demo` produces no video. A demo lasts at least 4.5 s (the library holds the final state on screen until it has, `UiTestDefaults.demoMinimum`) and at most 60 s.
 
 The PR says which tests to record, in `PRs/<branch>/pr.json`, as full `package.Class#method` names:
 
@@ -174,9 +174,11 @@ in `epochMs`; the failure screenshot is next to it as `.png`.
 {"kind":"end","epochMs":1760000010100}
 ```
 
-`scripts/stitch_demo.py` needs the device clock at the start of the recording. For each demo it cuts `demoStart`..`demoStop` with 0.3 s padding on both sides, **re-encodes** (frame accurate, constant frame rate, because `screenrecord` records
+`scripts/stitch_demo.py` needs the device clock at the start of the recording. For each demo it cuts `demoStart`..`demoStop` from **0.5 s before `demoStart`** (the screen before the first action) to **`demoStop`** (no tail: the activity is closed right after the test ends, and anything later is a blank window; the demo holds its last state on screen until `demoStop`), **re-encodes** (frame accurate, constant frame rate, because `screenrecord` records
 at a variable one) at 720 px wide, and adds the captions of the entries inside the demo as **numbered steps in a black bar below the video** (white text, left aligned, `1. Tap: Credits button`; nothing is drawn over the app): each from its own timestamp until the next entry (the last until `demoStop`), every special character escaped. The bar has the same height in every clip and for every step (112 px: two lines of the longest caption, wrapped, never more), so the video is always the same size (720 x 1392) and does not move from step to step.
-A clip over 60 s or under 2 s fails and names the demo.
+A clip over 60 s or under 4 s fails and names the demo.
+
+**Where the recording starts.** The clock read before `screenrecord` launches is not the time of its first frame (the encoder starts 0.2-0.8 s later, differently on every run), and a caption placed with it comes late. So `demo_record.py` anchors the recording to its **end**: the device clock is read in the shell that stops `screenrecord`, and the first frame is at `stop clock - duration of the file` (ffprobe). The launch clock is only the fallback and a sanity check (the first frame cannot be before the launch, or more than 3 s after it). The job log prints `Timing:` lines (launch clock, file duration, stop clock, measured lag). The self-test then measures its real clips (`scripts/demo_timing.py`: the time the picture changes against the time the caption changes) and fails when a caption appears more than 0.15 s after the picture, when the clip does not start on the screen before the first action, ends on a blank white frame, or its picture still changes in the last second.
 
 ## What CI does
 
@@ -303,13 +305,13 @@ Taken without the owner, in the order they came up; change any of them here and 
 - **The baseline is applied before the activity starts and again after the test**, rather than restoring what the emulator had: the emulator of CI is always the same, and "back to the baseline" cannot depend on a test that crashed.
 - **Notifications are turned off for the tests and videos** (`heads_up_notifications_enabled 0`, shade collapsed, in the baseline and in the emulator action): a heads-up notification (FlagTutor PR 170 showed "Wi-Fi on in airplane mode") covers the top of the app in a clip. Airplane mode is on when the test is offline and off when online; it was the other way round, which is what caused that notification.
 - **System actions are not allowed in a `demo`**: a demo shows the app, and a setup change is cut away; the demo that follows shows its effect.
-- **600 ms stay on screen after each action inside a demo** (`UiTestDefaults.demoPause`), so a video can be read; outside a demo the suite runs at full speed.
+- **1.5 s stay on screen after each action inside a demo** (`UiTestDefaults.demoPause`; 600 ms was a flash that nobody could read), and a demo lasts at least 4.5 s (`demoMinimum`: the last state is held until then); outside a demo the suite runs at full speed.
 - **The log is in the app's external media folder**, so that it can be read with `adb pull` without a permission; the file name is the simple class name and the method, so method names are unique in the app (`UIT-19`).
 - **Font sizes** are the four steps of Android's setting: 0.85, 1.0, 1.15 and 1.3.
 - **The suite (pass 1) decides the check; the recording pass never fails the PR** (a flake of a demo is reported, not a failure).
 - **Not required at first**: the job is not in `automerge`'s `needs` and not a required check ([required-checks.md](required-checks.md#promoting-the-ui-test-job)).
 - **Captions are in a black bar under the video, not over it**: they cover nothing of the app, the video keeps its size whatever the step, and a fixed bar that holds two lines is enough for the 40 characters of a description plus the kind of action and the number.
-- **Videos are 720 px wide, re-encoded to H.264 at a constant frame rate, with 0.3 s of padding**, one per demo, at most 60 s.
+- **Videos are 720 px wide, re-encoded to H.264 at a constant frame rate, starting 0.5 s before the demo and ending at its end (no tail)**, one per demo, 4 to 60 s.
 - **The recording pass runs only when the suite passed**, and **a demo that fails only there is a flake** (an annotation and a row in the job summary, no clip, the job passes); a clip that cannot be stitched (over 60 s, no log) fails the job, because the PR has to change.
 - **Publishing uses the workflow token** (`contents: write` of the caller), not the owner's token: a push to the orphan `demos` branch then starts no workflow, and no secret reaches the publish script. A PR from a fork publishes nothing and keeps the clips as an artifact; a PR that was closed while the job ran is not published.
 - **The pass-2 logic is a script** (`scripts/ui_demo_pass.py`), not shell in the YAML, so it is tested.
@@ -340,7 +342,7 @@ repository), the lint rules on fixtures, the workflows with `actionlint`. **Not 
 
 - that the emulator boots with the chosen configuration, and that `screenrecord` produces a usable file there;
 - the **system actions** on a real emulator: `svc wifi/data` for the network, `settings put system font_scale`, `cmd uimode night`, and the rotation settings, and that the Compose rule survives the recreation of the activity;
-- the **alignment of the captions with the video**: the device clock at the start of the recording is read just before `screenrecord` starts, so a caption can be early or late by a fraction of a second (the 0.3 s padding hides some of it);
+- the **alignment of the captions with the video** is checked by `demo_timing.py` on the sample clips of the self-test (a caption may lag its picture by 0.15 s at most), not on the clips of an app. It rests on the stop clock and the duration of the file: if `screenrecord` ended its file earlier than the stop (nothing changed on screen for a while), the end anchor is wrong; a value outside 0..3 s after the launch is rejected and the launch clock is used, and a recording of several segments applies the lag of the last one to the others;
 - Back through the activity's dispatcher and the `performScrollToNode` of a real lazy list in an app;
 - **the time the single APK build saves**, until a run of the new jobs has been measured on an app (the numbers above are of the old jobs, and the new total is estimated from them);
 - that the generated description's `demos` block and AppHub's reading of it work on a real PR of an app (AppHub needs a follow-up);

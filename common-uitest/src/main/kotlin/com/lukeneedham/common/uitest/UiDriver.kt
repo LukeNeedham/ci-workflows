@@ -41,11 +41,15 @@ internal class UiDriver(val rule: ComposeTestRule, val log: UiLog, val shell: Em
         require(demoTitles.add(title)) { "The demo '$title' is used twice in this test: a title is unique in a test" }
         log.demoStart(title)
         inDemo = true
+        val began = System.nanoTime()
         try {
             block()
         } finally {
             inDemo = false
         }
+        // The final state stays on screen until the demo has lasted its minimum: demoStop is the last frame of the clip, and the activity is closed right after it
+        val left = UiTestDefaults.demoMinimum.inWholeMilliseconds - (System.nanoTime() - began) / 1_000_000
+        if (left > 0) Thread.sleep(left)
         log.demoStop(title)
     }
 

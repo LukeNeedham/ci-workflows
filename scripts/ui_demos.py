@@ -34,7 +34,7 @@ from stitch_demo import EXIT_STITCH_FAILED, StitchError, demos_in, parse_log, pr
 
 DEFAULT_MODULE = ":app"
 DEFAULT_APKS = "ui-apks"
-MIN_CLIP_SECONDS = 2.0
+MIN_CLIP_SECONDS = 4.0
 MAX_CLIP_SECONDS = 60.0
 MANIFEST_VERSION = 1
 EXIT_USAGE = 2
@@ -221,7 +221,7 @@ def merge_manifests(out, pr, commit, repo):
 
 
 def check_manifest(path, min_clips=1, probe=probe_seconds):
-    """The problems of a manifest: too few clips, a missing file, a clip outside 2..60 s. [] when it is fine."""
+    """The problems of a manifest: too few clips, a missing file, a clip outside 4..60 s. [] when it is fine."""
     path = Path(path)
     problems = []
     clips = json.loads(path.read_text()).get("clips", [])

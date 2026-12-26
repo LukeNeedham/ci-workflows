@@ -6,12 +6,12 @@
 
 The log is written by the Kotlin `UiTestRule` on the device (one JSON object per line, `epochMs` is the device clock, see
 docs/ui-tests.md). Only what lies between a `demoStart` and its `demoStop` is kept, so the setup of a test is trimmed. Per demo,
-`<slug of the title>.mp4` is written to the output folder: padded by 0.3 s on both sides (clamped to the recording), re-encoded
+`<slug of the title>.mp4` is written to the output folder: starting 0.5 s before `demoStart` (the screen before the first action) and ending exactly at `demoStop` (the activity is closed right after, a later frame is blank; the demo itself holds the last state on screen, see `UiDriver.demo`), clamped to the recording, re-encoded
 (frame accurate, and a constant frame rate, because `screenrecord` records a variable one), scaled to a width of 720, h264/yuv420p,
 `faststart`. Every `action`, `note` and `system` entry between the two is a step, shown from its own time to the time of the next
 entry (the last one until `demoStop`), as white text, left aligned and numbered ("1. Tap: Credits button", "2. ..."), in a black bar **below**
 the video: the captions never cover the app. The bar has the same height in every clip and for every step, big enough for two lines of the longest
-caption, so the video is always the same size and never moves; a step with no text on is an empty bar. A clip over 60 s or under 2 s (padding included) is an error naming the demo and the test.
+caption, so the video is always the same size and never moves; a step with no text on is an empty bar. A clip over 60 s or under 4 s (padding included) is an error naming the demo and the test.
 
 The captions are written to text files and read by `drawtext` with `textfile=` and `expansion=none`, so no character of a caption
 (`: ' \\ % , [ ] ; = "`, unicode) can break the filter graph. Prints a JSON list
@@ -31,8 +31,9 @@ import unicodedata
 from dataclasses import dataclass
 from pathlib import Path
 
-PADDING_SECONDS = 0.3
-MIN_SECONDS = 2.0
+PADDING_SECONDS = 0.5   # before demoStart: the screen BEFORE the first action is on screen first (the tap's result must not be in frame 1)
+TAIL_SECONDS = 0.0      # after demoStop: none, the activity is closed right after the test ends and the recording then shows a blank window
+MIN_SECONDS = 4.0
 MAX_SECONDS = 60.0
 WIDTH = 720
 FPS = 30
@@ -176,10 +177,10 @@ def probe_seconds(video):
         raise StitchError(f"ffprobe cannot read {video}: {result.stderr.strip()[:300]}")
 
 
-def clip_window(demo, record_start_ms, recording_seconds, padding=PADDING_SECONDS):
-    """(start, end) in seconds of the recording: demoStart..demoStop padded on both sides and clamped to the recording."""
+def clip_window(demo, record_start_ms, recording_seconds, padding=PADDING_SECONDS, tail=TAIL_SECONDS):
+    """(start, end) in seconds of the recording: demoStart..demoStop, `padding` earlier and `tail` later, clamped to the recording."""
     start = max(0.0, (demo.start_ms - record_start_ms) / 1000 - padding)
-    end = min(recording_seconds, (demo.stop_ms - record_start_ms) / 1000 + padding)
+    end = min(recording_seconds, (demo.stop_ms - record_start_ms) / 1000 + tail)
     return start, end
 
 

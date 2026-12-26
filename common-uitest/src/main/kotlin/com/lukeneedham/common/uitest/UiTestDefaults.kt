@@ -13,5 +13,8 @@ public object UiTestDefaults {
     public val maxTimeout: Duration = 30.seconds
 
     /** What the video of a demo lingers after each action, so the result of a tap can be seen. Only inside a `demo { }`. */
-    internal val demoPause: Duration = 600.milliseconds
+    internal val demoPause: Duration = 1500.milliseconds
+
+    /** The shortest a demo lasts, from `demoStart` to `demoStop`: the last state stays on screen until then, so a short demo is still readable and ends on the app, not on a closing window. */
+    internal val demoMinimum: Duration = 4500.milliseconds
 }

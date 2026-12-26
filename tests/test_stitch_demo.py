@@ -32,7 +32,7 @@ def ffprobe(path, *fields):
     return data["streams"][0], float(data["format"]["duration"])
 
 
-def make_recording(path, seconds=12, size="1080x1920"):
+def make_recording(path, seconds=16, size="1080x1920"):
     """A variable frame rate recording: every third frame is dropped, as screenrecord skips frames when nothing changes."""
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i", f"testsrc=size={size}:rate=30:duration={seconds}",
                     "-vf", "select='mod(n,3)'", "-fps_mode", "vfr", "-c:v", "libx264", "-pix_fmt", "yuv420p", str(path)], check=True)
@@ -57,9 +57,9 @@ class LogTest(unittest.TestCase):
             entry("action", 9.8, caption="Tap: after"),
             entry("demoStart", 10, title="Second: demo"),
             entry("action", 10.2, caption="Tap: Again"),
-            entry("demoStop", 11.8, title="Second: demo"),
-            entry("failure", 11.9, message="boom"),
-            entry("end", 12),
+            entry("demoStop", 15.5, title="Second: demo"),
+            entry("failure", 15.6, message="boom"),
+            entry("end", 16),
         ]
 
     def test_demos_hold_only_the_entries_between_start_and_stop(self):
@@ -83,18 +83,17 @@ class LogTest(unittest.TestCase):
 
     def test_captions_run_to_the_next_entry_and_the_last_to_the_stop(self):
         demo = s.demos_in(self.entries())[0]
-        start, end = s.clip_window(demo, START, 12)
-        self.assertAlmostEqual(3.7, start)
-        self.assertAlmostEqual(9.8, end)
+        start, end = s.clip_window(demo, START, 16)
+        self.assertAlmostEqual(3.5, start)  # 0.5 s before demoStart: the screen before the first action
+        self.assertAlmostEqual(9.5, end)    # exactly demoStop: no tail, the activity is closed right after
         times = [(c.text, round(c.start, 2), round(c.end, 2)) for c in s.captions_of(demo, START, start, end)]
-        self.assertEqual([("Tap: Favourite button", 0.8, 2.3), ("Nice", 2.3, 4.3), ("See: Star", 4.3, 5.8)], times)
+        self.assertEqual([("Tap: Favourite button", 1.0, 2.5), ("Nice", 2.5, 4.5), ("See: Star", 4.5, 6.0)], times)
 
     def test_the_window_is_clamped_to_the_recording(self):
-        demo = s.demos_in(self.entries())[1]
-        start, end = s.clip_window(demo, START, 12)
-        self.assertAlmostEqual(9.7, start)
-        self.assertEqual(12, end)
-        self.assertEqual((0.0, 2.3), s.clip_window(s.Demo("d", at(0.1), at(2), []), START, 2.3))
+        start, end = s.clip_window(s.Demo("d", at(10), at(17), []), START, 16)
+        self.assertAlmostEqual(9.5, start)
+        self.assertEqual(16, end)
+        self.assertEqual((0.0, 2.3), s.clip_window(s.Demo("d", at(0.1), at(3), []), START, 2.3))
 
     def test_a_caption_is_one_line(self):
         self.assertEqual("a b c", s.one_line("a\nb\t c\x00"))
@@ -183,9 +182,9 @@ class StitchTest(unittest.TestCase):
             entry("action", 9.8, caption="Tap: after"),
             entry("demoStart", 10, title="Second: demo"),
             entry("action", 10.2, caption="Tap: Again"),
-            entry("demoStop", 11.8, title="Second: demo"),
-            entry("failure", 11.9, message="boom"),
-            entry("end", 12),
+            entry("demoStop", 15.5, title="Second: demo"),
+            entry("failure", 15.6, message="boom"),
+            entry("end", 16),
         ]
 
     def test_the_recording_is_variable_frame_rate(self):
@@ -198,14 +197,14 @@ class StitchTest(unittest.TestCase):
         self.assertEqual([4, 1], [c["captions"] for c in clips])
         first, second = (self.base / "two" / c["file"] for c in clips)
         stream, duration = ffprobe(first, "width", "height", "r_frame_rate", "avg_frame_rate", "codec_name", "pix_fmt")
-        self.assertAlmostEqual(6.1, duration, delta=0.15)
-        self.assertAlmostEqual(6.1, clips[0]["durationSec"], delta=0.15)
+        self.assertAlmostEqual(6.0, duration, delta=0.15)
+        self.assertAlmostEqual(6.0, clips[0]["durationSec"], delta=0.15)
         self.assertEqual((720, "h264", "yuv420p", "30/1", "30/1"),
                          (stream["width"], stream["codec_name"], stream["pix_fmt"], stream["r_frame_rate"], stream["avg_frame_rate"]))
         self.assertEqual(0, stream["height"] % 2)
         self.assertEqual(1280 + s.BAR_HEIGHT, stream["height"])
         _, second_duration = ffprobe(second, "width")
-        self.assertAlmostEqual(2.3, second_duration, delta=0.15)  # clamped to the recording (12 s) at the end
+        self.assertAlmostEqual(6.0, second_duration, delta=0.15)  # 9.5 s .. demoStop
 
     def test_the_mp4_is_faststart(self):
         self.stitch(self.two_demos(), "fast")
