@@ -74,6 +74,25 @@ def gradle_command(module, task, test_id, extra=()):
     return command + list(extra)
 
 
+DIAGNOSTICS = (
+    ("What has the focus", "dumpsys window | grep -E 'mCurrentFocus|mFocusedApp|mFocusedWindow'"),
+    ("The logs of the tests", "for f in /sdcard/Android/media/*/uidemo/*.jsonl; do echo \"== $f\"; cat \"$f\"; done 2>/dev/null"),
+    ("The log of the device, warnings and errors", "logcat -d -t 300 *:W | tail -n 150"),
+)
+
+
+def print_diagnostics(adb):
+    """What the device says after a failed run, in the log of the job: the artifacts cannot always be read, and a failure of an emulator is
+    often a window that has no focus or a dialog in the way. Best effort: nothing here can fail the run."""
+    for title, script in DIAGNOSTICS:
+        print(f"::group::{title}", flush=True)
+        try:
+            print(adb.shell(script, timeout=60).stdout, flush=True)
+        except Exception as e:  # noqa: BLE001 - diagnostics must never hide the failure they describe
+            print(f"(could not read it: {e})", flush=True)
+        print("::endgroup::", flush=True)
+
+
 def run_gradle(runner, command, root):
     print(f"::group::{' '.join(command)}", flush=True)
     try:
@@ -141,6 +160,7 @@ def record_test(args, runner, adb, recorder_factory=Recorder):
     if code != 0:
         print(f"::error title=UI test failed::{args.test} failed (Gradle exit code {code}). The recording and the log are in the artifacts.", flush=True)
         keep_raw(test_dir / "raw", pulled, [s.local for s in segments])
+        print_diagnostics(adb)
         return code
     return stitch_recorded(args, runner, test_dir, log, segments, work)
 
@@ -238,7 +258,10 @@ def command_run(args, runner):
         print(f"::error::--test must be 'package.Class#method', got '{args.test}'.", flush=True)
         return EXIT_USAGE
     if not args.record:
-        return run_gradle(runner, gradle_command(args.module, args.gradle_task, args.test, args.gradle_args), args.root)
+        code = run_gradle(runner, gradle_command(args.module, args.gradle_task, args.test, args.gradle_args), args.root)
+        if code != 0:
+            print_diagnostics(Adb(runner))
+        return code
     return record_test(args, runner, Adb(runner))
 
 

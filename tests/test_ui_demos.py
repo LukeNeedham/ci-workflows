@@ -133,12 +133,15 @@ class GradleTest(unittest.TestCase):
         self.assertEqual(["./gradlew", ":androidApp:connectedDebugAndroidTest", "--no-daemon"],
                          u.gradle_command(":androidApp", "connectedDebugAndroidTest", None, ["--no-daemon"]))
 
-    def test_run_without_record_passes_gradle_code_through_and_does_not_touch_adb(self):
+    def test_run_without_record_passes_gradle_code_through_and_only_reads_the_device_after_a_failure(self):
         for code in (0, 1, 7):
             runner = FakeRunner(gradle_code=code)
             result, _ = quiet(u.main, ["run", "--out", "x"], runner)
             self.assertEqual(code, result)
-            self.assertTrue(all(c[0] == "./gradlew" for c in runner.calls))
+            adb_calls = [c for c in runner.calls if c[0] == "adb"]
+            self.assertTrue(all(c[0] in ("./gradlew", "adb") for c in runner.calls))
+            # a failed run prints what the device says (focus, logs of the tests, logcat), a passing one touches nothing
+            self.assertEqual(0 if code == 0 else len(u.DIAGNOSTICS), len(adb_calls))
 
     def test_usage_errors(self):
         self.assertEqual(2, quiet(u.main, ["run", "--out", "x", "--record"], FakeRunner())[0])
