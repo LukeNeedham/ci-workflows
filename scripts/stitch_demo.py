@@ -6,12 +6,12 @@
 
 The log is written by the Kotlin `UiTestRule` on the device (one JSON object per line, `epochMs` is the device clock, see
 docs/ui-tests.md). Only what lies between a `demoStart` and its `demoStop` is kept, so the setup of a test is trimmed. Per demo,
-`<slug of the title>.mp4` is written to the output folder: padded by 0.3 s on both sides (clamped to the recording), re-encoded
+`<slug of the title>.mp4` is written to the output folder: starting 0.5 s before `demoStart` (the screen before the first action) and ending 0.15 s before `demoStop` (the activity is closed right after it, and a frame later is blank; the demo itself holds the last state on screen, see `UiDriver.demo`), clamped to the recording, re-encoded
 (frame accurate, and a constant frame rate, because `screenrecord` records a variable one), scaled to a width of 720, h264/yuv420p,
 `faststart`. Every `action`, `note` and `system` entry between the two is a step, shown from its own time to the time of the next
 entry (the last one until `demoStop`), as white text, left aligned and numbered ("1. Tap: Credits button", "2. ..."), in a black bar **below**
 the video: the captions never cover the app. The bar has the same height in every clip and for every step, big enough for two lines of the longest
-caption, so the video is always the same size and never moves; a step with no text on is an empty bar. A clip over 60 s or under 2 s (padding included) is an error naming the demo and the test.
+caption, so the video is always the same size and never moves; a step with no text on is an empty bar. A clip over 60 s or under 4 s (padding included) is an error naming the demo and the test.
 
 The captions are written to text files and read by `drawtext` with `textfile=` and `expansion=none`, so no character of a caption
 (`: ' \\ % , [ ] ; = "`, unicode) can break the filter graph. Prints a JSON list
@@ -31,8 +31,10 @@ import unicodedata
 from dataclasses import dataclass
 from pathlib import Path
 
-PADDING_SECONDS = 0.3
-MIN_SECONDS = 2.0
+PADDING_SECONDS = 0.5   # before demoStart: the screen BEFORE the first action is on screen first (the tap's result must not be in frame 1)
+TAIL_SECONDS = -0.15    # relative to demoStop: the clip ends this much BEFORE it. The activity is closed right after demoStop and the clip must not catch the first frame of
+                        # that (the end anchor is exact only to a few tens of ms; the self-test saw a change in the last frame at 0.0)
+MIN_SECONDS = 4.0
 MAX_SECONDS = 60.0
 WIDTH = 720
 FPS = 30
@@ -176,10 +178,10 @@ def probe_seconds(video):
         raise StitchError(f"ffprobe cannot read {video}: {result.stderr.strip()[:300]}")
 
 
-def clip_window(demo, record_start_ms, recording_seconds, padding=PADDING_SECONDS):
-    """(start, end) in seconds of the recording: demoStart..demoStop padded on both sides and clamped to the recording."""
+def clip_window(demo, record_start_ms, recording_seconds, padding=PADDING_SECONDS, tail=TAIL_SECONDS):
+    """(start, end) in seconds of the recording: demoStart..demoStop, `padding` earlier and `tail` later, clamped to the recording."""
     start = max(0.0, (demo.start_ms - record_start_ms) / 1000 - padding)
-    end = min(recording_seconds, (demo.stop_ms - record_start_ms) / 1000 + padding)
+    end = min(recording_seconds, (demo.stop_ms - record_start_ms) / 1000 + tail)
     return start, end
 
 
@@ -239,10 +241,11 @@ def build_filter(captions, paths, font, width=WIDTH, fps=FPS):
 
 
 def encode_command(video, start, duration, filter_graph, out, fps=FPS):
-    """The ffmpeg command: input seeking with a re-encode is frame accurate."""
+    """The ffmpeg command: input seeking with a re-encode is frame accurate. `-t` is given on the output too: the self-test found clips 0.2-1.5 s
+    longer than their window (they ended on the app closing), and the output limit makes the length certain whatever the input timestamps do."""
     return ["ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-ss", f"{start:.3f}", "-t", f"{duration:.3f}", "-i", str(video),
             "-an", "-vf", filter_graph, "-r", str(fps), "-fps_mode", "cfr", "-c:v", "libx264", "-preset", "veryfast", "-crf", "23",
-            "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(out)]
+            "-pix_fmt", "yuv420p", "-t", f"{duration:.3f}", "-movflags", "+faststart", str(out)]
 
 
 def stitch_one(demo, name, video, recording_seconds, record_start_ms, out, font, width, padding, burn_captions, fps=FPS):
@@ -261,7 +264,11 @@ def stitch_one(demo, name, video, recording_seconds, record_start_ms, out, font,
         result = subprocess.run(command, capture_output=True, text=True)
     if result.returncode != 0:
         raise StitchError(f"ffmpeg failed for {where}: {result.stderr.strip()[-800:]}")
-    return probe_seconds(out), len(captions)
+    # the exact times of the steps, for the timing check of the self-test (`demo_timing.py`); not published (only mp4 files and the manifest are)
+    Path(out).with_suffix(".captions.json").write_text(json.dumps([{"text": c.text, "start": round(c.start, 3), "end": round(c.end, 3)} for c in captions]) + "\n")
+    actual = probe_seconds(out)
+    print(f"Clip window of '{demo.title}': {start:.2f} s to {end:.2f} s of the recording ({duration:.2f} s asked for, {actual:.2f} s written)", flush=True)
+    return actual, len(captions)
 
 
 def stitch(video, log_path, record_start_ms, out_dir, width=WIDTH, padding=PADDING_SECONDS, titles=None, burn_captions=True):

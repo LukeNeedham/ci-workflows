@@ -28,13 +28,14 @@ import ghactions
 from demo_publish import PublishError, base_url, publish, unpublish
 from demo_record import Recorder, join, segments_for
 from demo_runner import Adb, Runner
+from demo_sync import sync_segments
 from ui_apks import ApkError, collect, gradle_command, load as load_apks
 from ui_instrument import run_instrumentation
 from stitch_demo import EXIT_STITCH_FAILED, StitchError, demos_in, parse_log, probe_seconds, stitch
 
 DEFAULT_MODULE = ":app"
 DEFAULT_APKS = "ui-apks"
-MIN_CLIP_SECONDS = 2.0
+MIN_CLIP_SECONDS = 4.0
 MAX_CLIP_SECONDS = 60.0
 MANIFEST_VERSION = 1
 EXIT_USAGE = 2
@@ -132,15 +133,29 @@ def stitch_demos(log_path, segments, out_dir, runner, work):
     entries = parse_log(log_path)
     clips = []
     for demo in demos_in(entries):
+        print(describe_log_times(demo, entries), flush=True)
         covering = segments_for(demo.start_ms, demo.stop_ms, segments)
         if not covering:
             raise StitchError(f"No part of the recording covers demo '{demo.title}'.")
+        unsynced = [s for s in covering if not s.synced]
+        if unsynced:
+            raise StitchError(f"demo '{demo.title}': the recording could not be tied to the log by the flash: {unsynced[0].unsynced_reason}.")
         try:
             video, start_ms = join(covering, Path(work) / f"joined_{covering[0].index}_{len(covering)}.mp4", runner)
         except RuntimeError as error:
             raise StitchError(f"demo '{demo.title}': {error}")
         clips += stitch(video, log_path, start_ms, out_dir, titles={demo.title})
     return clips
+
+
+def describe_log_times(demo, entries, padding=0.5):
+    """A line for the log: when the demo ends and when the test ends, in seconds of its clip (0 = padding before demoStart), so that a clip that shows the
+    app closing before its end can be told from a log that stops late."""
+    begin = demo.start_ms - int(padding * 1000)
+    after = [(e["kind"], (int(e["epochMs"]) - begin) / 1000) for e in entries if e["kind"] in ("end", "failure") and int(e["epochMs"]) >= demo.stop_ms]
+    steps = ", ".join(f"{(int(e['epochMs']) - begin) / 1000:.2f}" for e in demo.entries)
+    return (f"Log of demo '{demo.title}' in clip seconds: steps at [{steps}], demoStop at {(demo.stop_ms - begin) / 1000:.2f}"
+            + "".join(f", {kind} at {t:.2f}" for kind, t in after))
 
 
 def write_test_manifest(test_dir, test_id, clips):
@@ -196,6 +211,7 @@ def stitch_recorded(args, runner, test_dir, log, segments, work):
         return EXIT_STITCH_FAILED
     print("::group::Stitch the demos", flush=True)
     try:
+        sync_segments(segments, parse_log(log))
         clips = stitch_demos(log, segments, test_dir, runner, work)
     except StitchError as error:
         print(f"::error title=Demo not stitched::{args.test}: {error}", flush=True)
@@ -221,7 +237,7 @@ def merge_manifests(out, pr, commit, repo):
 
 
 def check_manifest(path, min_clips=1, probe=probe_seconds):
-    """The problems of a manifest: too few clips, a missing file, a clip outside 2..60 s. [] when it is fine."""
+    """The problems of a manifest: too few clips, a missing file, a clip outside 4..60 s. [] when it is fine."""
     path = Path(path)
     problems = []
     clips = json.loads(path.read_text()).get("clips", [])

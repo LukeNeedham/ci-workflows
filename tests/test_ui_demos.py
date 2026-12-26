@@ -84,13 +84,14 @@ class FakeRunner(drun.Runner):
     def run(self, command, cwd=None, env=None, timeout=None, input_text=None):
         self.calls.append(command)
         text = " ".join(command)
+        if "pkill -2" in text:
+            for p in self.processes:
+                p.done.set()
+            return drun.Result(0, "")
         if "date +%s%3N" in text:
             return drun.Result(0, self.device_clock + "\n")
         if "ls -d /data/local/tmp/uidemo /sdcard/Android/media" in text:
             return drun.Result(0, "/sdcard/Android/media/com.x/uidemo\n")
-        if "pkill -2" in text:
-            for p in self.processes:
-                p.done.set()
         if command[:2] == ["adb", "pull"]:
             return self.pull(command[2], Path(command[3]))
         if command[0] == "ffmpeg":
@@ -333,7 +334,7 @@ class RecorderTest(unittest.TestCase):
                     break
                 threading.Event().wait(0.01)
             segments, _ = quiet(rec.stop, Path(d, "pulled"))
-            self.assertEqual([START], [s.start_ms for s in segments])
+            self.assertEqual([START], [s.start_ms for s in segments])  # the launch clock is kept until demo_sync.py finds the flash
             # only the device is told to stop: a signal to the local adb drops the connection and screenrecord is hung up before it finishes the file
             self.assertEqual([], runner.processes[0].signals)
             self.assertIn(["adb", "shell", dr.STOP_SCRIPT], runner.calls)
@@ -390,7 +391,18 @@ def demo_entries():
             entry("action", 6, caption="See: Flag"), entry("demoStop", 7, title="Add a flag"), entry("end", 8)]
 
 
+def synced_by_hand(segments, entries, **kwargs):
+    """Stands in for demo_sync.sync_segments: the fixtures are recordings of a test pattern, with no flash in them."""
+    for segment in segments:
+        segment.synced = True
+
+
 class RunRecordTest(unittest.TestCase):
+    def setUp(self):
+        patcher = mock.patch.object(u, "sync_segments", synced_by_hand)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
     @classmethod
     def setUpClass(cls):
         cls.dir = tempfile.TemporaryDirectory()
@@ -447,19 +459,30 @@ class RunRecordTest(unittest.TestCase):
         self.assertEqual(3, code)
         self.assertIn("No log", text)
 
+    def test_a_recording_that_cannot_be_tied_to_the_log_by_a_flash_is_exit_3_and_has_no_fallback(self):
+        mock.patch.stopall()
+        out = Path(tempfile.mkdtemp())
+        apks = write_apks(Path(tempfile.mkdtemp()))
+        runner = FakeRunner(files={"/sdcard/rec_0.mp4": self.video, "/sdcard/Android/media/com.x/uidemo": self.logs})
+        code, text = quiet(u.main, ["run", "--test", TEST_ID, "--out", str(out), "--record", "--apks", str(apks)], runner)
+        self.assertEqual(3, code)
+        self.assertIn("could not be tied to the log by the flash", text)
+        self.assertIn("the log has no flash", text)
+        self.assertFalse(list(Path(out).rglob("*.mp4")))
+
     def test_a_demo_in_the_second_segment_uses_the_start_of_that_segment(self):
         entries = [entry("begin", 1, test="X.y"), entry("demoStart", 200, title="Late"), entry("action", 201, caption="Tap: x"),
                    entry("demoStop", 205, title="Late")]
         with tempfile.TemporaryDirectory() as d:
             video = Path(d, "seg1.mp4")
-            make_recording(video, 12)
+            make_recording(video, 16)
             log = Path(d, "X.y.jsonl")
             log.write_text(log_lines(*entries))
-            first = dr.Segment(0, "r0", START, Path(d, "none.mp4"), 170)
-            second = dr.Segment(1, "r1", START + 190_000, video, 12)  # the segment starts at 190 s: the demo is 10 s into it
+            first = dr.Segment(0, "r0", START, Path(d, "none.mp4"), 170, synced=True)
+            second = dr.Segment(1, "r1", START + 190_000, video, 16, synced=True)  # the segment starts at 190 s: the demo is 10 s into it
             clips, _ = quiet(u.stitch_demos, log, [first, second], Path(d, "out"), drun.Runner(), d)
             self.assertEqual(["late.mp4"], [c["file"] for c in clips])
-            self.assertAlmostEqual(2.3, clips[0]["durationSec"], delta=0.2)  # 9.7 s .. end of the 12 s recording
+            self.assertAlmostEqual(5.35, clips[0]["durationSec"], delta=0.2)  # 9.5 s .. demoStop at 15 s - 0.15
 
 
 class ManifestTest(unittest.TestCase):
@@ -495,7 +518,7 @@ class ManifestTest(unittest.TestCase):
         self.assertEqual([], u.check_manifest(manifest, 1))
         self.assertIn("at least 2", u.check_manifest(manifest, 2)[0])
         self.assertIn("lasts", u.check_manifest(manifest, 1, probe=lambda p: 70.0)[0])
-        self.assertIn("lasts", u.check_manifest(manifest, 1, probe=lambda p: 1.0)[0])
+        self.assertIn("lasts", u.check_manifest(manifest, 1, probe=lambda p: 3.0)[0])
         (self.out / "FooTest.bar" / "add-a-flag.mp4").unlink()
         self.assertIn("missing", u.check_manifest(manifest, 1)[0])
 

@@ -5,8 +5,9 @@
     ... run the test ...
     segments = recorder.stop(local_dir)               # stops, waits until the mp4 files are finished, pulls them: [Segment]
 
-Each segment remembers the device clock at its own start (`date` and `screenrecord` run in the same `adb shell`, a few ms apart), so the
-captions of a log, which uses the device clock, are placed correctly in whichever segment a demo falls. The few hundred ms between two segments
+Each segment remembers the device clock at its own launch (`date` and `screenrecord` run in the same `adb shell`, a few ms apart). That is NOT
+the time of its first frame: `screenrecord` needs 0.1-0.9 s (varying per run) to start its encoder. The real start of a segment is found by
+`demo_sync.py` from the flashes that the test library shows before each demo and logs (a clapperboard); until then `start_ms` is the launch clock. The few hundred ms between two segments
 are lost from the recording (a known small inaccuracy: a demo that spans a boundary jumps there). `segments_for` picks, for a demo, the segment
 that covers it, or the consecutive ones joined by ffmpeg (stream copy: all segments have the same codec parameters) with the start of the first.
 """
@@ -30,9 +31,16 @@ STOP_SCRIPT = "pkill -2 screenrecord || kill -2 $(pidof screenrecord)"
 class Segment:
     index: int
     remote: str
-    start_ms: int
+    start_ms: int          # the device clock of the first frame: the launch clock until demo_sync.py finds the flash of the log in the video
     local: Path = None
     seconds: float = 0.0
+    launch_ms: int = None  # the device clock when the segment was launched (what start_ms was before the correction)
+    synced: bool = False
+    unsynced_reason: str = ""
+
+    def __post_init__(self):
+        if self.launch_ms is None:
+            self.launch_ms = self.start_ms
 
     @property
     def end_ms(self):
@@ -142,7 +150,7 @@ class Recorder:
         return pulled
 
 
-def segments_for(start_ms, stop_ms, segments, padding_ms=300):
+def segments_for(start_ms, stop_ms, segments, padding_ms=500):
     """The segments that overlap the demo (padding included), in order."""
     low, high = start_ms - padding_ms, stop_ms + padding_ms
     return [s for s in segments if s.start_ms < high and s.end_ms > low]

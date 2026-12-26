@@ -13,5 +13,17 @@ public object UiTestDefaults {
     public val maxTimeout: Duration = 30.seconds
 
     /** What the video of a demo lingers after each action, so the result of a tap can be seen. Only inside a `demo { }`. */
-    internal val demoPause: Duration = 600.milliseconds
+    internal val demoPause: Duration = 1500.milliseconds
+
+    /** How long the screen is still before `demoStart` (a setup action just before it may still be animating): the clip starts 0.5 s before demoStart and must show a still screen. */
+    internal val demoLeadIn: Duration = 700.milliseconds
+
+    /** How long the flash before a demo lasts (a clapperboard for the recording, see `UiLog.flash`): long enough to be several frames of the video. */
+    internal val flashDuration: Duration = 200.milliseconds
+
+    /** The colour of the flash: pure magenta, which no app screen is, so that a script finds it by its colour and not by a change. */
+    internal const val flashColor: Int = 0xFFFF00FF.toInt()
+
+    /** The shortest a demo lasts, from `demoStart` to `demoStop`: the last state stays on screen until then, so a short demo is still readable and ends on the app, not on a closing window. */
+    internal val demoMinimum: Duration = 4500.milliseconds
 }

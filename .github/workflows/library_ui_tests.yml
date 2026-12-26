@@ -90,6 +90,11 @@ jobs:
       - name: Check the clips
         run: python3 scripts/ui_demos.py check-manifest --manifest ui-out/demos/manifest.json --min-clips 3
 
+      # Measures the real clips: the picture of an action must not change before its caption (0.15 s), the clip starts on the screen before the
+      # first action, ends on the app (no blank window) and holds its final state. Prints the times of every change so that the log shows the numbers.
+      - name: Check the timing of the clips
+        run: python3 scripts/demo_timing.py check --manifest ui-out/demos/manifest.json --max-lag 0.15
+
       - name: Keep the videos
         uses: actions/upload-artifact@v4
         with:
