@@ -150,7 +150,7 @@ system.orientation(Orientation.Landscape)   // Portrait | Landscape
 ```
 
 They are shell commands run through UiAutomator (`cmd connectivity airplane-mode`, `svc wifi/data`, `settings put system font_scale`, `cmd uimode night`, `accelerometer_rotation`/`user_rotation`), and each waits until the UI is idle again (font size, theme and orientation
-recreate the activity). They are logged as `system` entries with the caption `System: Network offline` and shown in a different style in the video. The next test starts from the baseline again, so a test never undoes what it did.
+recreate the activity). They are logged as `system` entries with the caption `System: Network offline` and shown as a step like the others. The next test starts from the baseline again, so a test never undoes what it did.
 
 ## Outside the app: `ExternalTags`
 
@@ -175,7 +175,7 @@ in `epochMs`; the failure screenshot is next to it as `.png`.
 ```
 
 `scripts/stitch_demo.py` needs the device clock at the start of the recording. For each demo it cuts `demoStart`..`demoStop` with 0.3 s padding on both sides, **re-encodes** (frame accurate, constant frame rate, because `screenrecord` records
-at a variable one) at 720 px wide, and burns in the captions of the entries inside the demo: each from its own timestamp until the next entry (the last until `demoStop`), `system` ones in another style, every special character escaped.
+at a variable one) at 720 px wide, and adds the captions of the entries inside the demo as **numbered steps in a black bar below the video** (white text, left aligned, `1. Tap: Credits button`; nothing is drawn over the app): each from its own timestamp until the next entry (the last until `demoStop`), every special character escaped. The bar has the same height in every clip and for every step (112 px: two lines of the longest caption, wrapped, never more), so the video is always the same size (720 x 1392) and does not move from step to step.
 A clip over 60 s or under 2 s fails and names the demo.
 
 ## What CI does
@@ -308,6 +308,7 @@ Taken without the owner, in the order they came up; change any of them here and 
 - **Font sizes** are the four steps of Android's setting: 0.85, 1.0, 1.15 and 1.3.
 - **The suite (pass 1) decides the check; the recording pass never fails the PR** (a flake of a demo is reported, not a failure).
 - **Not required at first**: the job is not in `automerge`'s `needs` and not a required check ([required-checks.md](required-checks.md#promoting-the-ui-test-job)).
+- **Captions are in a black bar under the video, not over it**: they cover nothing of the app, the video keeps its size whatever the step, and a fixed bar that holds two lines is enough for the 40 characters of a description plus the kind of action and the number.
 - **Videos are 720 px wide, re-encoded to H.264 at a constant frame rate, with 0.3 s of padding**, one per demo, at most 60 s.
 - **The recording pass runs only when the suite passed**, and **a demo that fails only there is a flake** (an annotation and a row in the job summary, no clip, the job passes); a clip that cannot be stitched (over 60 s, no log) fails the job, because the PR has to change.
 - **Publishing uses the workflow token** (`contents: write` of the caller), not the owner's token: a push to the orphan `demos` branch then starts no workflow, and no secret reaches the publish script. A PR from a fork publishes nothing and keeps the clips as an artifact; a PR that was closed while the job ran is not published.

@@ -1,0 +1,10 @@
+{
+  "type": "llm",
+  "session": "https://claude.ai/code/session_011Hqj26oq5oWMDPCS8rNR7q",
+  "description": "Captions of the demo videos are no longer drawn over the app. The video is shown whole, and below it is a black bar with the current step in white, left aligned and numbered (`1. Tap: Credits button`, `2. See: Country maps credits`, ...). The bar is the same height in every clip and for every step (112 px, two lines of the longest caption, wrapped), so the video is always 720 x 1392 and does not change size or move between steps; before the first step and after the last the bar is empty. `note` and `system` steps are white too and numbered in the same sequence. Only `scripts/stitch_demo.py` changes (and its tests and `docs/ui-tests.md`). The timing of the captions against the picture is a separate PR.",
+  "testing": [
+    "Wait for the check `Library UI tests` of this PR and download the artifact `sample-demos`.",
+    "Open a clip: the app is whole with nothing drawn over it, and a black bar under it shows the step in white, left aligned, starting with `1.`, then `2.`, and so on.",
+    "Check that the clip has the same size (720 x 1392) in every clip and that the bar does not change height between steps, also for the longest caption."
+  ]
+}
