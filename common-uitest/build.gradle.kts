@@ -45,7 +45,9 @@ dependencies {
     implementation(libs.androidx.compose.ui.test.junit4)
     implementation(libs.androidx.test.uiautomator)
     implementation(libs.androidx.test.runner)
-    implementation(libs.androidx.test.ext.junit)
+    // No androidx.test.ext:junit here: nothing of this module uses it (Compose's own test library brings the version it needs), and 1.3.0 pulled
+    // androidx.test:core 1.7.0 and so androidx.concurrent:concurrent-futures 1.2.0 into every app, where the test classpath is pinned to the
+    // versions of the app's own classpath and an app with 1.1.0 failed to resolve it (docs/ui-tests.md, "Adopting it in an app")
 
     // The sample app of the self-test
     androidTestImplementation(libs.androidx.activity.compose)

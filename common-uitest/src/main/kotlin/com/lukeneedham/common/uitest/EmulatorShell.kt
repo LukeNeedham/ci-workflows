@@ -13,10 +13,17 @@ internal class EmulatorShell {
 
     fun network(network: Network) {
         val state = if (network == Network.Online) "enable" else "disable"
-        // Airplane mode is what the system itself does to take every network away; wifi and data are switched too for an image where it does not
-        run("cmd connectivity airplane-mode $state")
+        // Airplane mode is what the system itself does to take every network away, so it is ON when offline (and wifi on with it shows the system
+        // notification "Wi-Fi on in airplane mode", over the top of the app in a video); wifi and data are switched too for an image where it does not
+        run("cmd connectivity airplane-mode ${if (network == Network.Online) "disable" else "enable"}")
         run("svc wifi $state")
         run("svc data $state")
+    }
+
+    /** No notification may cover the app in a test or a video: the shade is closed and the system shows no heads-up notification. */
+    fun quietNotifications() {
+        run("settings put global heads_up_notifications_enabled 0")
+        run("cmd statusbar collapse")
     }
 
     fun fontSize(size: FontSize) = run("settings put system font_scale ${size.scale}")

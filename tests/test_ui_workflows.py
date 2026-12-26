@@ -43,9 +43,9 @@ class AndroidPr(unittest.TestCase):
 class UiTestsWorkflow(unittest.TestCase):
     def test_only_detect_runs_for_an_app_without_ui_tests(self):
         jobs = load("android_pr_ui_tests")["jobs"]
-        self.assertEqual({"detect", "suite", "demos", "description-demos"}, set(jobs))
+        self.assertEqual({"detect", "apks", "suite", "demos", "description-demos"}, set(jobs))
         self.assertNotIn("needs", jobs["detect"])
-        for name in ("suite", "demos"):
+        for name in ("apks", "suite", "demos"):
             self.assertIn("needs.detect.outputs.has-ui-tests == 'true'", jobs[name]["if"], name)
         # the last job runs only when the demos were published, which only happens when the demos job ran
         self.assertIn("needs.demos.outputs.published == 'true'", jobs["description-demos"]["if"])
@@ -59,9 +59,33 @@ class UiTestsWorkflow(unittest.TestCase):
 
     def test_a_newer_push_cancels_the_run_of_an_older_one(self):
         jobs = load("android_pr_ui_tests")["jobs"]
-        for name in ("suite", "demos"):
+        for name in ("apks", "suite", "demos"):
             self.assertTrue(jobs[name]["concurrency"]["cancel-in-progress"], name)
+        self.assertEqual(jobs["apks"]["concurrency"]["group"], jobs["suite"]["concurrency"]["group"])
         self.assertEqual(jobs["suite"]["concurrency"]["group"], jobs["demos"]["concurrency"]["group"])
+
+    def test_gradle_runs_once_in_the_apks_job_and_the_passes_only_use_the_emulator(self):
+        text = (WORKFLOWS / "android_pr_ui_tests.yml").read_text()
+        jobs = load("android_pr_ui_tests")["jobs"]
+        self.assertEqual(1, text.count("ui_demos.py\" assemble"))
+        self.assertEqual(1, text.count("gradle/actions/setup-gradle"))
+        self.assertEqual(1, text.count("actions/setup-java"))
+        self.assertNotIn("./gradlew", text)
+        self.assertEqual(["detect"], jobs["apks"]["needs"] if isinstance(jobs["apks"]["needs"], list) else [jobs["apks"]["needs"]])
+        # the passes wait for the APKs, take them from the artifact, and do not check the code out
+        self.assertIn("apks", jobs["suite"]["needs"])
+        for name in ("suite", "demos"):
+            uses = [step.get("uses", "") for step in jobs[name]["steps"]]
+            self.assertTrue(any(u.startswith("actions/download-artifact") for u in uses), name)
+            self.assertFalse(any(u.startswith(("actions/checkout", "actions/setup-java", "gradle/")) for u in uses), name)
+        self.assertIn("--apks ui-apks", jobs["suite"]["steps"][-2]["with"]["script"])
+        record = next(s for s in jobs["demos"]["steps"] if s.get("name") == "Record the demos")
+        self.assertIn("--apks ui-apks", record["with"]["script"])
+
+    def test_the_apks_artifact_is_the_hand_over_and_fails_the_job_when_it_is_empty(self):
+        upload = next(s for s in load("android_pr_ui_tests")["jobs"]["apks"]["steps"] if s.get("uses", "").startswith("actions/upload-artifact"))
+        self.assertEqual("ui-apks", upload["with"]["name"])
+        self.assertEqual("error", upload["with"]["if-no-files-found"])
 
     def test_no_token_but_the_workflow_token_is_used(self):
         self.assertNotIn("secrets.", (WORKFLOWS / "android_pr_ui_tests.yml").read_text())
@@ -88,9 +112,17 @@ class Emulator(unittest.TestCase):
 class SelfTest(unittest.TestCase):
     def test_it_runs_the_sample_through_the_scripts_and_wants_three_clips(self):
         text = (WORKFLOWS / "library_ui_tests.yml").read_text()
-        for part in ("run --module :common-uitest --out", "SampleFlowTest#favouriteAFruitAndFindItAgain", "SampleFlowTest#showTheBannerWhenOffline",
-                     "check-manifest", "--min-clips 3", "uses: ./.github/actions/emulator"):
+        for part in ("assemble --module :common-uitest --library", "run --apks ui-apks --out", "SampleFlowTest#favouriteAFruitAndFindItAgain",
+                     "SampleFlowTest#showTheBannerWhenOffline", "check-manifest", "--min-clips 3", "uses: ./.github/actions/emulator"):
             self.assertIn(part, text)
+
+    def test_the_sample_runs_from_the_apks_like_an_app_does_without_gradle(self):
+        jobs = load("library_ui_tests")["jobs"]
+        self.assertEqual("apks", jobs["sample"]["needs"])
+        uses = [step.get("uses", "") for step in jobs["sample"]["steps"]]
+        self.assertFalse(any(u.startswith(("actions/setup-java", "gradle/")) for u in uses))
+        self.assertTrue(any(u.startswith("actions/download-artifact") for u in uses))
+        self.assertNotIn("--module", (WORKFLOWS / "library_ui_tests.yml").read_text().split("sample:")[1])
 
 
 class LibraryRelease(unittest.TestCase):

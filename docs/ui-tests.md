@@ -31,7 +31,8 @@ feature" is for new sessions only ([in the managed `CLAUDE.md` block and the ski
 | `StaticTag`, `DynamicTag`, `TagGroup`, `Modifier.testTag(StaticTag)` | `common` (main, public) | A test tag that has a value (unique) **and a description** (the caption of the video). The only public additions of `common` for this |
 | `common-uitest` | a Gradle module of this repo, released with `common` under the same version | The test API: `UiTestRule`, the scenario DSL, `Routine`, the system actions, `ExternalTags`, and the log. An app has it as `androidTestImplementation(libs.common.uitest)`; the Compose and UiAutomator test libraries come with it and **never reach `common` or the app's main code** |
 | `scripts/stitch_demo.py` | this repo | Cuts the recording at the demo ranges, burns the captions in |
-| `scripts/ui_demos.py` | this repo | The orchestration, used by the PR job and by the self-test: detect, run (with or without recording), manifest, check, publish, unpublish |
+| `scripts/ui_demos.py` | this repo | The orchestration, used by the PR job and by the self-test: detect, assemble, run (with or without recording), manifest, check, publish, unpublish |
+| `scripts/ui_apks.py`, `scripts/ui_instrument.py` | this repo | `assemble`: the app APK and the test APK, built once by Gradle into one folder. `run`: installs them and runs `am instrument`, with no Gradle, and reads its output for the verdict |
 | `UIT-*` rules | `checks/structure/` | The lint of the tests, in the `conventions` job and in the hook |
 | `android_pr_ui_tests.yml` | this repo, called by `android_pr.yml` | The emulator job of a PR |
 | `library_ui_tests.yml` | this repo | The self-test of the pipeline: the sample tests of `common-uitest` through the same scripts |
@@ -104,7 +105,7 @@ A test imports nothing from `androidx.compose.ui.test`, Espresso or UiAutomator 
 Every action **writes its caption to the log, then performs**, and waits up to `UiTestDefaults.timeout` (10 s, `timeout = 20.seconds` per call, at most 30 s, `UIT-10`) for its node, so a test has no sleeps.
 A caption is made only from the kind of action and the **description of the tag**. Inside a `demo { }` the library lets the result stay on screen for 600 ms after each action, so the video can be read.
 
-`UiTestRule` also: puts the emulator in a **baseline** before each test (online, default font size, light theme, portrait) and again after it, **also when the test fails**; takes a **screenshot when it fails**; writes the
+`UiTestRule` also: puts the emulator in a **baseline** before each test (online, default font size, light theme, portrait, **no notification over the app**: heads-up notifications are off and the shade is closed) and again after it, **also when the test fails**; takes a **screenshot when it fails**; writes the
 [log](#the-log). Length limits (`UIT-2`): a test method is at most 25 lines and a scenario at most 30 actions. Test methods are named for what they check, never start with `test`, and are unique in the app (`UIT-5`, `UIT-19`).
 
 ## Routines
@@ -182,14 +183,19 @@ A clip over 60 s or under 2 s fails and names the demo.
 The job `ui-tests` of `android_pr.yml` calls `android_pr_ui_tests.yml`, in parallel with the build, and it is **not required** at first ([required-checks.md](required-checks.md#promoting-the-ui-test-job)). Its first job only looks whether the app has UI tests and which
 tests `pr.json` lists; **every other job is skipped for an app that has none**.
 
+0. **The APKs, built once.** The job `apks` (it starts with `detect`, alongside the build, and does not wait for it) runs Gradle **once**: `ui_demos.py assemble` builds `:app:assembleDebug` and `:app:assembleDebugAndroidTest` in one run and uploads the two APKs as the artifact `ui-apks`
+   (`app.apk`, `test.apk` and `apks.json`, which says the package of each). **The jobs that run the tests have no checkout, no JDK and no Gradle**: they download the artifact, boot the emulator, `adb install` the two APKs and run `am instrument -w -r`
+   (`ui_instrument.py`). A build that does not compile (the app, or the tests: a missing dependency shows here, [see below](#adopting-it-in-an-app)) fails this job and so skips the rest.
 1. **Pass 1, the whole instrumented suite once, no recording.** This decides pass or fail of the check. The emulator is `reactivecircus/android-emulator-runner` with a pinned API level, x86_64, `google_apis`, a fixed resolution, animations off and the
-   SystemUI demo mode; the emulator is booted again **once** if it fails to boot, and a failing test is **never** retried. The untrimmed recording, the log and the screenshot of a failed test, and the test reports, are uploaded as artifacts.
-2. **Pass 2, each test of `demos`, one at a time, with recording.** `ui_demos.py run --record` records, runs the test, stitches the clips. **A demo that fails only in pass 2 is a flake**: it is reported in the job summary and is not a PR failure.
+   SystemUI demo mode; the emulator is booted again **once** if it fails to boot, and a failing test is **never** retried. The untrimmed recording, the log and the screenshot of a failed test are uploaded as artifacts. **The verdict** is read from the raw output of
+   `am instrument` (it exits 0 whatever the tests did): the run passes when the runner finished (`INSTRUMENTATION_CODE: -1`), no test failed or was left unfinished (the app crashed), and **at least one test ran**. Each failed test is an annotation with the start of its stack.
+   Both packages are uninstalled before and after the run, as Gradle did, so a test never starts from the data of an earlier one.
+2. **Pass 2, each test of `demos`, one at a time, with recording.** `ui_demos.py run --record` records, runs the test (`-e class pkg.Class#method`), stitches the clips, from the same APKs. **A demo that fails only in pass 2 is a flake**: it is reported in the job summary and is not a PR failure.
 3. **Publish.** The passing clips and `manifest.json` go to the branch `demos` ([below](#the-demos-branch-and-manifestjson)), and the generated description of the PR gets the block `<!-- demos -->` with a link to each clip and the hidden
    line `<!-- demos-data: {...} -->` that AppHub reads ([pr-description.md](pr-description.md#the-demos-block)). A PR from a fork publishes nothing (no write token): the clips are an artifact.
 4. **Cleanup.** When the PR closes, the `cleanup` job of `android_pr.yml` removes `demos/<pr>/` from the branch.
 
-The same scripts run in the self-test of this repo, so the part that cannot be tried without an emulator is tried on every change to it.
+The same scripts run in the self-test of this repo (`library_ui_tests.yml`: one job builds the APKs of the sample, the other runs them on the emulator, as in an app), so the part that cannot be tried without an emulator is tried on every change to it.
 
 ## Real network, and videos are public
 
@@ -265,6 +271,21 @@ and find nothing in an app without UI tests. The instrumented source set is read
 2. In `app/build.gradle.kts`: `defaultConfig { testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner" }` and `androidTestImplementation(libs.common.uitest)`; the tests are in `app/src/androidInstrumentedTest/kotlin/<package>/uitest/`.
 3. Tags objects next to the pages, tags on the composables, a first `XFlowTest`, and its name in `demos` of `pr.json`. Nothing else: the workflows and the rules start by themselves because `UiTestRule` is in the source set.
 
+**If the build fails at `:app:processDebugAndroidTestManifest`** (the `apks` job, or `./gradlew :app:assembleDebugAndroidTest` on your machine) with `Could not resolve androidx.concurrent:concurrent-futures:{strictly 1.1.0}` (or another androidx library, with its own number): the test classpath
+of an app is **pinned to the versions of the app's own debug classpath** (Android Gradle Plugin's "consistent resolution"), and a test library asks for a newer one, so the two disagree. It happens to an app whose own dependencies are older than what its test libraries need. The fix is in the **app**:
+add the library, at the version the message says the tests need, to the app's own dependencies, so that the app's classpath moves up and the tests agree with it. In a Kotlin Multiplatform app that is `androidMain` through the version catalog:
+
+```toml
+androidx-concurrent-futures = { module = "androidx.concurrent:concurrent-futures", version = "1.2.0" }   # libs.versions.toml
+```
+```kotlin
+androidMain.dependencies { implementation(libs.androidx.concurrent.futures) }   // app/build.gradle.kts
+```
+
+(FlagTutor needed exactly this.) Say in the PR why it is there, so nobody removes it. `common-uitest` itself cannot avoid every case: declaring its dependencies as `api` only changes what the app's *compile* classpath sees, not the runtime classpath that the pinning is about,
+and a library cannot relax the pinning of the app. It does not ask for more than it uses: from the release after 4.1.0 it no longer brings `androidx.test.ext:junit` (nothing in it used it), which was what pulled `androidx.test:core` 1.7.0 and `concurrent-futures` 1.2.0 into every app, and the apps are left with what Compose's
+own test library needs.
+
 ## How apps learn it
 
 The managed `CLAUDE.md` block (`scripts/sync_apps.py`) and the skill `lukeneedham-conventions` say: **write UI tests for a new feature** (a flow test, tags with descriptions, routines), and **list the tests to record in `pr.json` `demos`**, re-listing existing tests whose
@@ -280,6 +301,7 @@ Taken without the owner, in the order they came up; change any of them here and 
 - **Captions come from the tag description and the kind of action only**, never from the typed text or the node's text (they could be private).
 - **The merged semantics tree** is used to find nodes (the default of the Compose test API), so a tag goes on the node that has the click and the text.
 - **The baseline is applied before the activity starts and again after the test**, rather than restoring what the emulator had: the emulator of CI is always the same, and "back to the baseline" cannot depend on a test that crashed.
+- **Notifications are turned off for the tests and videos** (`heads_up_notifications_enabled 0`, shade collapsed, in the baseline and in the emulator action): a heads-up notification (FlagTutor PR 170 showed "Wi-Fi on in airplane mode") covers the top of the app in a clip. Airplane mode is on when the test is offline and off when online; it was the other way round, which is what caused that notification.
 - **System actions are not allowed in a `demo`**: a demo shows the app, and a setup change is cut away; the demo that follows shows its effect.
 - **600 ms stay on screen after each action inside a demo** (`UiTestDefaults.demoPause`), so a video can be read; outside a demo the suite runs at full speed.
 - **The log is in the app's external media folder**, so that it can be read with `adb pull` without a permission; the file name is the simple class name and the method, so method names are unique in the app (`UIT-19`).
@@ -295,6 +317,19 @@ Taken without the owner, in the order they came up; change any of them here and 
 - **Back goes to the activity's back dispatcher, not to Espresso or a key event**: the self-test on a CI emulator showed Espresso's `pressBack` waiting 10 s for a window with focus, and a key event through UiAutomator not reaching the app's `BackHandler`. The dispatcher is what a key press ends in.
 - **A reusable group of actions is a `Routine`, run with `perform(...)`**, defined in an `XFlowRoutines` object (`<app package>.uitest.routines`) and named for what it does (`openFlagList`): "steps" said nothing about what it was.
 - **Names** (decided with the owner while the PR was written): `StaticTag` for a tag with a fixed value, `DynamicTag` for one that needs an id, one overloaded delegate `tag("...")` / `tag { name -> ... }`, `XPageItems`/`XSheetItems` objects in the test source set for the specific tags a test uses (`UIT-23`), `ExternalTags` for the UiAutomator escape hatch.
+- **The APKs are built once, by a job of their own, and the tests run from them with adb** (`ui_apks.py`, `ui_instrument.py`). Before, `suite` and `demos` each ran `connectedDebugAndroidTest` on their own runner, which compiled the whole app again (a Kotlin Multiplatform app with Compose resources and flag images) next to the
+  `build` job, three times for the same code; and the demos pass again for every test it records. Now Gradle runs in one job, `apks`, and the two passes need no JDK, no Gradle and no checkout. Measured on FlagTutor, PR 170, run 51940895760: the build step of `build` took
+  2 m 29 s, `connectedDebugAndroidTest` of the suite 3 m 14 s and, in the demos job, the first test 3 m 50 s against **17 s and 18 s** for the next two (the same test, with the build already done). The compile was most of both; the emulator boots in 12 s from the snapshot. The wall-clock of the
+  UI tests goes from the slower of two jobs to `apks` plus the emulator, which is still shorter, because the demos no longer compile.
+- **`apks` is a job of the UI workflow, not a step of `build`**: a step in `build` would delay the APK and the description of every PR of every app (the test APK is more to compile) and the UI tests would wait for the screenshots, the previews and the release upload after it (`needs` is by job, and `build` is one called workflow);
+  an app without UI tests would pay for it too. The price is that the debug APK is compiled in `apks` and in `build`, in parallel, instead of three times one after the other. A failing build of the app also fails `apks`, so the UI tests are skipped; that is accepted.
+- **The debug APK is compiled twice, in parallel, on purpose (`build` and `apks`), not once.** The test APK has to be built by a job that the UI tests can wait for, and `build` is not that job: it is one called workflow (`android_pr_build.yml`), `needs` is by job, so what a later job can wait for is the end of the whole of `build`, not of its `Build APK` step.
+  In the FlagTutor run measured above the APK was ready at 11:28:52 and `build` ended at 11:29:54, after the release upload, the descriptions, the screenshots and the previews. `build` cannot take the APK from `apks` either: its screenshot and preview steps reuse the classes that the same Gradle run compiled for the APK, so it would compile again, and it
+  would wait for the test APK first. **The alternatives, and why they lost:** (1) `apks` waits for `build`: the UI tests start about a minute later (the tail above) and lose the point of a job of their own; (2) the test APK is built inside `build` (`assembleDebugAndroidTest` in its Gradle run, the two APKs uploaded from there, `ui-tests` needs `build`): the app is compiled exactly once, about 2.5 minutes of runner time are
+  saved per PR, but the UI tests start about a minute later, `build` (and so the release APK and the description of every PR) is slower for an app with UI tests, and `build` has to know whether the app has UI tests; (3) what is done: two parallel compiles, which costs runner minutes (free on the public repos) and no wall-clock time, and leaves `build` untouched for every app.
+  **Change it** (option 2) if runner minutes ever matter more than a minute of wall clock: `android_pr_build.yml` and the `needs` of `ui-tests` in `android_pr.yml`.
+- **`am instrument -r` is read by a script, not trusted**: it exits 0 whatever the tests did. A run passes only when the runner finished, no test failed or was left unfinished (a crash), and at least one test ran: a `-e class` that matches nothing is a failure here, where Gradle said nothing.
+- **Both packages are uninstalled before and after each run** (Gradle did), so pass 2 never starts from the data that pass 1 left; the log is copied to `/data/local/tmp/uidemo` by the rule for that reason.
 - **Detection of an app with UI tests** is a file in `src/androidInstrumentedTest` or `src/androidTest` that mentions `UiTestRule`; nothing else switches the jobs on.
 
 ## What is not verified
@@ -306,5 +341,6 @@ repository), the lint rules on fixtures, the workflows with `actionlint`. **Not 
 - the **system actions** on a real emulator: `svc wifi/data` for the network, `settings put system font_scale`, `cmd uimode night`, and the rotation settings, and that the Compose rule survives the recreation of the activity;
 - the **alignment of the captions with the video**: the device clock at the start of the recording is read just before `screenrecord` starts, so a caption can be early or late by a fraction of a second (the 0.3 s padding hides some of it);
 - Back through the activity's dispatcher and the `performScrollToNode` of a real lazy list in an app;
+- **the time the single APK build saves**, until a run of the new jobs has been measured on an app (the numbers above are of the old jobs, and the new total is estimated from them);
 - that the generated description's `demos` block and AppHub's reading of it work on a real PR of an app (AppHub needs a follow-up);
 - `ExternalTags` against a real permission dialog.

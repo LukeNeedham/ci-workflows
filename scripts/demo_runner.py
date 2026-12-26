@@ -3,6 +3,7 @@
     runner = Runner()
     result = runner.run(["git", "status"], cwd=".")    # Result(code, stdout, stderr), never raises for a failing command
     code = runner.stream(["./gradlew", "..."], cwd=".")  # output shown as it comes, returns the exit code
+    code = runner.stream([...], capture=lines)           # the same, and every line is also appended to the list `lines`
     process = runner.start([...])                       # a background process: `.stdout`, `.wait(timeout)`, `.send_signal(sig)`
 
 The tests of ui_demos.py, demo_record.py and demo_publish.py hand in a fake with the same three methods, so no adb, gradle or network is needed.
@@ -45,13 +46,15 @@ class Runner:
             return Result(124, "", f"{command[0]}: timed out after {timeout} s")
         return Result(done.returncode, done.stdout, done.stderr)
 
-    def stream(self, command, cwd=None, env=None):
+    def stream(self, command, cwd=None, env=None, capture=None):
         try:
             process = subprocess.Popen(command, cwd=cwd, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
         except FileNotFoundError:
             print(f"::error::{command[0]}: command not found", flush=True)
             return 127
         for line in process.stdout:
+            if capture is not None:
+                capture.append(line)
             sys.stdout.write(self.hide(line))
         sys.stdout.flush()
         return process.wait()
@@ -91,6 +94,18 @@ class Adb:
             return int(seconds) * 1000
         print(f"::warning::The device clock cannot be read (got '{text}' / '{seconds}'): using the clock of the runner.", flush=True)
         return host_clock_ms
+
+    def install(self, apk):
+        """Installs [apk] over what is there: `-t` (a test APK is `testOnly`), `-g` (every permission granted, as Gradle's install does)."""
+        return self.runner.run(self.command("install", "-r", "-t", "-g", str(apk)), timeout=600)
+
+    def uninstall(self, package):
+        """Removes [package] and its data (and, with it, its folder under /sdcard/Android/media). Best effort: a package that is not there is fine."""
+        return self.runner.run(self.command("uninstall", package), timeout=120)
+
+    def instrumentations(self):
+        """The lines of `pm list instrumentation`: `instrumentation:<test package>/<runner> (target=<app package>)`."""
+        return [line.strip() for line in self.shell("pm list instrumentation").stdout.splitlines() if line.strip().startswith("instrumentation:")]
 
     def list_demo_dirs(self):
         """The `uidemo` folders on the device: `/data/local/tmp/uidemo`, where the rule copies the log of a test when it ends (the folder of the app is

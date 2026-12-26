@@ -1,16 +1,19 @@
 """The UI tests of an app and their demo videos: used by the PR job (android_pr.yml) and by the self-test of this repo.
 
     ui_demos.py detect --root DIR [--branch BRANCH]
-    ui_demos.py run [--test pkg.Class#method] --out DIR [--record] [--module :app] [--gradle-task connectedDebugAndroidTest] [--gradle-args ...]
+    ui_demos.py assemble [--module :app] [--library] --out DIR [--gradle-args ...]
+    ui_demos.py run [--test pkg.Class#method] --out DIR [--record] [--apks DIR]
     ui_demos.py manifest --out DIR --pr N --commit SHA --repo OWNER/NAME
     ui_demos.py check-manifest --manifest FILE [--min-clips 1]
     ui_demos.py publish --dir DIR --pr N --repo OWNER/NAME [--token-env GH_TOKEN] [--remote-url URL]
     ui_demos.py unpublish --pr N --repo OWNER/NAME [--token-env GH_TOKEN] [--remote-url URL]
 
-`detect` sets the step outputs `has-ui-tests` and `demos` (the JSON array of `pr.json`). `run` without --record is the run of the whole suite
-(or of one test); with --record it records the screen, runs the one test (--test is required), pulls the log and the recording and
-writes `OUT/<Class>.<method>/<slug>.mp4` for each demo of the test with a `manifest.json`; `raw/` (recording, log, failure screenshot) is kept only when
-the test failed. Exit codes: Gradle's own code, 2 usage, 3 the clips could not be stitched. A failing test is never repeated.
+`detect` sets the step outputs `has-ui-tests` and `demos` (the JSON array of `pr.json`). `assemble` builds the app APK and the test APK once, with Gradle,
+into one folder (ui_apks.py); `run` needs only that folder, an emulator and adb (no Gradle, no JDK): it installs the APKs and runs `am instrument`
+(ui_instrument.py). `run` without --record is the run of the whole suite (or of one test); with --record it records the screen, runs the one test
+(--test is required), pulls the log and the recording and writes `OUT/<Class>.<method>/<slug>.mp4` for each demo of the test with a `manifest.json`;
+`raw/` (recording, log, failure screenshot) is kept only when the test failed. Exit codes: 0 passed, 1 a test failed (or Gradle did), 2 usage,
+3 the clips could not be stitched. A failing test is never repeated.
 """
 
 import argparse
@@ -25,10 +28,12 @@ import ghactions
 from demo_publish import PublishError, base_url, publish, unpublish
 from demo_record import Recorder, join, segments_for
 from demo_runner import Adb, Runner
+from ui_apks import ApkError, collect, gradle_command, load as load_apks
+from ui_instrument import run_instrumentation
 from stitch_demo import EXIT_STITCH_FAILED, StitchError, demos_in, parse_log, probe_seconds, stitch
 
 DEFAULT_MODULE = ":app"
-DEFAULT_TASK = "connectedDebugAndroidTest"
+DEFAULT_APKS = "ui-apks"
 MIN_CLIP_SECONDS = 2.0
 MAX_CLIP_SECONDS = 60.0
 MANIFEST_VERSION = 1
@@ -66,14 +71,6 @@ def detect(root, branch, set_output=ghactions.output):
     return found, demos
 
 
-def gradle_command(module, task, test_id, extra=()):
-    """`./gradlew :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=pkg.Class#method`; without a test, the whole suite."""
-    command = ["./gradlew", f"{module}:{task}" if module else task]
-    if test_id:
-        command.append(f"-Pandroid.testInstrumentationRunnerArguments.class={test_id}")
-    return command + list(extra)
-
-
 DIAGNOSTICS = (
     ("What has the focus", "dumpsys window | grep -E 'mCurrentFocus|mFocusedApp|mFocusedWindow'"),
     ("The logs of the tests", "for f in /data/local/tmp/uidemo/*.jsonl /sdcard/Android/media/*/uidemo/*.jsonl; do echo \"== $f\"; cat \"$f\"; done 2>/dev/null"),
@@ -99,6 +96,31 @@ def run_gradle(runner, command, root):
         return runner.stream(command, cwd=root)
     finally:
         print("::endgroup::", flush=True)
+
+
+def assemble(args, runner):
+    """Builds the two APKs and collects them into `--out`. Returns Gradle's exit code, 1 when the APKs are not where they should be."""
+    code = run_gradle(runner, gradle_command(args.module, args.library, args.gradle_args), args.root)
+    if code != 0:
+        return code
+    try:
+        entries = collect(args.root, args.module, args.out, args.library)
+    except ApkError as error:
+        print(f"::error title=APKs::{error}", flush=True)
+        return 1
+    for name, entry in entries.items():
+        print(f"{name}: {entry}", flush=True)
+    return 0
+
+
+def run_tests(args, runner):
+    """Installs the APKs of `--apks` and runs the test (or the suite) on the emulator. 0 passed, 1 not, 2 when the folder is not a result of `assemble`."""
+    try:
+        apks = load_apks(args.apks)
+    except ApkError as error:
+        print(f"::error title=APKs::{error}", flush=True)
+        return EXIT_USAGE
+    return run_instrumentation(Adb(runner), apks, args.test)
 
 
 def find_files(folder, suffix):
@@ -146,9 +168,9 @@ def record_test(args, runner, adb, recorder_factory=Recorder):
     recorder = recorder_factory(adb, runner, offset_ms=clock - host_ms, probe=probe_seconds)
     recorder.start()
     try:
-        code = run_gradle(runner, gradle_command(args.module, args.gradle_task, args.test, args.gradle_args), args.root)
+        code = run_tests(args, runner)
     except BaseException:
-        recorder.interrupt()  # never leave screenrecord running when Gradle itself blew up
+        recorder.interrupt()  # never leave screenrecord running when the run itself blew up
         raise
     print("::group::Stop the recording and pull the files", flush=True)
     segments = recorder.stop(work / "rec")
@@ -158,7 +180,7 @@ def record_test(args, runner, adb, recorder_factory=Recorder):
     print("::endgroup::", flush=True)
     log = next((p for p in find_files(pulled, ".jsonl") if p.stem == short_name(args.test)), None) or next(iter(find_files(pulled, ".jsonl")), None)
     if code != 0:
-        print(f"::error title=UI test failed::{args.test} failed (Gradle exit code {code}). The recording and the log are in the artifacts.", flush=True)
+        print(f"::error title=UI test failed::{args.test} failed (exit code {code}). The recording and the log are in the artifacts.", flush=True)
         keep_raw(test_dir / "raw", pulled, [s.local for s in segments])
         print_diagnostics(adb)
         return code
@@ -227,10 +249,13 @@ def build_parser():
     r.add_argument("--test")
     r.add_argument("--out", required=True)
     r.add_argument("--record", action="store_true")
-    r.add_argument("--root", default=".")
-    r.add_argument("--module", default=DEFAULT_MODULE)
-    r.add_argument("--gradle-task", default=DEFAULT_TASK)
-    r.add_argument("--gradle-args", nargs="*", default=[])
+    r.add_argument("--apks", default=DEFAULT_APKS, help="the folder that `assemble` made")
+    a = sub.add_parser("assemble")
+    a.add_argument("--out", required=True)
+    a.add_argument("--root", default=".")
+    a.add_argument("--module", default=DEFAULT_MODULE)
+    a.add_argument("--library", action="store_true", help="the module is a library: only its test APK is built, and it is the whole app")
+    a.add_argument("--gradle-args", nargs="*", default=[])
     m = sub.add_parser("manifest")
     m.add_argument("--out", required=True)
     m.add_argument("--pr", required=True, type=int)
@@ -258,7 +283,7 @@ def command_run(args, runner):
         print(f"::error::--test must be 'package.Class#method', got '{args.test}'.", flush=True)
         return EXIT_USAGE
     if not args.record:
-        code = run_gradle(runner, gradle_command(args.module, args.gradle_task, args.test, args.gradle_args), args.root)
+        code = run_tests(args, runner)
         if code != 0:
             print_diagnostics(Adb(runner))
         return code
@@ -292,6 +317,8 @@ def main(argv, runner=None, runner_factory=lambda secrets: Runner(secrets)):
     if args.command == "detect":
         detect(args.root, args.branch or os.environ.get("HEAD_REF") or os.environ.get("GITHUB_HEAD_REF"))
         return 0
+    if args.command == "assemble":
+        return assemble(args, runner or Runner())
     if args.command == "run":
         return command_run(args, runner or Runner())
     if args.command == "manifest":

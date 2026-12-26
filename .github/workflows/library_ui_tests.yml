@@ -1,7 +1,8 @@
 name: Library UI tests
 
 # The self-test of the UI test pipeline (docs/ui-tests.md): the sample tests of common-uitest are run through the same scripts and on the same emulator as the
-# UI tests of an app (android_pr_ui_tests.yml), so a change of the DSL, of the log, of the stitching or of the emulator is tried here before an app meets it.
+# UI tests of an app (android_pr_ui_tests.yml), built once and run from the APKs as there (the job `apks` runs Gradle, the job `sample` has none), so a
+# change of the DSL, of the log, of the stitching or of the emulator is tried here before an app meets it.
 # Pass 1 runs the whole suite; pass 2 records the demos of the sample (two in one test, one in the offline test) and checks the manifest: three clips, each
 # between 2 and 60 s. The stitched videos and the manifest are kept as an artifact, to look at.
 
@@ -11,7 +12,7 @@ on:
       - 'common-uitest/**'
       - 'common/src/commonMain/kotlin/com/lukeneedham/common/uitag/**'
       - 'scripts/*demo*.py'
-      - 'scripts/ui_demos*.py'
+      - 'scripts/ui_*.py'
       - 'scripts/ghactions.py'
       - '.github/workflows/library_ui_tests.yml'
       - '.github/workflows/android_pr_ui_tests.yml'
@@ -29,9 +30,10 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  sample:
+  # The APKs of the sample, built once: the sample is a library module, so its instrumentation APK is the whole of what runs
+  apks:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
 
@@ -42,6 +44,31 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
+      - name: Build the sample tests
+        run: python3 scripts/ui_demos.py assemble --module :common-uitest --library --out ui-apks
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ui-apks
+          path: ui-apks/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
+          overwrite: true
+
+  # Like the jobs of an app: no JDK and no Gradle, only the emulator and adb
+  sample:
+    needs: apks
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: ui-apks
+          path: ui-apks
+
       - uses: ./.github/actions/ffmpeg
 
       # One emulator session for both passes. The first line that fails stops the rest, so the demos are only recorded when the suite passed,
@@ -50,9 +77,9 @@ jobs:
         uses: ./.github/actions/emulator
         with:
           script: |
-            python3 scripts/ui_demos.py run --module :common-uitest --out ui-out/suite
-            python3 scripts/ui_demos.py run --module :common-uitest --test com.lukeneedham.common.uitest.sample.SampleFlowTest#favouriteAFruitAndFindItAgain --record --out ui-out/demos
-            python3 scripts/ui_demos.py run --module :common-uitest --test com.lukeneedham.common.uitest.sample.SampleFlowTest#showTheBannerWhenOffline --record --out ui-out/demos
+            python3 scripts/ui_demos.py run --apks ui-apks --out ui-out/suite
+            python3 scripts/ui_demos.py run --apks ui-apks --test com.lukeneedham.common.uitest.sample.SampleFlowTest#favouriteAFruitAndFindItAgain --record --out ui-out/demos
+            python3 scripts/ui_demos.py run --apks ui-apks --test com.lukeneedham.common.uitest.sample.SampleFlowTest#showTheBannerWhenOffline --record --out ui-out/demos
 
       - name: Make the manifest
         run: >
@@ -74,16 +101,13 @@ jobs:
           retention-days: 7
           overwrite: true
 
-      # The untrimmed recording, log and screenshot of a test that failed, and the reports that say which and why
+      # The untrimmed recording, log and screenshot of a test that failed
       - name: Keep what a failed run left
         if: failure()
         uses: actions/upload-artifact@v4
         with:
           name: sample-failure
-          path: |
-            ui-out/
-            common-uitest/build/reports/androidTests/
-            common-uitest/build/outputs/androidTest-results/
+          path: ui-out/
           if-no-files-found: ignore
           retention-days: 7
           overwrite: true

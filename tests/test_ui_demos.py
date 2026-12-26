@@ -15,7 +15,9 @@ import _paths  # noqa: F401
 import demo_publish as dp
 import demo_record as dr
 import demo_runner as drun
+import ui_apks as ua
 import ui_demos as u
+from ui_apks import load as load_apks
 from test_stitch_demo import START, entry, log_lines, make_recording
 
 TEST_ID = "com.x.uitest.flows.FavouritesFlowTest#addFlagToFavourites"
@@ -26,6 +28,27 @@ def quiet(function, *args, **kwargs):
     with contextlib.redirect_stdout(out):
         result = function(*args, **kwargs)
     return result, out.getvalue()
+
+
+def instrument_output(failed=False):
+    """The raw output of `am instrument -r` for the one test of TEST_ID."""
+    status, extra = (-2, "INSTRUMENTATION_STATUS: stack=java.lang.AssertionError: boom\n\tat com.x.Foo.bar(Foo.kt:1)\n") if failed else (0, "")
+    block = "INSTRUMENTATION_STATUS: class=com.x.uitest.flows.FavouritesFlowTest\nINSTRUMENTATION_STATUS: test=addFlagToFavourites\n"
+    return (block + "INSTRUMENTATION_STATUS_CODE: 1\n" + block + extra + f"INSTRUMENTATION_STATUS_CODE: {status}\n"
+            "INSTRUMENTATION_RESULT: stream=\n\nTime: 1\n\nINSTRUMENTATION_CODE: -1\n")
+
+
+def write_apks(folder, library=False):
+    """A folder like the one `ui_demos.py assemble` makes."""
+    folder = Path(folder)
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "test.apk").write_bytes(b"t")
+    entries = {"app": None, "test": {"file": "test.apk", "package": "com.x.test"}}
+    if not library:
+        (folder / "app.apk").write_bytes(b"a")
+        entries["app"] = {"file": "app.apk", "package": "com.x"}
+    (folder / "apks.json").write_text(json.dumps(entries))
+    return folder
 
 
 class FakeProcess:
@@ -52,10 +75,10 @@ class FakeProcess:
 class FakeRunner(drun.Runner):
     """Answers adb commands from a table, records every command, copies the prepared files for `adb pull`."""
 
-    def __init__(self, clock_line=f"{START}", device_clock=f"{START}", gradle_code=0, files=None):
+    def __init__(self, clock_line=f"{START}", device_clock=f"{START}", gradle_code=0, files=None, tests_fail=False):
         super().__init__()
         self.calls, self.processes = [], []
-        self.clock_line, self.device_clock, self.gradle_code = clock_line, device_clock, gradle_code
+        self.clock_line, self.device_clock, self.gradle_code, self.tests_fail = clock_line, device_clock, gradle_code, tests_fail
         self.files = files or {}  # remote path -> local file to copy to the pull target
 
     def run(self, command, cwd=None, env=None, timeout=None, input_text=None):
@@ -87,8 +110,11 @@ class FakeRunner(drun.Runner):
             target.write_bytes(Path(source).read_bytes())
         return drun.Result(0, "")
 
-    def stream(self, command, cwd=None, env=None):
+    def stream(self, command, cwd=None, env=None, capture=None):
         self.calls.append(command)
+        if capture is not None:  # `adb shell am instrument`: the raw output of one test that passes (or fails)
+            capture.append(instrument_output(failed=self.tests_fail))
+            return 0
         return self.gradle_code
 
     def start(self, command, cwd=None):
@@ -124,24 +150,134 @@ class DetectTest(unittest.TestCase):
         self.assertEqual([], u.demos_of_pr("/nope", None))
 
 
-class GradleTest(unittest.TestCase):
-    def test_one_test(self):
-        self.assertEqual(["./gradlew", ":app:connectedDebugAndroidTest", f"-Pandroid.testInstrumentationRunnerArguments.class={TEST_ID}"],
-                         u.gradle_command(":app", "connectedDebugAndroidTest", TEST_ID))
+class RunTest(unittest.TestCase):
+    def setUp(self):
+        self.apks = tempfile.TemporaryDirectory()
+        write_apks(self.apks.name)
 
-    def test_the_whole_suite_with_extra_arguments(self):
-        self.assertEqual(["./gradlew", ":androidApp:connectedDebugAndroidTest", "--no-daemon"],
-                         u.gradle_command(":androidApp", "connectedDebugAndroidTest", None, ["--no-daemon"]))
+    def tearDown(self):
+        self.apks.cleanup()
 
-    def test_run_without_record_passes_gradle_code_through_and_only_reads_the_device_after_a_failure(self):
-        for code in (0, 1, 7):
-            runner = FakeRunner(gradle_code=code)
-            result, _ = quiet(u.main, ["run", "--out", "x"], runner)
-            self.assertEqual(code, result)
-            adb_calls = [c for c in runner.calls if c[0] == "adb"]
-            self.assertTrue(all(c[0] in ("./gradlew", "adb") for c in runner.calls))
-            # a failed run prints what the device says (focus, logs of the tests, logcat), a passing one touches nothing
-            self.assertEqual(0 if code == 0 else len(u.DIAGNOSTICS), len(adb_calls))
+    def run_it(self, *extra, tests_fail=False):
+        runner = FakeRunner(tests_fail=tests_fail)
+        result, text = quiet(u.main, ["run", "--out", "x", "--apks", self.apks.name, *extra], runner)
+        return result, text, runner
+
+    def test_no_gradle_runs_only_the_apks_are_installed_and_instrumented(self):
+        result, _, runner = self.run_it()
+        self.assertEqual(0, result)
+        self.assertFalse(any(c[0] == "./gradlew" for c in runner.calls))
+        installs = [c for c in runner.calls if c[:2] == ["adb", "install"]]
+        self.assertEqual(["app.apk", "test.apk"], [Path(c[-1]).name for c in installs])
+        instrument = next(c for c in runner.calls if "am instrument" in " ".join(c))
+        self.assertEqual("am instrument -w -r com.x.test/androidx.test.runner.AndroidJUnitRunner", instrument[-1])
+
+    def test_a_test_is_selected_with_the_class_argument(self):
+        _, _, runner = self.run_it("--test", TEST_ID)
+        instrument = next(c for c in runner.calls if "am instrument" in " ".join(c))
+        self.assertIn(f"-e class '{TEST_ID}'", instrument[-1])
+
+    def test_the_apps_are_removed_before_and_after_so_that_each_run_starts_fresh(self):
+        _, _, runner = self.run_it()
+        calls = [" ".join(c) for c in runner.calls]
+        uninstalls = [i for i, c in enumerate(calls) if c.startswith("adb uninstall")]
+        install = next(i for i, c in enumerate(calls) if c.startswith("adb install"))
+        instrument = next(i for i, c in enumerate(calls) if "am instrument" in c)
+        self.assertEqual(4, len(uninstalls))
+        self.assertTrue(all(i < install for i in uninstalls[:2]) and all(i > instrument for i in uninstalls[2:]))
+
+    def test_a_failing_test_is_exit_1_and_reads_the_device_after_it(self):
+        result, text, runner = self.run_it(tests_fail=True)
+        self.assertEqual(1, result)
+        self.assertIn("::error title=UI test failed::com.x.uitest.flows.FavouritesFlowTest#addFlagToFavourites", text)
+        self.assertIn("AssertionError: boom", text)
+        # a failed run prints what the device says (focus, logs of the tests, logcat), a passing one touches nothing of it
+        shells = [c for c in runner.calls if c[:2] == ["adb", "shell"] and "am instrument" not in c[-1]]
+        self.assertEqual(len(u.DIAGNOSTICS) + 1, len(shells))  # + `pm list instrumentation`
+        self.assertEqual(1, len([c for c in runner.calls if "pm list instrumentation" in " ".join(c)]))
+
+    def test_a_folder_that_is_not_the_result_of_assemble_is_a_usage_error(self):
+        with tempfile.TemporaryDirectory() as empty:
+            result, text = quiet(u.main, ["run", "--out", "x", "--apks", empty], FakeRunner())
+        self.assertEqual(2, result)
+        self.assertIn("apks.json", text)
+
+    def test_a_failed_install_stops_the_run_and_cleans_up(self):
+        class NoInstall(FakeRunner):
+            def run(self, command, **kw):
+                if command[:2] == ["adb", "install"]:
+                    self.calls.append(command)
+                    return drun.Result(1, "", "INSTALL_FAILED_OLDER_SDK")
+                return super().run(command, **kw)
+        runner = NoInstall()
+        result, text = quiet(u.main, ["run", "--out", "x", "--apks", self.apks.name], runner)
+        self.assertEqual(1, result)
+        self.assertIn("INSTALL_FAILED_OLDER_SDK", text)
+        self.assertFalse(any("am instrument" in " ".join(c) for c in runner.calls))
+        self.assertEqual(4, len([c for c in runner.calls if c[:2] == ["adb", "uninstall"]]))
+
+
+class AssembleTest(unittest.TestCase):
+    def build(self, library=False):
+        root = tempfile.TemporaryDirectory()
+        base = Path(root.name, "app", "build", "outputs", "apk")
+        for folder, name, package in ((base / "debug", "app-debug.apk", "com.x"), (base / "androidTest" / "debug", "app-debug-androidTest.apk", "com.x.test")):
+            folder.mkdir(parents=True)
+            (folder / name).write_bytes(b"apk")
+            (folder / "output-metadata.json").write_text(json.dumps({"version": 3, "applicationId": package}))
+        self.addCleanup(root.cleanup)
+        return root.name
+
+    def test_one_gradle_run_builds_both_and_the_result_is_one_folder(self):
+        root = self.build()
+        out = Path(root, "ui-apks")
+        runner = FakeRunner()
+        code, _ = quiet(u.main, ["assemble", "--root", root, "--out", str(out)], runner)
+        self.assertEqual(0, code)
+        self.assertEqual([["./gradlew", ":app:assembleDebug", ":app:assembleDebugAndroidTest", "--build-cache"]], runner.calls)
+        self.assertEqual({"app.apk", "test.apk", "apks.json"}, {p.name for p in out.iterdir()})
+        apks = load_apks(out)
+        self.assertEqual(("com.x", "com.x.test"), (apks.app_package, apks.test_package))
+
+    def test_a_failing_gradle_is_its_exit_code(self):
+        root = self.build()
+        code, _ = quiet(u.main, ["assemble", "--root", root, "--out", f"{root}/o"], FakeRunner(gradle_code=7))
+        self.assertEqual(7, code)
+
+    def test_a_missing_apk_is_exit_1_with_a_message(self):
+        with tempfile.TemporaryDirectory() as root:
+            code, text = quiet(u.main, ["assemble", "--root", root, "--out", f"{root}/o"], FakeRunner())
+        self.assertEqual(1, code)
+        self.assertIn("No APK", text)
+
+    def test_a_library_builds_only_its_test_apk(self):
+        root = tempfile.TemporaryDirectory()
+        self.addCleanup(root.cleanup)
+        folder = Path(root.name, "common-uitest", "build", "outputs", "apk", "androidTest", "debug")
+        folder.mkdir(parents=True)
+        (folder / "common-uitest-debug-androidTest.apk").write_bytes(b"x")
+        (folder / "output-metadata.json").write_text(json.dumps({"applicationId": "com.y.test"}))
+        runner = FakeRunner()
+        code, _ = quiet(u.main, ["assemble", "--root", root.name, "--module", ":common-uitest", "--library", "--out", f"{root.name}/o"], runner)
+        self.assertEqual(0, code)
+        self.assertEqual([["./gradlew", ":common-uitest:assembleDebugAndroidTest", "--build-cache"]], runner.calls)
+        apks = load_apks(f"{root.name}/o")
+        self.assertIsNone(apks.app)
+        self.assertEqual("com.y.test", apks.test_package)
+
+    def test_module_dir(self):
+        self.assertEqual("app", ua.module_dir(":app"))
+        self.assertEqual("feature/ui", ua.module_dir(":feature:ui"))
+        self.assertEqual(".", ua.module_dir(""))
+
+    def test_more_than_one_apk_is_not_guessed(self):
+        with tempfile.TemporaryDirectory() as d:
+            Path(d, "a.apk").write_bytes(b"1")
+            Path(d, "b.apk").write_bytes(b"2")
+            Path(d, "c-unaligned.apk").write_bytes(b"3")
+            with self.assertRaises(ua.ApkError):
+                ua.find_apk(d)
+
 
     def test_usage_errors(self):
         self.assertEqual(2, quiet(u.main, ["run", "--out", "x", "--record"], FakeRunner())[0])
@@ -264,10 +400,11 @@ class RunRecordTest(unittest.TestCase):
     def tearDownClass(cls):
         cls.dir.cleanup()
 
-    def record(self, gradle_code=0):
+    def record(self, tests_fail=False):
         out = Path(tempfile.mkdtemp())
-        runner = FakeRunner(gradle_code=gradle_code, files={"/sdcard/rec_0.mp4": self.video, "/sdcard/Android/media/com.x/uidemo": self.logs})
-        code, text = quiet(u.main, ["run", "--test", TEST_ID, "--out", str(out), "--record", "--root", "."], runner)
+        apks = write_apks(Path(tempfile.mkdtemp()))
+        runner = FakeRunner(tests_fail=tests_fail, files={"/sdcard/rec_0.mp4": self.video, "/sdcard/Android/media/com.x/uidemo": self.logs})
+        code, text = quiet(u.main, ["run", "--test", TEST_ID, "--out", str(out), "--record", "--apks", str(apks)], runner)
         return code, text, out, runner
 
     def test_a_passing_test_gives_clips_a_manifest_and_no_raw_folder(self):
@@ -280,11 +417,11 @@ class RunRecordTest(unittest.TestCase):
         self.assertEqual(TEST_ID, manifest["testId"])
         self.assertEqual(["Add a flag"], [c["demo"] for c in manifest["clips"]])
         self.assertEqual(3, manifest["clips"][0]["captions"])
-        self.assertTrue(any(c[0] == "./gradlew" and TEST_ID in " ".join(c) for c in runner.calls))
+        self.assertTrue(any("am instrument" in " ".join(c) and TEST_ID in " ".join(c) for c in runner.calls))
         self.assertIn(["adb", "shell", "rm -rf /data/local/tmp/uidemo /sdcard/Android/media/*/uidemo"], runner.calls)
 
-    def test_a_failing_test_keeps_the_raw_files_and_returns_gradles_code(self):
-        code, text, out, _ = self.record(gradle_code=1)
+    def test_a_failing_test_keeps_the_raw_files_and_returns_1(self):
+        code, text, out, _ = self.record(tests_fail=True)
         raw = out / "FavouritesFlowTest.addFlagToFavourites" / "raw"
         self.assertEqual(1, code)
         self.assertEqual({"rec_0.mp4", "FavouritesFlowTest.addFlagToFavourites.jsonl", "FavouritesFlowTest.addFlagToFavourites.png"},
@@ -299,14 +436,14 @@ class RunRecordTest(unittest.TestCase):
             out = Path(d, "out")
             runner = FakeRunner(files={"/sdcard/rec_0.mp4": video, "/sdcard/Android/media/com.x/uidemo": logs})
             (logs / "FavouritesFlowTest.addFlagToFavourites.jsonl").write_text(log_lines(*entries))
-            code, text = quiet(u.main, ["run", "--test", TEST_ID, "--out", str(out), "--record"], runner)
+            code, text = quiet(u.main, ["run", "--test", TEST_ID, "--out", str(out), "--record", "--apks", str(write_apks(Path(d, "apks")))], runner)
         self.assertEqual(3, code)
         self.assertIn("Blink", text)
 
     def test_no_log_is_exit_3(self):
         out = Path(tempfile.mkdtemp())
         runner = FakeRunner(files={"/sdcard/rec_0.mp4": self.video})
-        code, text = quiet(u.main, ["run", "--test", TEST_ID, "--out", str(out), "--record"], runner)
+        code, text = quiet(u.main, ["run", "--test", TEST_ID, "--out", str(out), "--record", "--apks", str(write_apks(Path(tempfile.mkdtemp())))], runner)
         self.assertEqual(3, code)
         self.assertIn("No log", text)
 

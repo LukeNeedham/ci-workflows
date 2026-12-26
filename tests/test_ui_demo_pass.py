@@ -73,10 +73,17 @@ class Run(Fixture):
         for command in commands:
             self.assertIn("--record", command)
             self.assertEqual("ui-out/demos", command[command.index("--out") + 1])
-            self.assertNotIn("--module", command)
+            self.assertNotIn("--apks", command)
 
-    def test_a_module_is_passed_on(self):
-        self.assertEqual(["--module", ":common-uitest"], d.record_command(A, "o", ":common-uitest")[-2:])
+    def test_the_folder_of_the_apks_is_passed_on(self):
+        self.assertEqual(["--apks", "ui-apks"], d.record_command(A, "o", "ui-apks")[-2:])
+
+    def test_a_folder_of_apks_that_is_not_there_stops_before_the_first_recording(self):
+        calls = []
+        with tempfile.TemporaryDirectory() as empty:
+            code = d.main(["--demos-file", self.demos_file([A]), "--out", "o", "--apks", empty], lambda command: calls.append(command) or 0)
+        self.assertEqual(d.EXIT_USAGE, code)
+        self.assertEqual([], calls)
 
     def test_a_test_that_fails_only_here_is_a_flake_that_does_not_fail_the_run(self):
         code, _, out = self.run_main([A, B], {A: 1, B: 0})
