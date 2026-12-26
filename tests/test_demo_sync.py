@@ -52,6 +52,8 @@ class FramesTest(unittest.TestCase):
         self.assertFalse(sy.is_flash_frame(frame((255, 0, 0))))
         half = frame((255, 0, 255), 16 * 14) + frame((255, 255, 255), 16 * 14)
         self.assertFalse(sy.is_flash_frame(half))
+        with_bars = frame((215, 2, 215), 16 * 21) + frame((30, 30, 30), 16 * 7)   # 75%: the status and navigation bars are not covered
+        self.assertTrue(sy.is_flash_frame(with_bars))
 
     def test_onsets_of_runs_that_last_like_a_flash(self):
         off, on = frame((20, 20, 20)), frame((255, 0, 255))

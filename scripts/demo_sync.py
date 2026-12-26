@@ -3,7 +3,7 @@
 The video has no clock: its frames are counted from 0 s, and the device clock of its first frame is unknown (the encoder starts 0.1-0.9 s after
 `screenrecord` is launched, differently every time). So before each demo the test makes the whole screen magenta for 200 ms and logs a `flash` entry whose
 `epochMs` is the device clock at which the flash was drawn. This script finds the flash in the video, by its colour (no AI, no guessing, no tuning to the app):
-a frame is a flash frame when nearly all its pixels are magenta. The first flash frame is at video time `c`; the log says the flash was drawn at `T`, and it is on
+a frame is a flash frame when most of its pixels are magenta. The first flash frame is at video time `c`; the log says the flash was drawn at `T`, and it is on
 the display FLASH_LATENCY_MS later; so the first frame of the video is at `T + FLASH_LATENCY_MS - c`. Each flash gives that number; they all agree to a frame
 when it is right, and the median of the biggest group of agreeing ones is the start (a flash of the log that is paired with a flash of the wrong demo gives a
 number seconds away, and is out-voted).
@@ -24,7 +24,8 @@ SIZE = (16, 28)             # the frames are looked at this small (width, height
 FLASH_MIN, FLASH_MAX = 0.10, 0.60   # s: the length of a flash run that is believed (it lasts 0.2 s; an app screen that is magenta for seconds is not it)
 FLASH_LATENCY_MS = 30       # the log is written when the flash is drawn; it is on the display about two frames later (not measured on a device: the
                             # self-test checks the result against the captions)
-SHARE = 0.9                 # the share of the pixels of a frame that is magenta for the frame to be a flash frame
+SHARE = 0.6                 # the share of the pixels of a frame that is magenta for the frame to be a flash frame: the status and navigation bars stay
+                            # visible (the emulator measured 75% for a full flash) and no app screen is mostly magenta
 AGREE_MS = 100              # starts this close are the same answer
 START_WINDOW_MS = (-150, 4000)   # the first frame is this long after the launch of `screenrecord`, at the earliest and the latest
 FALLBACK_LAG_MS = 500       # without a flash: six first frames were measured 130-520 ms after the launch
@@ -35,7 +36,7 @@ def is_flash_frame(frame):
     pixels = len(frame) // 3
     if not pixels:
         return False
-    hits = sum(1 for i in range(0, len(frame) - 2, 3) if frame[i] > 170 and frame[i + 1] < 100 and frame[i + 2] > 170)
+    hits = sum(1 for i in range(0, len(frame) - 2, 3) if frame[i] > 150 and frame[i + 1] < 110 and frame[i + 2] > 150)
     return hits >= SHARE * pixels
 
 
@@ -53,7 +54,7 @@ def rgb_frames(video, fps=FPS, size=SIZE, run=subprocess.run):
 def magenta_share(frame):
     """The share (0-1) of the pixels of a frame that are magenta."""
     pixels = len(frame) // 3
-    return sum(1 for i in range(0, len(frame) - 2, 3) if frame[i] > 170 and frame[i + 1] < 100 and frame[i + 2] > 170) / pixels if pixels else 0.0
+    return sum(1 for i in range(0, len(frame) - 2, 3) if frame[i] > 150 and frame[i + 1] < 110 and frame[i + 2] > 150) / pixels if pixels else 0.0
 
 
 def describe_frames(frames, fps=FPS):
