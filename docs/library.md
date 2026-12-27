@@ -86,6 +86,8 @@ tests, publishes the artifacts to the `gh-pages` branch, and creates the release
 non-breaking release it then opens the [auto-merge PRs that bump the apps](bump-common.md). Pull requests that
 touch `common/` are checked by **Library CI**. A published version cannot be overwritten.
 
+**Before it is released**, a PR that changes the library is tried in an app: every push publishes a pre-release (`<next minor>-pr<N>.<build>`) and moves a draft PR in the guinea-pig app to it, which builds the APK ([library-prereleases.md](library-prereleases.md)). Pre-releases live in the same `maven/` folder and are deleted when the PR closes.
+
 One-time setup: Settings > Pages > Source "Deploy from a branch", branch `gh-pages`, folder `/ (root)`.
 The first release creates the branch.
 

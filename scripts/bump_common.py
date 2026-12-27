@@ -33,7 +33,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import common_migration
 from automerge import BUMP_BRANCH
-from library_release import TAG_PREFIX, git as local_git, latest_version
+from library_release import TAG_PREFIX, git as local_git, is_prerelease, latest_version
 from pr_description import write_ci_file
 from sync_apps import api, git, load_apps
 
@@ -44,7 +44,14 @@ LIBRARY_STACKS = ("kmp", "webview")
 VERSION = r"[0-9]+\.[0-9]+\.[0-9]+"
 # The version catalog of an app: `common = "0.12.0"` under [versions], used by `version.ref = "common"`
 CATALOG = Path("gradle/libs.versions.toml")
-CATALOG_LINE = re.compile(rf'(?m)^(common\s*=\s*"){VERSION}(?=")')
+# A pre-release of a library PR (`4.2.0-pr42.3`, docs/library-prereleases.md) is a version too: it only lives on the branch `common-preview/pr-<N>` of the
+# guinea-pig app, so an app on the default branch is on it by a mistake, and is moved to the real release (decide). The strict pattern of a release is
+# still what `common` must match elsewhere: a version that is neither is a line that needs a person.
+PRERELEASE_SUFFIX = r"-pr[0-9]+\.[0-9]+"
+CATALOG_LINE = re.compile(rf'(?m)^(common\s*=\s*")({VERSION}(?:{PRERELEASE_SUFFIX})?)(?=")')
+# The branches of the guinea-pig app's draft PRs: neither this script nor sync_apps.py ever reads, pushes or updates one (they work on their own fixed
+# branches, `bump/common` and `sync/ci-workflows`, and clone the default branch)
+PREVIEW_BRANCH_PREFIX = "common-preview/"
 
 
 # Where the library is served: the .module file of a version exists once GitHub Pages has deployed it
@@ -99,7 +106,7 @@ def find_version(root):
     match = CATALOG_LINE.search(text)
     if not match or "com.lukeneedham:common" not in text:
         return []
-    return [(CATALOG, re.search(VERSION, match.group(0)).group(0))]
+    return [(CATALOG, match.group(2))]
 
 
 def set_version(root, version):
@@ -117,6 +124,9 @@ def set_version(root, version):
 
 def decide(current, new, force=False):
     """(True, "") when the app may be bumped from [current] to [new], else (False, why not)."""
+    if is_prerelease(current):
+        # a pre-release is never a version to stay on: it is moved to the newest release, whatever its major version is
+        return True, ""
     if parse(new) <= parse(current):
         return False, f"already on {current}"
     if force:

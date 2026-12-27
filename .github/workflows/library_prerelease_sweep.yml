@@ -1,0 +1,49 @@
+name: Library Pre-release Sweep
+
+# Deletes what a closed library PR left behind (docs/library-prereleases.md): library_prerelease.yml cleans up when a PR is closed, but a run can be missed
+# (a PR whose changes no longer touch common/ has no run on close, a workflow that failed). Every night, and by hand, it
+#   - closes the draft PRs of the guinea-pig app, and deletes their branches, whose library PR is not open,
+#   - deletes the pre-releases from gh-pages whose PR is not open.
+
+on:
+  schedule:
+    - cron: '17 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: read
+
+jobs:
+  sweep:
+    runs-on: ubuntu-latest
+    # The group of library_release.yml: only one of them pushes to gh-pages at a time
+    concurrency:
+      group: library-release
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+
+      - run: pip install --quiet pyyaml
+
+      - name: Close the draft PRs of closed library PRs
+        env:
+          SYNC_TOKEN: ${{ secrets.SYNC_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/library_preview.py sweep
+
+      - name: Check whether there is a Maven repository
+        id: pages
+        run: echo "exists=$(git ls-remote --heads origin gh-pages | grep -c gh-pages)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@v4
+        if: steps.pages.outputs.exists != '0'
+        with:
+          ref: gh-pages
+          path: pages
+
+      - name: Delete the pre-releases of closed PRs
+        if: steps.pages.outputs.exists != '0'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/library_release.py cleanup --closed-prs --pages pages

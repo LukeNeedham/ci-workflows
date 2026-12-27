@@ -60,6 +60,7 @@ of a block is in a hidden `<!-- name: JSON -->` line inside it, so the wording o
 | `testing` | the `testing` steps of the file as a numbered list, under "🧪 How to test" (not for a `ci` PR) | `testing-data`: the list of steps, which AppHub shows with checkboxes |
 | `session` | the `session` link of the file (not for a `ci` PR) | |
 | `pr-type` | the `type` of the file: `llm` or `ci` | |
+| `library-preview` | only when the file says `"libraryPreview": true`: a banner that the PR is an experiment that is never merged | `library-preview-data`: `true` |
 | `problem` | what is wrong with the file (instead of the two above) | |
 | `build` | the build: in progress, succeeded, failed, cancelled | `build-data`: `state`, `commit`, `apk`, `run`, `time`, `previousApk` |
 | `previews-diff` | the preview comparison, with the app icon ("App icon") as a change of its own when `app-icon.png` differs from `main`'s | `previews-data`: a list of `name`, `kind` (new, modified, removed), `before`, `after` |
@@ -135,7 +136,7 @@ so those PRs are generated like any other and a missing file fails them like any
 `pr-type`. A PR of **any type** may also say `"automerge": true`, and then the `automerge` job of the PR workflows merges it once every job has passed
 (`scripts/automerge.py`: only that field decides, no type, title or branch name is looked at). The file says it when the author wants the PR to merge
 itself: CI does for its own PRs, and an `llm` PR does when the user has asked for it (a bump of `common` by the `update-apps-common` skill, or a change the user said to merge on its own);
-otherwise the user merges it. To add a type, add it to `TYPES` in `scripts/pr_description.py` with its fields.
+otherwise the user merges it. A PR may instead say `"libraryPreview": true`: the draft PR of the guinea-pig app that tries a pre-release of the library ([library-prereleases.md](library-prereleases.md)). It is **never merged**: the file is refused when it also says `automerge`, `automerge.py` skips it, and the job `common-version` fails it. The description shows a banner in the block `library-preview`, whose hidden `library-preview-data: true` is what AppHub reads to show the PR in a special way. To add a type, add it to `TYPES` in `scripts/pr_description.py` with its fields.
 
 ## Where it is in the workflows
 

@@ -17,6 +17,12 @@ The version is the next one after the latest `common-<version>` tag; the *versio
 (only for the first `1.0.0`). Before `1.0.0` a minor version may break, so no app is bumped automatically while it
 is on `0.x`.
 
+## Pre-releases are not releases
+
+A pre-release (`4.2.0-pr42.3`, [library-prereleases.md](library-prereleases.md)) is never a version to bump to or from the point of view of the release: the newest version is always the highest `common-X.Y.Z` **tag**, and a pre-release has none. The script still reads a pre-release in
+an app's catalog (the `common` line may end in `-pr<N>.<build>`): an app that is on one by a mistake is **moved to the newest release**, whatever its major version, and is never reported as needing a person. It never touches the branches `common-preview/*` (the draft PRs of the guinea pig), only `bump/common`.
+The job `android / common-version` fails a PR to the default branch that uses one.
+
 ## What happens after a release
 
 `library_release.yml` calls [`bump_common.yml`](../.github/workflows/bump_common.yml), which runs

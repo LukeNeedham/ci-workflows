@@ -17,6 +17,8 @@ get an option to differ from it.
 | Library | The shared library ([library.md](library.md)), with `DebugKit.init` called first thing and `Logger` used for logging. The debug pages are optional. An app that makes network calls adds `NetworkLogInterceptor()` to its HTTP client |
 | Workflow files | All callers of [`callers/`](../callers) in `.github/workflows/` ([setup.md](setup.md) documents each) |
 
+The one exception is `"libraryPreview": true` on the one app that tries the pre-releases of the library ([library-prereleases.md](library-prereleases.md)); it is a setting of the library's CI, not of the app, and the app does not read it.
+
 The values are in `scripts/app_config.py` and only there. Changing one changes it for every app, so change the apps
 first if they do not match yet. An app that cannot follow a rule has to be changed, not given an exception.
 

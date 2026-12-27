@@ -21,8 +21,10 @@ RULESET_NAME = "Required checks (ci-workflows)"
 # changes no source skips them, and a skipped check passes). A job that calls another workflow is reported as `<job> / <job>` when it runs and as
 # `<job>` when it is skipped, so a rule on it would wait for ever.
 CHECKS = {
-    "kmp": ["android / test"],
-    "webview": ["android / test"],
+    # `android / common-version` fails a PR to the default branch that uses a pre-release of the library (docs/library-prereleases.md); it is
+    # in the workflow itself (a PR that changes no source skips it, and a skipped check passes) and is not in the `needs` of `automerge`
+    "kmp": ["android / test", "android / common-version"],
+    "webview": ["android / test", "android / common-version"],
     "next-js": ["web / check"],
     "web-toy": ["web / test"],
 }

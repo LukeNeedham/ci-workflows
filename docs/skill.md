@@ -37,7 +37,7 @@ does not have what an optional skill adds.
 ## Skills for this repo's own work
 
 `skills/` is what apps get. A skill for working **in this repo** is in `.claude/skills/` instead, is never synced and an app never sees it. Today:
-[`update-apps-common`](../.claude/skills/update-apps-common/SKILL.md), the library release and the update of every app ([consuming-apps.md](consuming-apps.md)).
+[`update-apps-common`](../.claude/skills/update-apps-common/SKILL.md), the library release and the update of every app ([consuming-apps.md](consuming-apps.md)). [`library-preview-fix`](../.claude/skills/library-preview-fix/SKILL.md), the fix of the guinea-pig app for a library PR ([library-prereleases.md](library-prereleases.md)).
 
 ## Changing the conventions
 

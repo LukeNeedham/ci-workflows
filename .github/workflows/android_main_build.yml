@@ -29,6 +29,10 @@ jobs:
 
       - uses: actions/checkout@v4
 
+      # A pre-release of the library (docs/library-prereleases.md) is never what the default branch is built with
+      - name: Refuse a pre-release of the library
+        run: python3 "$CI_SCRIPTS/common_version.py" check
+
       - name: Set up JDK
         uses: actions/setup-java@v4
         with:

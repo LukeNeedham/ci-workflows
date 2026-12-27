@@ -661,9 +661,19 @@ def load_apps(path=TOOLS / "apps.json"):
             errors.append(f'{app.get("repo")}: the id "{app_id}" is used twice')
         else:
             seen.add(app_id)
+    previews = [app.get("repo") for app in apps if app.get("libraryPreview") is True]
+    if any("libraryPreview" in app and app["libraryPreview"] is not True for app in apps):
+        errors.append('"libraryPreview" is only ever written as true, on the one app that tries the pre-releases of the library')
+    if len(previews) != 1:
+        errors.append(f'exactly one app must have "libraryPreview": true (the guinea pig of docs/library-prereleases.md), but {len(previews)} have it')
     if errors:
         sys.exit("apps.json is invalid:\n" + "\n".join(f"  - {e}" for e in errors))
     return apps
+
+
+def library_preview_app(apps):
+    """The guinea-pig app of the pre-releases of the library: the one entry with `"libraryPreview": true` (load_apps checks that there is exactly one)."""
+    return next(app for app in apps if app.get("libraryPreview") is True)
 
 
 def main():
