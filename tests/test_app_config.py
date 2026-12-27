@@ -200,11 +200,12 @@ class AppsFile(unittest.TestCase):
 
     def test_an_entry_is_just_a_name_a_repo_an_id_and_a_stack(self):
         # Nothing is configured per app: every app of a stack is built the same way. The stack is always written out.
-        # The one extra is the production URL of a website, which a person sets once its domain exists (docs/next-js-app.md)
+        # The extras are the production URL of a website, which a person sets once its domain exists (docs/next-js-app.md), and `libraryPreview`,
+        # on the one kmp app that tries the pre-releases of the library (docs/library-prereleases.md)
         self.assertTrue(self.apps)
         for entry in self.apps:
             self.assertLessEqual({"name", "repo", "id", "stack"}, set(entry), entry)
-            self.assertLessEqual(set(entry), {"name", "repo", "id", "stack", "productionUrl"}, entry)
+            self.assertLessEqual(set(entry), {"name", "repo", "id", "stack", "productionUrl", "libraryPreview"}, entry)
             self.assertRegex(entry["id"], r"^[a-z0-9]+(-[a-z0-9]+)*$")
             self.assertIn(entry["stack"], ("kmp", "webview", "next-js", "web-toy"), entry)
             self.assertRegex(entry["repo"], r"^[\w.-]+/[\w.-]+$")

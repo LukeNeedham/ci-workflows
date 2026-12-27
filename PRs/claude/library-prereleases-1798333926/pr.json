@@ -1,0 +1,12 @@
+{
+  "type": "llm",
+  "session": "https://claude.ai/code/session_011Hqj27EnWCEsVxYe1jija1",
+  "description": "Every PR that changes `common/` or `common-uitest/` now publishes a pre-release (`<next minor>-pr<N>.<run>`, in the same Maven repository), moves a draft PR in the guinea-pig app (Bar, `\"libraryPreview\": true` in `apps.json`) to it, and the app's own CI builds the APK. A sticky comment on the library PR links the draft and AppHub page and lists what Bar does not exercise. Closing the PR closes the draft, deletes its branch and the pre-releases; a nightly sweep catches missed closes. `android / common-version` (required, not in the `automerge` needs) refuses a pre-release on a PR to the default branch, the default-branch build and the release; `bump_common` reads pre-release versions and moves an app on one to the real release. New skill `library-preview-fix`. See `docs/library-prereleases.md`.\n\nThis touches no `common/` public API, so it makes no release. Known limit, in the doc: the shared `library-release` concurrency group keeps one waiting run, so a pre-release can replace a waiting release run.",
+  "testing": [
+    "Open a throwaway PR that changes a file under `common/` (not Markdown).",
+    "Check that the `Library Pre-release` run publishes `<next minor>-pr<N>.<run>` and opens a draft PR in Bar on `common-preview/pr-<N>`, and that the library PR gets one sticky comment with its AppHub link.",
+    "Push again and check that the draft PR only gets a commit changing the `common` line.",
+    "Close the throwaway PR and check that the draft PR is closed, its branch deleted and the pre-release folders gone from `gh-pages`.",
+    "Check that the draft PR's `android / common-version` job fails by design."
+  ]
+}

@@ -53,8 +53,8 @@ class WhatIsRequired(unittest.TestCase):
             self.assertTrue(r.checks_for(stack), stack)
 
     def test_the_android_apps_require_the_job_of_the_tests(self):
-        self.assertEqual(["android / test"], r.checks_for("kmp"))
-        self.assertEqual(["android / test"], r.checks_for("webview"))
+        self.assertEqual(["android / test", "android / common-version"], r.checks_for("kmp"))
+        self.assertEqual(["android / test", "android / common-version"], r.checks_for("webview"))
 
     def test_the_websites_require_the_job_that_runs_theirs(self):
         self.assertEqual(["web / check"], r.checks_for("next-js"))
@@ -68,6 +68,7 @@ class WhatIsRequired(unittest.TestCase):
         """`<caller job> / <job>`: the caller job is `android` for the Android apps and `web` for the websites, and the job is in the workflow."""
         for caller, job, workflow, name in (
             ("callers/trigger_on_pull_request.yml", "test", ".github/workflows/android_pr.yml", "android / test"),
+            ("callers/trigger_on_pull_request.yml", "common-version", ".github/workflows/android_pr.yml", "android / common-version"),
             ("callers/next-js/web_pr.yml", "check", ".github/workflows/web_pr.yml", "web / check"),
             ("callers/web-toy/web_pr.yml", "test", ".github/workflows/web_toy_pr.yml", "web / test"),
         ):
@@ -80,7 +81,9 @@ class WhatIsRequired(unittest.TestCase):
         self.assertEqual("active", body["enforcement"])
         self.assertEqual(["~DEFAULT_BRANCH"], body["conditions"]["ref_name"]["include"])
         self.assertEqual("required_status_checks", body["rules"][0]["type"])
-        self.assertEqual([{"context": "android / test"}], body["rules"][0]["parameters"]["required_status_checks"])
+        self.assertEqual(
+            [{"context": "android / test"}, {"context": "android / common-version"}], body["rules"][0]["parameters"]["required_status_checks"]
+        )
 
 
 class IsRight(unittest.TestCase):

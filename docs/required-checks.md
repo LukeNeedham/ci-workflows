@@ -13,6 +13,7 @@ pass*:
 | Stack | Required check | Job |
 |---|---|---|
 | `kmp`, `webview` | `android / test` | the unit tests, `testDebugUnitTest` |
+| `kmp`, `webview` | `android / common-version` | fails a PR to the default branch that uses a pre-release of `common` ([library-prereleases.md](library-prereleases.md#it-can-never-reach-main)); not in the `needs` of `automerge` |
 | `next-js` | `web / check` | lint, typecheck, test and build |
 | `web-toy` | `web / test` | the tests of the toy, if it has any |
 

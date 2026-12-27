@@ -1,0 +1,160 @@
+name: Library Pre-release
+
+# Every PR of this repo that changes the library (common/ or common-uitest/) gets a pre-release of it, so that it can be tried in an app before it is released
+# (docs/library-prereleases.md). On each push of the PR it:
+#   1. tests the library, as library_release.yml does,
+#   2. publishes `common` and `common-uitest` as <next minor>-pr<N>.<run> in the same Maven repository (gh-pages) as the releases. No tag, no GitHub
+#      release and no bump of the apps: only a PR of the guinea-pig app asks for that version,
+#   3. updates the draft PR of the guinea-pig app (the app of apps.json with "libraryPreview": true) to it, so that the app's own CI builds the APK,
+#      and says so in one sticky comment on the PR.
+# When the PR is closed, the draft PR and its branch are closed and the pre-releases of the PR are deleted. library_prerelease_sweep.yml does the same
+# for a PR whose close was missed. A PR from a fork is never published (it has no secrets, and its code must not reach the apps).
+# The secret SYNC_TOKEN is the one that already writes to the apps (docs/sync.md); it is not given more.
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, closed]
+    # Docs of the library (Markdown) do not change what an app gets, so they publish nothing
+    paths:
+      - 'common/**'
+      - 'common-uitest/**'
+      - '!common/**/*.md'
+      - '!common-uitest/**/*.md'
+      - '.github/workflows/library_prerelease.yml'
+      - 'scripts/library_release.py'
+      - 'scripts/library_preview.py'
+
+permissions:
+  contents: write
+  pull-requests: write
+
+# One run per library PR: a newer push replaces the one that is still publishing, and the closing of the PR replaces both
+concurrency:
+  group: library-prerelease-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    if: github.event.action != 'closed' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: zulu
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+      # As in library_release.yml: common-uitest is only compiled with its sample tests, which need an emulator (library_ui_tests.yml)
+      - name: Test
+        run: ./gradlew :common:testDebugUnitTest :common-uitest:compileDebugAndroidTestKotlin
+
+  publish:
+    needs: test
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    # The group of library_release.yml: only one of them pushes to gh-pages at a time
+    concurrency:
+      group: library-release
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Work out the version
+        id: version
+        env:
+          PR: ${{ github.event.pull_request.number }}
+        run: python3 scripts/library_release.py resolve-prerelease --pr "$PR" --run "$GITHUB_RUN_NUMBER"
+
+      - name: Make sure the gh-pages branch exists
+        run: python3 scripts/library_release.py ensure-gh-pages
+
+      - uses: actions/checkout@v4
+        with:
+          ref: gh-pages
+          path: pages
+
+      - name: Refuse to overwrite a published version
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: python3 scripts/library_release.py check-unpublished --version "$VERSION"
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: zulu
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Publish into the repository checkout
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: >
+          ./gradlew
+          :common:publishAllPublicationsToStaticRepoRepository
+          :common-uitest:publishAllPublicationsToStaticRepoRepository
+          -PlibraryVersion="$VERSION"
+          -PstaticRepoDir="$GITHUB_WORKSPACE/pages/maven"
+
+      - name: Push the repository
+        working-directory: pages
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: python3 "$GITHUB_WORKSPACE/scripts/library_release.py" push --version "$VERSION"
+
+  preview:
+    needs: publish
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - run: pip install --quiet pyyaml
+
+      # The draft PR must not build before the library can be resolved
+      - name: Wait until GitHub Pages serves it
+        env:
+          VERSION: ${{ needs.publish.outputs.version }}
+        run: python3 scripts/library_release.py wait-served --version "$VERSION"
+
+      - name: Update the draft PR of the guinea-pig app
+        env:
+          SYNC_TOKEN: ${{ secrets.SYNC_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.publish.outputs.version }}
+          PR: ${{ github.event.pull_request.number }}
+          TITLE: ${{ github.event.pull_request.title }}
+        run: python3 scripts/library_preview.py update --pr "$PR" --title "$TITLE" --version "$VERSION"
+
+  cleanup:
+    if: github.event.action == 'closed' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    concurrency:
+      group: library-release
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+
+      - run: pip install --quiet pyyaml
+
+      - name: Close the draft PR of the guinea-pig app and delete its branch
+        env:
+          SYNC_TOKEN: ${{ secrets.SYNC_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: python3 scripts/library_preview.py close --pr "$PR"
+
+      - name: Check whether the PR ever had a pre-release
+        id: pages
+        run: echo "exists=$(git ls-remote --heads origin gh-pages | grep -c gh-pages)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@v4
+        if: steps.pages.outputs.exists != '0'
+        with:
+          ref: gh-pages
+          path: pages
+
+      - name: Delete its pre-releases
+        if: steps.pages.outputs.exists != '0'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: python3 scripts/library_release.py cleanup --pr "$PR" --pages pages

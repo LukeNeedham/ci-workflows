@@ -58,12 +58,12 @@ DEMOS_BRANCH = "demos"
 TYPE_START, TYPE_END = "<!-- pr-type -->", "<!-- /pr-type -->"
 
 
-def write_ci_file(checkout, branch, description):
+def write_ci_file(checkout, branch, description, automerge=True):
     """Writes the file of a PR of CI itself (`type` ci, which the `automerge` job merges) into the checkout [checkout] of an app, and
-    returns its path there."""
+    returns its path there. [automerge] is false for a PR that must never be merged (the draft PRs of library pre-releases)."""
     path = Path(checkout) / path_of(branch)
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps({"type": "ci", "automerge": True, "description": description.strip()}, indent=2) + "\n")
+    path.write_text(json.dumps({"type": "ci", "automerge": automerge, "description": description.strip()}, indent=2) + "\n")
     return path_of(branch)
 
 

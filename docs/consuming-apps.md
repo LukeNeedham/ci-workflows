@@ -11,6 +11,8 @@ builds for iOS and the web), `webview` (an Android app that is one `WebView` aro
 else reads it. It is optional, because a new website has no domain yet: add it when it has one. Nothing else is configured per
 project ([app-config.md](app-config.md)): every project of a stack gets that stack's workflow callers and skill by the sync.
 
+Exactly one entry has `"libraryPreview": true`: the **guinea pig** (Bar) whose draft PRs try the pre-releases of the library ([library-prereleases.md](library-prereleases.md)). It is the only other setting an entry can have, it is written here and nowhere else, and `sync_apps.load_apps` refuses a file with none or two.
+
 Every app in this list must have `app-icon.png` at its repo root ([app-icon.md](app-icon.md)); the app hub
 reads the icons from these repos. Every app also has a handwritten `readme.yml`, from which CI generates its `README.md` ([readme.md](readme.md)).
 

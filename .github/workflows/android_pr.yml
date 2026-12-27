@@ -238,6 +238,23 @@ jobs:
       java-distribution: ${{ needs.config.outputs.java-distribution }}
       timezone: ${{ needs.config.outputs.timezone }}
 
+  # A pre-release of `common` (`4.2.0-pr42.3`, docs/library-prereleases.md) is only for the draft PR of a library PR, which is never merged: a PR to the
+  # default branch that uses one fails here. It is a required check (docs/required-checks.md) but NOT in the `needs` of `automerge`, so that the
+  # draft PR, which is red here by design, has nothing to wait for. It is the check that stops a person merging it.
+  common-version:
+    needs: config
+    if: needs.config.outputs.generate == 'true' && github.event_name == 'pull_request' && github.base_ref == github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: LukeNeedham/ci-workflows/.github/actions/ci-scripts@main
+
+      - uses: actions/checkout@v4
+
+      - name: Refuse a pre-release of the library
+        run: python3 "$CI_SCRIPTS/common_version.py" check
+
   cleanup:
     needs: config
     if: needs.config.outputs.cleanup == 'true'

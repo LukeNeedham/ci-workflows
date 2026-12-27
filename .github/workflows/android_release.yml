@@ -49,6 +49,10 @@ jobs:
 
       - uses: LukeNeedham/ci-workflows/.github/actions/ci-scripts@main
 
+      # A pre-release of the library (docs/library-prereleases.md) is never released in an app
+      - name: Refuse a pre-release of the library
+        run: python3 "$CI_SCRIPTS/common_version.py" check
+
       # Every app has this caller, but only an app that was set up for releases can run it. Fail first, with
       # everything that is missing in one message, before anything is tagged or built.
       - name: Check the app is set up for releases
