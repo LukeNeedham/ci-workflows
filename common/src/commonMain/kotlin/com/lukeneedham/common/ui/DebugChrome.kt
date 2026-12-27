@@ -28,6 +28,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.lukeneedham.common.DebugKit
 import com.lukeneedham.common.appHubPrUrl
 import com.lukeneedham.common.isInstalledByAppHub
@@ -101,8 +102,9 @@ private fun DebugBar(topInsets: WindowInsets, onNotesClick: (() -> Unit)?) {
                 text = info?.label ?: "main",
                 modifier = Modifier.weight(1f),
                 color = theme.onPrimary,
+                fontSize = 12.sp,
                 fontWeight = FontWeight.Medium,
-                // Two lines fit in the bar (2 x 14sp x 1.4); the text starts at the left and is centred vertically by the row
+                // Two lines fit in the bar (2 x 12sp x 1.4); the text starts at the left and is centred vertically by the row
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
