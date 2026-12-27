@@ -1,0 +1,10 @@
+{
+  "type": "llm",
+  "session": "https://claude.ai/code/session_011Hqj232C7PmbEZce5CZPus",
+  "description": "The wish list item `check-dependencies-in-catalog.md` is implemented and removed.\n\n- Most of it was already enforced by `no-inline-dependency`, `no-inline-plugin` and `no-version-constant`.\n- The gap was a BOM written as a string: `implementation(platform(\"g:a:1\"))` and `enforcedPlatform(\"...\")` now fail `no-inline-dependency`, as does a versionless string such as `implementation(\"io.insert-koin:koin-android\")`.\n- Tests cover those cases and a plugin with an inline version; `docs/conventions-check.md` is updated.\n- The rule runs at `@main` in every app, so an app that writes a BOM as a string will fail its `conventions` job after the merge.",
+  "testing": [
+    "Run `python3 -m unittest discover -s tests` on this branch and check that all tests pass.",
+    "Run `python3 scripts/check_conventions.py` on an app whose `build.gradle.kts` has `implementation(platform(\"io.insert-koin:koin-bom:4.0.0\"))` and check that it reports `no-inline-dependency`.",
+    "Check that `wishlist/check-dependencies-in-catalog.md` is gone."
+  ]
+}
