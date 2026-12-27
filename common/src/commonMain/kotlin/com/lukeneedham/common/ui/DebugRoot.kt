@@ -8,10 +8,10 @@ import androidx.compose.runtime.Composable
  * It does everything the library has to do at the root:
  *  - provides the debug settings and the [theme] of the library's pages, as [ProvideDebugSettings] does (which is
  *    why an app calls this and not that);
- *  - in a debug build ([com.lukeneedham.common.DebugKitConfig.enabled]), shows what the build is for: the pull request
+ *  - in a debug build ([com.lukeneedham.common.DebugKitConfig.enabled]) that was installed by AppHub, shows what the build is for: the pull request
  *    that it was made from, with a way to open it in AppHub, so it is clear on every page what is being tested.
  *
- * A release build shows only [content], with nothing around it.
+ * A release build, or a debug build that AppHub did not install (run from the IDE, say), shows only [content], with nothing around it.
  *
  * How the debug information is shown is not part of the API and may change. [content] gets the space that is left, so
  * do not assume that it is the whole screen, or that anything is above or over it. Apply the system bars and the

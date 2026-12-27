@@ -30,6 +30,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.lukeneedham.common.DebugKit
 import com.lukeneedham.common.appHubPrUrl
+import com.lukeneedham.common.isInstalledByAppHub
 import com.lukeneedham.common.readAppHubId
 import com.lukeneedham.common.rememberAppHubOpener
 import com.lukeneedham.common.readPrInfo
@@ -55,7 +56,9 @@ private val DebugBarHeight = 50.dp
  */
 @Composable
 internal fun DebugChrome(content: @Composable () -> Unit) {
-    if (!DebugKit.enabled) {
+    // The debug bar is for a debug build that AppHub installed; any other build (a release, or a debug build run from the IDE) shows only the content
+    val installedByAppHub = remember { isInstalledByAppHub() }
+    if (!DebugKit.enabled || !installedByAppHub) {
         content()
         return
     }
