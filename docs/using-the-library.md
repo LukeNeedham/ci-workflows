@@ -313,8 +313,8 @@ provided inside `ProvideDebugSettings`, which `DebugRoot` calls, and nowhere els
 In a debug build `DebugRoot` also gives the tester a **Notes** button in its bar, so that feedback is written where it is found. The contract of the
 feature, shared by the library, AppHub and the feedback items Claude receives, is [feedback-notes.md](feedback-notes.md); this is what the library and an app do.
 
-- The **Notes** button opens the notes of the PR build and a form for a new one. A new note opens a floating **bubble** (it stays above the app, so the tester can move
-  around and write at the same time), and the tester can switch on **select mode**: tapping the app then picks the component under the finger, from the unmerged
+- The **Notes** button opens the notes of the PR build and a form for a new one. A new note turns the debug bar itself into a text field with icon buttons (the app stays usable below it, so the tester can move
+  around and write at the same time), and the tester can switch on **select mode** from the components sheet: tapping the app then picks the component under the finger, from the unmerged
   semantics tree (no test tags, the app adds nothing to its composables), and the note holds its path, role, text, bounds and two screenshots (the component, and the screen with the component outlined).
 - A note is stored by AppHub (a `ContentProvider` that only AppHub-installed builds may use), or kept in the app's local queue until it can be. A release build has none of this.
 - **What an app must do:** wrap its UI in `DebugRoot` as above, and nothing else. The one thing it can add is the name of the **current route**, so that a note says which screen

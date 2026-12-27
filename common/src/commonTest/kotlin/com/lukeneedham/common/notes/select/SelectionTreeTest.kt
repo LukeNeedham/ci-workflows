@@ -3,8 +3,10 @@ package com.lukeneedham.common.notes.select
 import com.lukeneedham.common.notes.NoteBounds
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class SelectionTreeTest {
     private fun node(id: Int, l: Int, t: Int, r: Int, b: Int, role: String? = null, text: String? = null, desc: String? = null, vararg children: SelectionNode) =
@@ -61,6 +63,43 @@ class SelectionTreeTest {
         assertEquals(listOf("Root", "Node", "Image 'Logo'"), tree.path(icon))
         assertEquals(listOf("Root", "Node", "Text 'Title'"), tree.path(title))
         assertEquals(listOf("Root"), tree.path(root))
+    }
+
+    @Test
+    fun theInfoSaysWhichSiblingItIsAndWhereItCanGo() {
+        val info = tree.infoFor(cancel)
+        assertEquals(listOf("Root", "Node", "Button 'Cancel'"), info.crumbs)
+        assertEquals(3, info.siblingPosition)
+        assertEquals(4, info.siblingCount)
+        assertTrue(info.canParent)
+        assertFalse(info.canChild)
+        assertTrue(info.canPrevious)
+        assertTrue(info.canNext)
+
+        val top = tree.infoFor(root)
+        assertEquals(1, top.siblingPosition)
+        assertEquals(1, top.siblingCount)
+        assertFalse(top.canParent)
+        assertTrue(top.canChild)
+    }
+
+    @Test
+    fun theAncestorsAreTheNodesOfThePathAndTheBarCanSelectOneOfThem() {
+        assertEquals(listOf(root, column, save), tree.ancestorsAndSelf(save))
+
+        val state = SelectionState()
+        state.select(tree, save)
+        state.selectAncestor(1)
+        assertEquals(column, state.selected)
+        state.child()
+        assertEquals(title, state.selected)
+        state.next()
+        assertEquals(save, state.selected)
+        state.parent()
+        state.parent()
+        assertEquals(root, state.selected)
+        state.parent() // nothing above the root: it stays
+        assertEquals(root, state.selected)
     }
 
     @Test
