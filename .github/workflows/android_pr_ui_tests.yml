@@ -20,7 +20,7 @@ name: Android PR UI tests
 #          its summary and in an annotation, and the clip is left out. The passing clips are pushed to the `demos` branch of the app and
 #          the description of the PR shows them (scripts/pr_description.py, the block <!-- demos -->).
 #
-# The tests use the real network, nothing mocks it: they must only use test accounts and public data, never a secret (the captions of the videos
+# The tests use the real network, nothing mocks it: they must only use test accounts and public data, never a secret (the videos and their captions
 # are public, and the repo of an app can be public).
 #
 # The caller's `permissions:` cap what this workflow can do, so the caller must grant:
@@ -167,7 +167,7 @@ jobs:
           name: ui-apks
           path: ui-apks
 
-      # The clips are cut and captioned on this runner
+      # The clips are cut and re-encoded on this runner, with their timelines
       - uses: LukeNeedham/ci-workflows/.github/actions/ffmpeg@main
 
       - name: List the demos to record
@@ -211,6 +211,7 @@ jobs:
           path: |
             ui-out/demos/manifest.json
             ui-out/demos/**/*.mp4
+            ui-out/demos/**/*.json
             !ui-out/demos/**/raw/**
           retention-days: 7
           overwrite: true

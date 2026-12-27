@@ -6,6 +6,9 @@ import java.io.File
 /**
  * The log of one test: one JSON line per entry, written and closed at once so that a crash loses nothing, with the device clock in `epochMs`
  * (the stitcher cuts the screen recording with it, scripts/stitch_demo.py). Kinds: begin, action, system, note, flash, demoStart, demoStop, failure, end.
+ * `begin` also has `screen` (the display in pixels); an `action` has `action` (its kind: tap, longPress, type, clear, scroll, swipe, back, assert) and, when it is about a
+ * component, `tag` and `bounds` (fractions of the display, taken at the start of the action), from which the stitcher writes the timeline AppHub draws
+ * (docs/ui-tests.md, "The timeline of a clip").
  * `flash` is the clapperboard of the recording: the whole screen shows a magenta flash for `durationMs`, and `epochMs` is the moment it was drawn, so that the
  * stitcher finds the flash in the video and knows the device clock of every frame (scripts/demo_sync.py).
  */
@@ -15,15 +18,31 @@ internal class UiLog(val file: File, private val clock: () -> Long = System::cur
         file.delete()
     }
 
+    fun now(): Long = clock()
+
     fun write(kind: String, field: String? = null, value: String? = null, epochMs: Long = clock()) {
         val entry = JSONObject().put("kind", kind).put("epochMs", epochMs)
         if (field != null) entry.put(field, value)
-        file.appendText(entry.toString() + "\n")
+        append(entry)
     }
 
-    fun begin(test: String) = write("begin", "test", test)
+    fun begin(test: String, screenWidth: Int? = null, screenHeight: Int? = null) {
+        val entry = JSONObject().put("kind", "begin").put("epochMs", clock()).put("test", test)
+        if (screenWidth != null && screenHeight != null) {
+            entry.put("screen", JSONObject().put("width", screenWidth).put("height", screenHeight))
+        }
+        append(entry)
+    }
 
-    fun action(caption: String) = write("action", "caption", caption)
+    /** [epochMs] is the moment the action was taken, which can be before the entry is written (the bounds are known once its node is there). */
+    fun action(caption: String, kind: String, tag: String? = null, bounds: ScreenBounds? = null, epochMs: Long = clock()) {
+        val entry = JSONObject().put("kind", "action").put("epochMs", epochMs).put("caption", caption).put("action", kind)
+        if (tag != null) entry.put("tag", tag)
+        if (bounds != null) {
+            entry.put("bounds", JSONObject().put("left", bounds.left).put("top", bounds.top).put("right", bounds.right).put("bottom", bounds.bottom))
+        }
+        append(entry)
+    }
 
     fun system(caption: String) = write("system", "caption", caption)
 
@@ -38,4 +57,8 @@ internal class UiLog(val file: File, private val clock: () -> Long = System::cur
     fun failure(message: String) = write("failure", "message", message)
 
     fun end() = write("end")
+
+    private fun append(entry: JSONObject) {
+        file.appendText(entry.toString() + "\n")
+    }
 }

@@ -1,4 +1,4 @@
-"""Cuts the demos of a UI test out of a screen recording and burns the captions of the test log into them.
+"""Cuts the demos of a UI test out of a screen recording and writes the timeline of each next to its clip.
 
     python3 scripts/stitch_demo.py --video rec.mp4 --log Class.method.jsonl --record-start-ms 1700000000000 --out clips/
     from stitch_demo import stitch
@@ -8,25 +8,19 @@ The log is written by the Kotlin `UiTestRule` on the device (one JSON object per
 docs/ui-tests.md). Only what lies between a `demoStart` and its `demoStop` is kept, so the setup of a test is trimmed. Per demo,
 `<slug of the title>.mp4` is written to the output folder: starting 0.5 s before `demoStart` (the screen before the first action) and ending 0.15 s before `demoStop` (the activity is closed right after it, and a frame later is blank; the demo itself holds the last state on screen, see `UiDriver.demo`), clamped to the recording, re-encoded
 (frame accurate, and a constant frame rate, because `screenrecord` records a variable one), scaled to a width of 720, h264/yuv420p,
-`faststart`. Every `action`, `note` and `system` entry between the two is a step, shown from its own time to the time of the next
-entry (the last one until `demoStop`), as white text, left aligned and numbered ("1. Tap: Credits button", "2. ..."), in a black bar **below**
-the video: the captions never cover the app. The bar has the same height in every clip and for every step, big enough for two lines of the longest
-caption, so the video is always the same size and never moves; a step with no text on is an empty bar. A clip over 60 s or under 4 s (padding included) is an error naming the demo and the test.
+`faststart`. **The clip is just the screen**: nothing is drawn on it. Next to it, `<slug>.json` is its **timeline** (the contract between CI and AppHub, which draws the
+captions and the highlights itself: docs/ui-tests.md, "The timeline of a clip"): the steps (every `action`, `note` and `system` entry between the two) with times in integer
+milliseconds from the first frame of the clip, each until the next step (the last until the end of the clip), their kind, tag and bounds as the log has them, and the size and
+length of the encoded video as ffprobe reads them. A clip over 60 s or under 4 s (padding included) is an error naming the demo and the test.
 
-The captions are written to text files and read by `drawtext` with `textfile=` and `expansion=none`, so no character of a caption
-(`: ' \\ % , [ ] ; = "`, unicode) can break the filter graph. Prints a JSON list
-`[{"demo": title, "file": "<slug>.mp4", "durationSec": float, "captions": int}]`. Exit code 3 when a demo cannot be stitched.
+Prints a JSON list `[{"demo": title, "file": "<slug>.mp4", "timeline": "<slug>.json", "durationSec": float, "steps": int}]`. Exit code 3 when a demo cannot be stitched.
 """
 
 import argparse
 import json
-import os
 import re
-import shutil
 import subprocess
 import sys
-import tempfile
-import textwrap
 import unicodedata
 from dataclasses import dataclass
 from pathlib import Path
@@ -38,35 +32,13 @@ MIN_SECONDS = 4.0
 MAX_SECONDS = 60.0
 WIDTH = 720
 FPS = 30
-BAR_HEIGHT = 112      # px, the black bar under the video: always this high, two lines of text at BAR_FONT_SIZE with room around them
-BAR_FONT_SIZE = 28
-BAR_MARGIN = 24       # px, left of the text; the first line starts BAR_MARGIN below the top of the bar
-BAR_LINE_SPACING = 6
-BAR_LINE_CHARS = 34   # characters of a line: the widest letters of DejaVu Sans at BAR_FONT_SIZE still fit in WIDTH - 2 * BAR_MARGIN
-BAR_LINES = 2
-CAPTION_KINDS = ("action", "note", "system")
-FONT_ENV = "DEMO_FONT"
-FONT_CANDIDATES = (
-    "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
-    "/usr/share/fonts/dejavu/DejaVuSans.ttf",
-    "/usr/share/fonts/TTF/DejaVuSans.ttf",
-    "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",
-    "/usr/share/fonts/truetype/freefont/FreeSans.ttf",
-    "/Library/Fonts/Arial.ttf",
-)
+STEP_KINDS = ("action", "note", "system")
+TIMELINE_VERSION = 1
 EXIT_STITCH_FAILED = 3
 
 
 class StitchError(Exception):
-    """A demo cannot be stitched (too short, too long, no font, ffmpeg failed): the message names the demo."""
-
-
-@dataclass
-class Caption:
-    kind: str
-    text: str
-    start: float  # seconds in the clip
-    end: float
+    """A demo cannot be stitched (too short, too long, ffmpeg failed): the message names the demo."""
 
 
 @dataclass
@@ -74,7 +46,7 @@ class Demo:
     title: str
     start_ms: int
     stop_ms: int
-    entries: list  # the caption entries (dicts of the log) between demoStart and demoStop
+    entries: list  # the step entries (dicts of the log) between demoStart and demoStop
 
 
 def parse_log(path):
@@ -103,7 +75,7 @@ def test_name(entries, fallback):
 
 
 def demos_in(entries):
-    """The demos of the log, each with the caption entries between its demoStart and demoStop. A demo that is never stopped
+    """The demos of the log, each with the step entries between its demoStart and demoStop. A demo that is never stopped
     (the test failed in it) has no clip and is left out."""
     demos = []
     current = None
@@ -117,7 +89,7 @@ def demos_in(entries):
             current.stop_ms = int(entry["epochMs"])
             demos.append(current)
             current = None
-        elif current is not None and kind in CAPTION_KINDS:
+        elif current is not None and kind in STEP_KINDS:
             current.entries.append(entry)
     if current is not None:
         print(f"::warning::Demo '{current.title}' was never stopped, no clip.", flush=True)
@@ -142,30 +114,9 @@ def unique_slugs(titles):
 
 
 def one_line(text):
-    """The caption as it is drawn: one line (a newline or a tab becomes a space), without control characters."""
+    """The caption as it is shown: one line (a newline or a tab becomes a space), without control characters."""
     text = re.sub(r"\s+", " ", text)
     return "".join(c for c in text if unicodedata.category(c) != "Cc").strip()
-
-
-def find_font(env=None, candidates=FONT_CANDIDATES, which=shutil.which, run=subprocess.run):
-    """A font file for drawtext: $DEMO_FONT, then `fc-match`, then the usual paths. Raises StitchError when there is none."""
-    env = os.environ if env is None else env
-    wanted = env.get(FONT_ENV)
-    if wanted:
-        if Path(wanted).is_file():
-            return wanted
-        raise StitchError(f"The font of {FONT_ENV} does not exist: {wanted}")
-    if which("fc-match"):
-        try:
-            result = run(["fc-match", "-f", "%{file}", "DejaVu Sans:style=Book"], capture_output=True, text=True, timeout=20)
-            if result.returncode == 0 and Path(result.stdout.strip()).is_file():
-                return result.stdout.strip()
-        except (OSError, subprocess.SubprocessError):
-            pass
-    for candidate in candidates:
-        if Path(candidate).is_file():
-            return candidate
-    raise StitchError(f"No font found for the captions. Install one (`sudo apt-get install fonts-dejavu-core`) or set {FONT_ENV} to a .ttf file.")
 
 
 def probe_seconds(video):
@@ -185,59 +136,64 @@ def clip_window(demo, record_start_ms, recording_seconds, padding=PADDING_SECOND
     return start, end
 
 
-def captions_of(demo, record_start_ms, clip_start, clip_end):
-    """The captions of a demo with their times in the clip: from the entry's own time to the next entry, the last to demoStop."""
-    captions = []
+def bounds_of(entry):
+    """The `bounds` of a log entry as fractions of the display clamped to 0..1, or None when it has none (or not four numbers)."""
+    raw = entry.get("bounds")
+    if not isinstance(raw, dict):
+        return None
+    values = {}
+    for key in ("left", "top", "right", "bottom"):
+        value = raw.get(key)
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            return None
+        values[key] = round(min(1.0, max(0.0, float(value))), 4)
+    return values
+
+
+def steps_of(demo, record_start_ms, clip_start_ms, duration_ms):
+    """The steps of a demo for its timeline: times in ms from the first frame of the clip, each step until the next one and the last until the end of
+    the clip, clamped to the clip. An entry with no caption text is no step; a step that would last no time is dropped. `kind` is the kind the log gives
+    an `action` (tap, longPress, ...; `action` for a log of an older library), `system` or `note`; `tag` and `bounds` only when the entry has them."""
     entries = [e for e in demo.entries if one_line(str(e.get("caption", "")))]
-    stop = (demo.stop_ms - record_start_ms) / 1000 - clip_start
+    starts = [min(duration_ms, max(0, int(e["epochMs"]) - record_start_ms - clip_start_ms)) for e in entries]
+    steps = []
     for index, entry in enumerate(entries):
-        start = (int(entry["epochMs"]) - record_start_ms) / 1000 - clip_start
-        end = (int(entries[index + 1]["epochMs"]) - record_start_ms) / 1000 - clip_start if index + 1 < len(entries) else stop
-        start, end = max(0.0, start), min(clip_end - clip_start, end)
-        if end > start:
-            captions.append(Caption(entry["kind"], one_line(str(entry["caption"])), start, end))
-    return captions
+        end = starts[index + 1] if index + 1 < len(entries) else duration_ms
+        if end <= starts[index]:
+            continue
+        kind = entry["kind"] if entry["kind"] != "action" else (entry.get("action") or "action")
+        step = {"startMs": starts[index], "endMs": end, "kind": str(kind), "caption": one_line(str(entry["caption"]))}
+        if entry.get("tag"):
+            step["tag"] = str(entry["tag"])
+        bounds = bounds_of(entry)
+        if bounds:
+            step["bounds"] = bounds
+        steps.append(step)
+    return steps
 
 
-def write_caption_files(captions, folder):
-    """Writes the text of each step (numbered from 1, in the lines of the bar) to its own file (no trailing newline), returns the paths."""
-    paths = []
-    for index, caption in enumerate(captions):
-        path = Path(folder) / f"caption_{index}.txt"
-        path.write_text(bar_text(index + 1, caption.text), encoding="utf-8")
-        paths.append(path)
-    return paths
+def probe_video(video):
+    """(width, height, duration in ms) of an encoded clip, by ffprobe."""
+    result = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height:format=duration", "-of", "json", str(video)],
+                            capture_output=True, text=True)
+    try:
+        data = json.loads(result.stdout)
+        stream = data["streams"][0]
+        return int(stream["width"]), int(stream["height"]), round(float(data["format"]["duration"]) * 1000)
+    except (ValueError, KeyError, IndexError):
+        raise StitchError(f"ffprobe cannot read {video}: {result.stderr.strip()[:300]}")
 
 
-def quote(value):
-    """A filtergraph option value in single quotes (a `'` inside is closed, escaped and opened again)."""
-    return "'" + str(value).replace("'", "'\\''") + "'"
+def timeline_of(test, demo, video, record_start_ms, clip_start):
+    """The timeline (docs/ui-tests.md) of the encoded clip `video`, which starts at `clip_start` s of the recording."""
+    width, height, duration_ms = probe_video(video)
+    steps = steps_of(demo, record_start_ms, round(clip_start * 1000), duration_ms)
+    return {"version": TIMELINE_VERSION, "test": test, "demo": demo.title, "video": {"width": width, "height": height, "durationMs": duration_ms}, "steps": steps}
 
 
-def bar_text(number, text):
-    """The text of a step in the bar: `N. text`, in lines of at most BAR_LINE_CHARS characters, at most BAR_LINES of them (the end of a longer
-    one is cut with `...`). Never longer than the bar holds, whatever the caption says."""
-    lines = textwrap.wrap(f"{number}. {text}", width=BAR_LINE_CHARS, break_long_words=True, break_on_hyphens=False) or [f"{number}."]
-    if len(lines) > BAR_LINES:
-        lines = lines[:BAR_LINES]
-        lines[-1] = lines[-1][:BAR_LINE_CHARS - 3].rstrip() + "..."
-    return "\n".join(lines)
-
-
-def drawtext(caption, path, font):
-    """The drawtext filter of one step: white, left aligned in the bar below the video, reads the text from the file (no `%` expansion), shown only
-    between its times. It is made after the `pad` of build_filter, so `h` is the height of the video and the bar."""
-    return (f"drawtext=fontfile={quote(font)}:textfile={quote(path)}:expansion=none:fontsize={BAR_FONT_SIZE}:line_spacing={BAR_LINE_SPACING}"
-            f":fontcolor=white:x={BAR_MARGIN}:y={quote(f'h-{BAR_HEIGHT}+{BAR_MARGIN}')}"
-            f":enable={quote(f'between(t,{caption.start:.3f},{caption.end:.3f})')}")
-
-
-def build_filter(captions, paths, font, width=WIDTH, fps=FPS):
-    """The video filter: constant frame rate, scaled to the width (an even height), a black bar of BAR_HEIGHT added below, then one drawtext per
-    step. The bar is there with or without captions, so a clip always has the same size."""
-    parts = [f"fps={fps}", f"scale={width}:-2", f"pad=iw:ih+{BAR_HEIGHT}:0:0:black", "format=yuv420p"]
-    parts += [drawtext(c, p, font) for c, p in zip(captions, paths)]
-    return ",".join(parts)
+def build_filter(width=WIDTH, fps=FPS):
+    """The video filter: constant frame rate and the width (an even height). The clip is just the screen."""
+    return f"fps={fps},scale={width}:-2,format=yuv420p"
 
 
 def encode_command(video, start, duration, filter_graph, out, fps=FPS):
@@ -248,8 +204,8 @@ def encode_command(video, start, duration, filter_graph, out, fps=FPS):
             "-pix_fmt", "yuv420p", "-t", f"{duration:.3f}", "-movflags", "+faststart", str(out)]
 
 
-def stitch_one(demo, name, video, recording_seconds, record_start_ms, out, font, width, padding, burn_captions, fps=FPS):
-    """Writes the clip of one demo to `out`; returns (duration, number of captions)."""
+def stitch_one(demo, name, video, recording_seconds, record_start_ms, out, width, padding, fps=FPS):
+    """Writes the clip of one demo to `out` and its timeline next to it (`.json`); returns (duration, number of steps)."""
     start, end = clip_window(demo, record_start_ms, recording_seconds, padding)
     duration = end - start
     where = f"demo '{demo.title}' of {name}"
@@ -257,23 +213,19 @@ def stitch_one(demo, name, video, recording_seconds, record_start_ms, out, font,
         raise StitchError(f"The clip of {where} is {duration:.1f} s: a demo must last at least {MIN_SECONDS:.0f} s.")
     if duration > MAX_SECONDS:
         raise StitchError(f"The clip of {where} is {duration:.1f} s: a demo must last at most {MAX_SECONDS:.0f} s.")
-    captions = captions_of(demo, record_start_ms, start, end) if burn_captions else []
-    with tempfile.TemporaryDirectory() as folder:
-        paths = write_caption_files(captions, folder)
-        command = encode_command(video, start, duration, build_filter(captions, paths, font, width, fps), out, fps)
-        result = subprocess.run(command, capture_output=True, text=True)
+    result = subprocess.run(encode_command(video, start, duration, build_filter(width, fps), out, fps), capture_output=True, text=True)
     if result.returncode != 0:
         raise StitchError(f"ffmpeg failed for {where}: {result.stderr.strip()[-800:]}")
-    # the exact times of the steps, for the timing check of the self-test (`demo_timing.py`); not published (only mp4 files and the manifest are)
-    Path(out).with_suffix(".captions.json").write_text(json.dumps([{"text": c.text, "start": round(c.start, 3), "end": round(c.end, 3)} for c in captions]) + "\n")
-    actual = probe_seconds(out)
-    print(f"Clip window of '{demo.title}': {start:.2f} s to {end:.2f} s of the recording ({duration:.2f} s asked for, {actual:.2f} s written)", flush=True)
-    return actual, len(captions)
+    timeline = timeline_of(name, demo, out, record_start_ms, start)
+    Path(out).with_suffix(".json").write_text(json.dumps(timeline, indent=2) + "\n", encoding="utf-8")
+    actual = timeline["video"]["durationMs"] / 1000
+    print(f"Clip window of '{demo.title}': {start:.2f} s to {end:.2f} s of the recording ({duration:.2f} s asked for, {actual:.2f} s written, {len(timeline['steps'])} steps)", flush=True)
+    return actual, len(timeline["steps"])
 
 
-def stitch(video, log_path, record_start_ms, out_dir, width=WIDTH, padding=PADDING_SECONDS, titles=None, burn_captions=True):
-    """Writes `<slug>.mp4` to `out_dir` for each demo of the log (only those of `titles` when given); returns the list of
-    `{"demo", "file", "durationSec", "captions"}`. Raises StitchError, naming the demo and the test, when one cannot be made."""
+def stitch(video, log_path, record_start_ms, out_dir, width=WIDTH, padding=PADDING_SECONDS, titles=None):
+    """Writes `<slug>.mp4` and its timeline `<slug>.json` to `out_dir` for each demo of the log (only those of `titles` when given); returns the list of
+    `{"demo", "file", "timeline", "durationSec", "steps"}`. Raises StitchError, naming the demo and the test, when one cannot be made."""
     entries = parse_log(log_path)
     name = test_name(entries, Path(log_path).stem)
     demos = demos_in(entries)
@@ -281,23 +233,21 @@ def stitch(video, log_path, record_start_ms, out_dir, width=WIDTH, padding=PADDI
     wanted = [(d, s) for d, s in zip(demos, slugs) if titles is None or d.title in titles]
     if not wanted:
         return []
-    font = find_font() if burn_captions else ""
     recording_seconds = probe_seconds(video)
     Path(out_dir).mkdir(parents=True, exist_ok=True)
     clips = []
     for demo, slug in wanted:
         print(f"::group::Stitch demo '{demo.title}' of {name}", flush=True)
         try:
-            seconds, count = stitch_one(demo, name, video, recording_seconds, record_start_ms, Path(out_dir) / f"{slug}.mp4", font, width,
-                                        padding, burn_captions)
+            seconds, count = stitch_one(demo, name, video, recording_seconds, record_start_ms, Path(out_dir) / f"{slug}.mp4", width, padding)
         finally:
             print("::endgroup::", flush=True)
-        clips.append({"demo": demo.title, "file": f"{slug}.mp4", "durationSec": round(seconds, 2), "captions": count})
+        clips.append({"demo": demo.title, "file": f"{slug}.mp4", "timeline": f"{slug}.json", "durationSec": round(seconds, 2), "steps": count})
     return clips
 
 
 def main(argv):
-    parser = argparse.ArgumentParser(description="Cuts the demos of a UI test out of a screen recording and burns the captions in.")
+    parser = argparse.ArgumentParser(description="Cuts the demos of a UI test out of a screen recording and writes the timeline of each.")
     parser.add_argument("--video", required=True)
     parser.add_argument("--log", required=True)
     parser.add_argument("--record-start-ms", required=True, type=int, help="the device clock (ms since epoch) at the first frame of the video")

@@ -428,7 +428,9 @@ class RunRecordTest(unittest.TestCase):
         manifest = json.loads((test_dir / "manifest.json").read_text())
         self.assertEqual(TEST_ID, manifest["testId"])
         self.assertEqual(["Add a flag"], [c["demo"] for c in manifest["clips"]])
-        self.assertEqual(3, manifest["clips"][0]["captions"])
+        self.assertEqual(3, manifest["clips"][0]["steps"])
+        self.assertEqual("add-a-flag.json", manifest["clips"][0]["timeline"])
+        self.assertTrue((test_dir / "add-a-flag.json").is_file())
         self.assertTrue(any("am instrument" in " ".join(c) and TEST_ID in " ".join(c) for c in runner.calls))
         self.assertIn(["adb", "shell", "rm -rf /data/local/tmp/uidemo /sdcard/Android/media/*/uidemo"], runner.calls)
 
@@ -506,8 +508,8 @@ class ManifestTest(unittest.TestCase):
         manifest = u.merge_manifests(self.out, 12, "abc", "o/n")
         self.assertEqual({"version": 1, "pr": 12, "commit": "abc", "repo": "o/n"}, {k: manifest[k] for k in ("version", "pr", "commit", "repo")})
         (clip,) = manifest["clips"]
-        self.assertEqual(("FooTest.bar", "pkg.FooTest#bar", "Add a flag", "FooTest.bar/add-a-flag.mp4", 3),
-                         (clip["test"], clip["testId"], clip["demo"], clip["file"], clip["captions"]))
+        self.assertEqual(("FooTest.bar", "pkg.FooTest#bar", "Add a flag", "FooTest.bar/add-a-flag.mp4", "FooTest.bar/add-a-flag.json", 3),
+                         (clip["test"], clip["testId"], clip["demo"], clip["file"], clip["timeline"], clip["steps"]))
         self.assertEqual(manifest, json.loads((self.out / "manifest.json").read_text()))
         # merging again does not pick up the merged file itself
         self.assertEqual(1, len(u.merge_manifests(self.out, 12, "abc", "o/n")["clips"]))
@@ -519,6 +521,8 @@ class ManifestTest(unittest.TestCase):
         self.assertIn("at least 2", u.check_manifest(manifest, 2)[0])
         self.assertIn("lasts", u.check_manifest(manifest, 1, probe=lambda p: 70.0)[0])
         self.assertIn("lasts", u.check_manifest(manifest, 1, probe=lambda p: 3.0)[0])
+        (self.out / "FooTest.bar" / "add-a-flag.json").unlink()
+        self.assertIn("timeline", u.check_manifest(manifest, 1)[0])
         (self.out / "FooTest.bar" / "add-a-flag.mp4").unlink()
         self.assertIn("missing", u.check_manifest(manifest, 1)[0])
 
@@ -554,6 +558,7 @@ class PublishTest(unittest.TestCase):
         (folder / "T.t").mkdir(parents=True)
         (folder / "manifest.json").write_text("{}")
         (folder / "T.t" / "a.mp4").write_bytes(content)
+        (folder / "T.t" / "a.json").write_text("{}")  # the timeline of the clip: published with it; the manifest of the test, beside it, is not
         (folder / "T.t" / "raw").mkdir()
         (folder / "T.t" / "raw" / "rec.mp4").write_bytes(b"raw")
         (folder / "T.t" / "manifest.json").write_text("{}")
@@ -568,7 +573,7 @@ class PublishTest(unittest.TestCase):
     def test_the_orphan_branch_is_created_with_the_clips_but_not_the_raw_files(self):
         url = self.publish(5, self.clips("c5"))
         self.assertEqual("https://github.com/o/n/raw/demos/demos/5/", url)
-        self.assertEqual(["demos/5/T.t/a.mp4", "demos/5/manifest.json"], self.tree())
+        self.assertEqual(["demos/5/T.t/a.json", "demos/5/T.t/a.mp4", "demos/5/manifest.json"], self.tree())
         self.assertEqual("1", git("rev-list", "--count", "demos", cwd=self.bare).strip())
         self.assertIn("github-actions[bot]", git("log", "-1", "--format=%an", "demos", cwd=self.bare))
 
@@ -577,8 +582,9 @@ class PublishTest(unittest.TestCase):
         self.publish(6, self.clips("c6"))
         old = self.clips("c5b", b"two")
         (old / "T.t" / "a.mp4").rename(old / "T.t" / "b.mp4")
+        (old / "T.t" / "a.json").rename(old / "T.t" / "b.json")
         self.publish(5, old)
-        self.assertEqual(["demos/5/T.t/b.mp4", "demos/5/manifest.json", "demos/6/T.t/a.mp4", "demos/6/manifest.json"], self.tree())
+        self.assertEqual(["demos/5/T.t/b.json", "demos/5/T.t/b.mp4", "demos/5/manifest.json", "demos/6/T.t/a.json", "demos/6/T.t/a.mp4", "demos/6/manifest.json"], self.tree())
         self.assertEqual("3", git("rev-list", "--count", "demos", cwd=self.bare).strip())
 
     def test_publishing_the_same_again_makes_no_commit(self):
@@ -590,7 +596,7 @@ class PublishTest(unittest.TestCase):
         self.publish(5, self.clips("c5"))
         self.publish(6, self.clips("c6"))
         self.assertTrue(dp.unpublish(drun.Runner(), "o/n", 5, "tok", self.url))
-        self.assertEqual(["demos/6/T.t/a.mp4", "demos/6/manifest.json"], self.tree())
+        self.assertEqual(["demos/6/T.t/a.json", "demos/6/T.t/a.mp4", "demos/6/manifest.json"], self.tree())
         self.assertFalse(dp.unpublish(drun.Runner(), "o/n", 5, "tok", self.url))
 
     def test_unpublish_without_a_branch_does_nothing(self):

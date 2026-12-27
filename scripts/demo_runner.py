@@ -90,7 +90,7 @@ class Adb:
             return int(text)
         seconds = self.shell("date +%s").stdout.strip()
         if re.fullmatch(r"\d{10}", seconds):
-            print(f"::warning::The device cannot print milliseconds (got '{text}'): the captions can be off by up to a second.", flush=True)
+            print(f"::warning::The device cannot print milliseconds (got '{text}'): the steps of the timeline can be off by up to a second.", flush=True)
             return int(seconds) * 1000
         print(f"::warning::The device clock cannot be read (got '{text}' / '{seconds}'): using the clock of the runner.", flush=True)
         return host_clock_ms

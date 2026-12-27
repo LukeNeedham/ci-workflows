@@ -8,7 +8,7 @@ import org.junit.runners.model.Statement
 internal class UiTestSession(private val log: UiLog, private val files: UiTestFiles, private val shell: EmulatorShell) : TestRule {
     override fun apply(base: Statement, description: Description): Statement = object : Statement() {
         override fun evaluate() {
-            log.begin(files.testName)
+            log.begin(files.testName, shell.device.displayWidth, shell.device.displayHeight)
             try {
                 base.evaluate()
             } finally {

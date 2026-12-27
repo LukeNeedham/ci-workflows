@@ -3,6 +3,8 @@ package com.lukeneedham.common.uitest
 import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.junit4.ComposeTestRule
+import androidx.compose.ui.test.onNodeWithTag
+import com.lukeneedham.common.uitag.StaticTag
 import kotlin.time.Duration
 
 /**
@@ -15,15 +17,54 @@ internal class UiDriver(
     val shell: EmulatorShell,
     private val back: () -> Unit,
     private val flash: () -> Long? = { null },
+    private val windowOrigin: () -> Pair<Int, Int> = { 0 to 0 },
 ) {
     private val demoTitles = mutableSetOf<String>()
     private var inDemo = false
 
-    fun action(caption: String, block: () -> Unit) {
-        log.action(caption)
+    /** An action about no component of the app (back), or about a tag that is not looked up (it is gone): logged before it is done. */
+    fun action(caption: String, kind: String, tag: String? = null, block: () -> Unit) {
+        log.action(caption, kind, tag)
         attempt(caption, block)
         settle()
     }
+
+    /**
+     * An action about a component: the time of its log entry is when it was taken, but the entry is written once its node is there, because that is when its
+     * bounds are known (the block calls `found` with them, after waiting for the node); when the node never comes, it is written without them.
+     */
+    fun componentAction(caption: String, kind: String, tag: String?, block: (found: (ScreenBounds?) -> Unit) -> Unit) {
+        val takenAt = log.now()
+        var written = false
+        val write: (ScreenBounds?) -> Unit = { bounds ->
+            if (!written) {
+                written = true
+                log.action(caption, kind, tag, bounds, takenAt)
+            }
+        }
+        try {
+            attempt(caption) { block(write) }
+        } finally {
+            write(null)
+        }
+        settle()
+    }
+
+    /** The bounds of the node with [tag] on the display, or null when it cannot be read. */
+    fun locate(tag: StaticTag): ScreenBounds? = runCatching {
+        val window = rule.onNodeWithTag(tag.value).fetchSemanticsNode().boundsInWindow
+        val (originX, originY) = windowOrigin()
+        screenBounds(
+            Math.round(window.left) + originX,
+            Math.round(window.top) + originY,
+            Math.round(window.right) + originX,
+            Math.round(window.bottom) + originY,
+        )
+    }.getOrNull()
+
+    /** Pixels of the display to fractions of it. */
+    fun screenBounds(left: Int, top: Int, right: Int, bottom: Int): ScreenBounds? =
+        ScreenBounds.of(left, top, right, bottom, shell.device.displayWidth, shell.device.displayHeight)
 
     fun system(caption: String, block: () -> Unit) {
         log.system(caption)

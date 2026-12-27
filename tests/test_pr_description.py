@@ -335,7 +335,8 @@ class DemosTest(unittest.TestCase):
     """The block about the demo videos, made from the manifest CI published on the `demos` branch of the app."""
     SHA7 = "a" * 40
     CLIP = {"test": "SampleFlowTest.favouriteAFruitAndFindItAgain", "testId": "x.SampleFlowTest#favouriteAFruitAndFindItAgain",
-            "demo": "Favourite a fruit", "file": "SampleFlowTest.favouriteAFruitAndFindItAgain/favourite-a-fruit.mp4", "durationSec": 12.4, "captions": 5}
+            "demo": "Favourite a fruit", "file": "SampleFlowTest.favouriteAFruitAndFindItAgain/favourite-a-fruit.mp4", "durationSec": 12.4, "steps": 5,
+            "timeline": "SampleFlowTest.favouriteAFruitAndFindItAgain/favourite-a-fruit.json"}
 
     def manifest(self, commit=None, clips=None, pr=5):
         return {"version": 1, "pr": pr, "commit": commit or self.SHA7, "repo": "o/r", "clips": [self.CLIP] if clips is None else clips}
@@ -356,7 +357,18 @@ class DemosTest(unittest.TestCase):
         data = json.loads(line[len("<!-- demos-data: "):-len(" -->")])
         self.assertEqual({"version": 1, "pr": 5, "commit": self.SHA7, "clips": [
             {"test": self.CLIP["test"], "demo": "Favourite a fruit", "durationSec": 12.4,
-             "url": "https://github.com/o/r/raw/demos/demos/5/" + self.CLIP["file"]}]}, data)
+             "url": "https://github.com/o/r/raw/demos/demos/5/" + self.CLIP["file"],
+             "timeline": "https://github.com/o/r/raw/demos/demos/5/SampleFlowTest.favouriteAFruitAndFindItAgain/favourite-a-fruit.json"}]}, data)
+
+    def test_a_clip_of_a_manifest_without_timelines_has_no_timeline_key(self):
+        clip = {k: v for k, v in self.CLIP.items() if k != "timeline"}
+        text = p.demos_section("o/r", "5", self.SHA7, self.manifest(clips=[clip]))
+        line = next(l for l in text.splitlines() if l.startswith("<!-- demos-data: "))
+        self.assertNotIn("timeline", json.loads(line[len("<!-- demos-data: "):-len(" -->")])["clips"][0])
+
+    def test_the_visible_block_does_not_link_the_timeline(self):
+        visible = p.demos_section("o/r", "5", self.SHA7, self.manifest()).split("<!-- demos-data:")[0]
+        self.assertNotIn(".json", visible)
 
     def test_a_commit_that_is_not_the_head_says_the_video_may_be_out_of_date(self):
         text = p.demos_section("o/r", "5", "b" * 40, self.manifest())

@@ -1,6 +1,6 @@
 """Publishes the clips of a PR to the branch `demos` of the app repo, and removes them when the PR closes.
 
-    publish(runner, repo, pr, directory, token)     # demos/<pr>/ of the branch is replaced by the manifest.json and the mp4 files of `directory`
+    publish(runner, repo, pr, directory, token)     # demos/<pr>/ of the branch is replaced by the manifest.json, the mp4 files and their timelines (`.json` next to each mp4) of `directory`
     unpublish(runner, repo, pr, token)              # demos/<pr>/ is removed (nothing happens when the branch or the folder is missing)
 
 The branch is an orphan branch: it shares no history with `main`, so no clip ever ends up in the history of the app's code. It is
@@ -16,7 +16,7 @@ from pathlib import Path
 BRANCH = "demos"
 ATTEMPTS = 5
 IDENTITY = ["-c", "user.name=github-actions[bot]", "-c", "user.email=41898282+github-actions[bot]@users.noreply.github.com"]
-PUBLISHED_SUFFIXES = (".mp4",)
+PUBLISHED_SUFFIXES = (".mp4",)  # and the timeline of each: the .json beside an mp4 of the same name
 
 
 class PublishError(Exception):
@@ -70,10 +70,14 @@ class Clone:
 
 
 def files_to_publish(directory):
-    """The manifest.json at the top and the mp4 files outside of `raw` folders: what a viewer needs, no logs, no recordings."""
+    """The manifest.json at the top, the mp4 files outside of `raw` folders and the timeline `.json` beside each: what a viewer needs, no logs, no recordings."""
     directory = Path(directory)
     found = [directory / "manifest.json"] if (directory / "manifest.json").is_file() else []
-    found += sorted(p for p in directory.rglob("*") if p.suffix in PUBLISHED_SUFFIXES and "raw" not in p.relative_to(directory).parts)
+    clips = sorted(p for p in directory.rglob("*") if p.suffix in PUBLISHED_SUFFIXES and "raw" not in p.relative_to(directory).parts)
+    for clip in clips:
+        found.append(clip)
+        if clip.with_suffix(".json").is_file():
+            found.append(clip.with_suffix(".json"))
     return found
 
 
