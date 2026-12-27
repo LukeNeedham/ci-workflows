@@ -79,6 +79,12 @@ CI releases it as a `major` ([library-auto-release.md](library-auto-release.md))
   every app's imports, so it is done once, on purpose, not as a side effect of another change.
 - Before a PR that touches `common/` is opened, ask whether each new declaration has to be public. The **Library API** check of the PR shows the release the merge will make; a `major` that nobody meant is a declaration that should have been `internal`.
 
+## Trying a change before it is released
+
+You cannot build an app from a library PR, and you do not have to. Every PR that changes `common/` or `common-uitest/` publishes a pre-release and opens a **draft PR in the guinea-pig app** (Bar), which builds it: unit tests, the APK, every preview and the demos of its UI tests, in AppHub
+([library-prereleases.md](library-prereleases.md)). A Claude session on the library PR **follows that draft by itself** ([`library-preview-fix`](../.claude/skills/library-preview-fix/SKILL.md)): it waits for the sticky comment on the PR, attaches the app, watches the draft until its CI has finished, checks that
+it is green and that the previews and demos show what the change should do, and fixes the app on the draft's branch when it is red. That is how a library change is tested; the PR here shows no app change on purpose.
+
 ## Releasing
 
 **A merge to `main` that changes the library is released by CI**, with the kind worked out from the public API ([library-auto-release.md](library-auto-release.md)). To release by hand instead, run **Library Release** (Actions tab) and choose `patch`, `minor` or `major` ([semver](bump-common.md#versions)). It

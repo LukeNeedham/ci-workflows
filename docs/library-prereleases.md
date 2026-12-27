@@ -31,6 +31,13 @@ closing. A change to docs only does not start it. On each push:
 
 A newer push of the same PR cancels the run that is still going (one run per library PR).
 
+## The session that works on the library PR follows the draft by itself
+
+A Claude session that changes `common/` or `common-uitest/` does not worry that it cannot build an app: `CLAUDE.md` of this repo tells it that the draft PR is its test, and to follow it **without being asked**
+([`library-preview-fix`](../.claude/skills/library-preview-fix/SKILL.md)). After it opens the library PR it waits for the sticky comment, pastes the AppHub link, attaches the app (the user approves `add_repo` with push access),
+subscribes to the draft, and when the app's CI has finished it checks **the build, the unit tests, the previews and the demos** (the description of the draft PR holds the preview comparison and the demo links, [previews.md](previews.md)). It reports the outcome in its closing message: green with what it looked at,
+or red with the fix it pushed. A session with no way to attach the app (the user refused, or the draft is not there) says so instead of calling the change tested.
+
 ## When the build of the draft PR is red
 
 The app has to adapt to the change: the library PR is a breaking change for it, or the preview found a bug. If a Claude session is working on the library PR, it follows
