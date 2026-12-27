@@ -1,0 +1,8 @@
+{
+  "type": "llm",
+  "session": "https://claude.ai/code/session_011Hqj27EnWCEsVxYe1jija1",
+  "description": "A throwaway PR that only adds a comment under `common/`, to test the pre-release flow end to end. Never merge it: close it.",
+  "testing": [
+    "Nothing to test by hand: this PR is closed after the pre-release flow has been checked."
+  ]
+}
