@@ -19,7 +19,8 @@ at the end you can `ssh` in from the phone and run `claude`.
   Assistant, Docker or `sudo`.
 - No port is opened on the router. Everything goes through Tailscale.
 - If memory or reliability becomes a problem, move only the Claude part to another machine (an old laptop, a small
-  rented server). Nothing below ties Claude to the Pi.
+  rented server). Nothing below ties Claude to the Pi: [the laptop option](#option-an-old-laptop-as-the-claude-host)
+  at the end of this page is that move, and the better layout (Home Assistant on the Pi, Claude on the laptop).
 
 ## What you need
 
@@ -173,6 +174,83 @@ As `claude`, inside a repository:
 Home Assistant can create backups itself (Settings → System → Backups), which land in
 `/opt/homeassistant/config/backups`. Copy that folder **off the Pi** regularly (to a cloud drive, another computer,
 or a second disk): one SSD is one disk. The Claude user holds nothing that cannot be recreated.
+
+## Option: an old laptop as the Claude host
+
+A second machine for the Claude part keeps the agent away from Home Assistant: a crash, a runaway session or a
+prompt-injection mistake cannot take the house down. An old x86 laptop is a good fit, because the work is light
+(the model runs in the cloud, CI builds the apps) and x86 has no "does it run on ARM" doubt. Example this was
+written for: an Acer Aspire V15 (V3-574), Core i7-5557U (2 cores / 4 threads), **16 GB RAM**, 1 TB hard disk,
+Ethernet. With 16 GB, several sessions fit, which the 4 GB Pi cannot promise.
+
+**Layout:** the laptop runs Claude Code and (later) the AppHub relay; the Pi keeps Home Assistant alone.
+The steps below replace steps 1-3 for the laptop; **steps 4 and 6-9 are the same** (the laptop is on Ubuntu, so the
+`apt` commands apply; it needs no Docker and no Home Assistant). Step 5 stays on the Pi.
+
+### L1. Back everything up first
+
+Installing Linux **erases the drive**. Copy what you want to keep to a drive that is **not** the one you will install
+on (so not the SSD if that is the install target): the user folders (`Documents`, `Pictures`, `Music`, `Videos`,
+`Desktop`, `Downloads`), programs' own data (for example a music player's library and playlists, map files),
+browser bookmarks and saved passwords (export them), local email, licence keys, SSH keys and any other drive.
+Then **verify the copy by checksums, not by eye**: list every file with a hash on the laptop and on the copy and
+compare the two lists. Claude Code can write and run that comparison, but keep it read-only and tell it to read
+names, sizes and hashes only: what it reads goes to Anthropic's cloud, so it must not open personal documents.
+Fix what is missing and compare again until nothing differs. Only then wipe the laptop.
+
+### L2. Install Ubuntu Server
+
+Ubuntu Server 24.04 LTS (amd64), no desktop: less RAM and heat, security updates for years, and every command of this
+page is documented for it. (Debian 12 is the close second.)
+
+1. On another computer, write the Ubuntu Server image to a USB stick (Raspberry Pi Imager, Rufus or balenaEtcher).
+2. Boot the laptop from it (the boot-menu key differs by model; often F12 or Esc) with a screen and keyboard
+   connected **for this one install**. Choose the drive to install on (see L3), tick **Install OpenSSH server** and
+   import your SSH key (the installer can fetch it from GitHub). Give it a hostname.
+3. Connect Ethernet, **reserve its address** in the router, remove the USB stick, reboot. From then on it is headless:
+   `ssh <user>@<hostname>`.
+
+### L3. Where it boots from
+
+A spinning hard disk makes everything slow, hot, noisy and is the part most likely to fail. Install to an **SSD**: either
+a cheap internal SATA SSD (a simple swap on most laptops of this age) or an external USB 3 SSD. Do not install onto the
+drive that holds your backup.
+
+### L4. Closed lid, no sleep
+
+```bash
+sudo mkdir -p /etc/systemd/logind.conf.d
+printf '[Login]\nHandleLidSwitch=ignore\nHandleLidSwitchExternalPower=ignore\nHandleLidSwitchDocked=ignore\n' \
+  | sudo tee /etc/systemd/logind.conf.d/lid.conf
+sudo systemctl mask sleep.target suspend.target hibernate.target hybrid-sleep.target
+sudo systemctl restart systemd-logind
+```
+
+Test it: close the lid and `ssh` in from another device. The screen needs no setting: with the lid closed it is off.
+
+### L5. Heat, for a laptop that runs 24/7
+
+- **Do less:** a headless server idles at a few percent CPU, much cooler than a desktop. Switching turbo off removes the
+  hottest spikes, and 3.1 GHz is plenty here: `echo 1 | sudo tee /sys/devices/system/cpu/intel_pstate/no_turbo`
+  (does not survive a reboot; `TLP` with `CPU_BOOST_ON_AC=0` makes it permanent).
+- **Watch it:** `sudo apt install lm-sensors`, then `sensors`. Idle temperatures of about 40-55 °C are fine; sustained
+  80 °C or more means cleaning or a lower cap.
+- **Clean it:** an old laptop is usually full of dust. Blow out the fan and fins with compressed air (hold the fan still),
+  and renew the dried CPU thermal paste if it is still hot.
+- **Airflow:** a hard surface, never a bed or sofa; raise the back or stand it on edge without blocking the vents; away
+  from walls and the router. If the hot air leaves through the keyboard area, or it still runs hot closed, leave the lid
+  open at about 90 degrees (the screen still turns off).
+- **Battery:** a battery kept at 100% and warm ages fast, and a swollen one is a fire risk. If it is weak or bulging, take
+  it out and run on mains; otherwise it works as a small UPS.
+- **Noise:** a whirr from an old laptop is the fan or the disk. Loud clicking or grinding from the disk means back up
+  now and replace it.
+
+### L6. Then continue
+
+Do steps 4 (Tailscale), 6 (the `claude` user), 7 (GitHub token), 8 (work folder and rules) and 9 (checks) on the
+laptop. In step 9 the memory test should show far more headroom than on the Pi: write the numbers here.
+
+Power use is higher than the Pi's: roughly 8-15 W idle with the screen off (an estimate), so about 70-130 kWh a year.
 
 ## When something is wrong
 
