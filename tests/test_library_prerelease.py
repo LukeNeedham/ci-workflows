@@ -327,11 +327,12 @@ class LibraryPreviewField(unittest.TestCase):
         self.assertIn("libraryPreview", automerge.skip_reason(pr, "o/r", data))
         self.assertIsNone(automerge.skip_reason(pr, "o/r", {"automerge": True}))
 
-    def test_the_description_has_the_banner_and_the_data_for_apphub(self):
+    def test_the_description_has_the_banner_and_no_hidden_data(self):
         import pr_description as d
         base = {"type": "ci", "description": "x", "automerge": False}
         text = d.render("o/r", 5, "bar", base | {"libraryPreview": True}, None, None)
-        self.assertIn("<!-- library-preview-data: true -->", text)
+        self.assertIn("<!-- library-preview -->", text)
+        self.assertNotIn("library-preview-data", text)  # AppHub reads the field from the pr.json of the branch
         self.assertIn("never merged", text)
         self.assertNotIn("library-preview", d.render("o/r", 5, "bar", base, None, None))
 
