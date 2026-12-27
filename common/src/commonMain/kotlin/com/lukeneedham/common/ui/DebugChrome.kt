@@ -102,7 +102,8 @@ private fun DebugBar(topInsets: WindowInsets, onNotesClick: (() -> Unit)?) {
                 modifier = Modifier.weight(1f),
                 color = theme.onPrimary,
                 fontWeight = FontWeight.Medium,
-                maxLines = 1,
+                // Two lines fit in the bar (2 x 14sp x 1.4); the text starts at the left and is centred vertically by the row
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
             if (onNotesClick != null) NotesIconButton(onClick = onNotesClick)
