@@ -41,18 +41,24 @@ class AppIcon(unittest.TestCase):
         message = app_icon.check(PUSH, self.dir)
         self.assertIn("foreground and background", message)
         self.assertIn("ic_launcher_background", message)
+        self.assertIn("ic_launcher_foreground", message)
+        self.assertNotIn("Change only that", message)
         self.assertIn("app-icon.png", message)
 
     def test_a_copy_of_the_template_with_other_formatting_and_no_comment_is_still_the_template(self):
         reformatted = "\n".join(line.strip() for line in self.foreground.splitlines() if "<!--" not in line and "is rendered from" not in line)
         self.icon(reformatted, OWN_COLORS)
         self.assertIn("foreground is", app_icon.check(PUSH, self.dir))
+        self.assertNotIn("ic_launcher_background", app_icon.check(PUSH, self.dir))
+        self.assertIn("Change only that: the background already passes", app_icon.check(PUSH, self.dir))
 
     def test_a_new_foreground_on_the_templates_background_is_blocked_for_the_background(self):
         self.icon(DUMBBELL, self.colors)
         message = app_icon.check(PUSH, self.dir)
         self.assertIn("background is", message)
         self.assertNotIn("foreground is", message)
+        self.assertNotIn("ic_launcher_foreground", message)
+        self.assertIn("Change only that: the foreground already passes", message)
 
     def test_the_templates_foreground_on_a_new_background_is_blocked_for_the_foreground(self):
         self.icon(self.foreground, OWN_COLORS)
