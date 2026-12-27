@@ -28,8 +28,15 @@ The instruction is advice, so it is also enforced: the `check_app_icon.py` hook 
 `git push` while the app's launcher icon is still the template's. What the template's icon is is **written nowhere in the check**: the sync copies the template's own
 files (`ic_launcher_foreground.xml.tmpl` and `values/colors.xml.tmpl` under `templates/`, for the app's stack) into `.claude/icon-template/` of the app, and the hook compares
 the app's `ic_launcher_foreground.xml` (ignoring comments and whitespace) and its `ic_launcher_background` colour with those copies. The foreground and the background are
-compared separately, so an app that replaced only one of them is still told which one is left. Changing the template changes the check at the next sync. With no copies
+compared separately, so an app that replaced only one of them is still told which one is left, **and only that one**: the message names the part that fails and asks for the minimal fix. Changing the template changes the check at the next sync. With no copies
 (an app that was not synced yet) or no launcher icon files, nothing is blocked. It is a hook only, with no CI job: a PR that does not come from a Claude Code session is not stopped.
+
+### When the check fails: make the minimal fix
+
+The two parts are checked separately, so fix **only the part that fails**. If the background colour is still the template's but the foreground passes, change only the
+`ic_launcher_background` colour and leave the foreground as it is; if the foreground is still the diamond but the background passes, replace only the foreground vector.
+Redesigning a part that already passes is outside the task, and it changes the app's icon for no reason. Both are replaced only when both fail (a new app). When the
+owner names the colour or the design to use, use exactly that, and do not work around the hook.
 
 ## The AppHub icon in the library
 
