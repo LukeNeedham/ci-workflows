@@ -96,6 +96,15 @@ class CatalogRulesTest(unittest.TestCase):
         self.assertEqual(2, len(found))
         self.assertTrue(found[0].startswith("app/build.gradle.kts:2 no-inline-dependency"))
 
+    def test_a_bom_or_a_versionless_coordinate_as_a_string_fails_but_platform_of_the_catalog_passes(self):
+        build = ('dependencies {\n    implementation(platform("io.insert-koin:koin-bom:4.0.0"))\n    implementation(enforcedPlatform("a:b:1"))\n'
+                 '    implementation("io.insert-koin:koin-android")\n    implementation(platform(libs.koin.bom))\n    implementation(libs.koin.android)\n}\n')
+        self.assertEqual([2, 3, 4], [int(m.split(":")[1].split()[0]) for m in messages(with_files(app__build_dot_gradle_dot_kts=build))])
+
+    def test_a_plugin_with_an_inline_version_fails(self):
+        build = 'plugins {\n    id("com.google.gms.google-services") version "4.4.0" apply false\n}\n'
+        self.assertEqual(["no-inline-plugin"], rules(with_files(build_dot_gradle_dot_kts=build)))
+
     def test_a_string_with_a_template_or_without_a_colon_is_not_a_coordinate(self):
         build = 'dependencies {\n    implementation(project(":x"))\n    implementation("${libs.versions.koin.get()}")\n    implementation(fileTree("libs"))\n}\n'
         self.assertEqual([], rules(with_files(app__build_dot_gradle_dot_kts=build)))
