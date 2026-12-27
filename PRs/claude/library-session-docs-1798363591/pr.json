@@ -1,0 +1,8 @@
+{
+  "type": "llm",
+  "session": "https://claude.ai/code/session_011Hqj27EnWCEsVxYe1jija1",
+  "description": "Documents, for every Claude session that works on `common/` or `common-uitest/`, that it cannot and need not build an app: the auto-opened draft PR in the guinea-pig app is its test. `CLAUDE.md` (root and a new `common/CLAUDE.md`), `docs/library.md`, `docs/library-prereleases.md` and the `library-preview-fix` skill now say that the session follows the draft by itself once its PR is open: waits for the sticky comment, attaches the app, subscribes to the draft, checks that the CI is green and the previews and demos are right, fixes the app if it is red, and reports. Docs only: no `common/` API changes, so no release (the new `common/CLAUDE.md` is Markdown, which counts as notes).",
+  "testing": [
+    "Nothing to test by hand: this PR changes documentation and a skill only."
+  ]
+}

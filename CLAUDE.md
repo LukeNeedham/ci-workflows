@@ -7,6 +7,12 @@
   (`webview`), a disposable web app is [`docs/web-toy-app.md`](docs/web-toy-app.md) (`web-toy`), a real website is
   [`docs/next-js-app.md`](docs/next-js-app.md) (`next-js`). Ask which kind it is if the request does not say.
 - This repo is the shared home for the CI workflows and the `common` library. Docs live in `docs/`.
+- **Working on `common/` or `common-uitest/`: you cannot build or run an app here, and you do not need to.** Every library PR gets a pre-release and an auto-opened **draft PR in the guinea-pig app** (the entry of
+  [`apps.json`](apps.json) with `"libraryPreview": true`, Bar), whose CI builds the APK with your change, runs its tests and renders its previews and demos
+  ([`docs/library-prereleases.md`](docs/library-prereleases.md)). So do not worry that the PR here shows no app change, and never say that the change is untested for that reason: **follow that draft PR**.
+  Once your PR is open, **do this without being asked**, by reading and following
+  [`.claude/skills/library-preview-fix/SKILL.md`](.claude/skills/library-preview-fix/SKILL.md): wait for the sticky comment of *Library Pre-release* on your PR, paste its AppHub link, attach the app (`add_repo`, push: the user approves),
+  `subscribe_pr_activity` on the draft, and when its CI has finished check that it is **green**, that its **previews** and **demos** look right, and fix the app on its branch if it is red. Report the result in your closing message.
 - **A change to `common/` is released by CI when it is merged to `main`** (`library_auto_release.yml`: the kind, `major`, `minor` or `patch`, is worked out from the public API,
   [`docs/library-auto-release.md`](docs/library-auto-release.md)), and the apps are then bumped by auto-merge PRs. Do not dispatch a release for it. When you have changed `common/` for the user, say at the end, in a
   paragraph of its own, what release it will be (the **Library API** check of the PR shows it) and that the apps update themselves; if the change is one that apps must adapt to but keeps the signatures, add the line

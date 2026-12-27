@@ -1,12 +1,14 @@
 ---
 name: library-preview-fix
-description: Fixes the guinea-pig app (Bar) so that the pre-release of a library PR builds. Use in a Claude session that works on a PR of ci-workflows that changes common/ or common-uitest/, when the sticky "Pre-release" comment of the PR links a draft PR in the app, or when the user asks to check that the app builds with the library change.
+description: Tests a library change in the guinea-pig app (Bar): follows the draft PR that CI opens for every PR that changes common/ or common-uitest/, checks that its CI is green and its previews and demos are right, and fixes the app so that it builds. Use, without being asked, in every Claude session that changes common/ or common-uitest/ in ci-workflows, as soon as its PR is open; also when the sticky "Pre-release" comment of a PR links a draft PR in the app.
 ---
 
 # Making the guinea-pig app build with a library PR
 
 Every library PR gets a pre-release and a **draft PR in the guinea-pig app** (`docs/library-prereleases.md`). The app's CI builds the APK. This skill is for the Claude session that works on the library PR: if that draft is red, the
 app has to adapt to the change, and **the fix is the migration template** for every app (`update-apps-common`, step 6). If no session is running the draft just stays red; that is allowed.
+
+**You cannot build an app here, and you do not need to: the draft PR is your test.** Do not tell the user that the change is untested because the library PR shows no app change. Do this on your own once the library PR is open, and finish it before you say you are done (the draft's CI takes a while: wait for its events, never poll).
 
 ## 1. Read the sticky comment
 
@@ -32,7 +34,15 @@ Paste the **AppHub link** of the draft into the chat as `📦 [Open in AppHub](<
 
 Keep the draft PR's `PRs/common-preview/pr-<N>/pr.json` as it is (type `ci`, `"automerge": false`, `"libraryPreview": true`): it is an experiment that is never merged, and its description is generated. **Never touch `PRs/<branch>/feedback/`** unless AppHub's prompt asked for it.
 
-## 4. Report
+## 4. When the build is green, look at what it made
+
+A green build is not the end. In the description of the draft PR (the app's AppHub page, the link of the sticky comment) check:
+- **the unit tests** (`android / test`) passed, and the APK built;
+- **the previews**: the comparison with `main` lists the changed previews. Every change must be one the library change was meant to make, and a change you did not expect is a regression: open the before and after images;
+- **the demos**: the clips of the UI tests, if the app has any (Bar has none yet, so there may be none).
+Say in your report what you looked at and what you could not (the sticky comment lists what the guinea pig does not exercise).
+
+## 5. Report
 
 Tell the user, in the library PR's conversation: the version tried, whether the APK built, and **what the fix was** (the files changed on the draft branch: the migration template). Say what the guinea pig does not cover (the sticky comment lists it), so that a green build is not over-trusted.
 When the library PR is merged and it is a `major` release, give the diff of the draft branch to `update-apps-common` as the template for each app. The draft PR is closed and its branch deleted by CI when the library PR closes: copy what you need before.
