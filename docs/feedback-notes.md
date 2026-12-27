@@ -7,11 +7,15 @@ Three parts share this page as their contract:
 
 | Part | Repo | What it does |
 |---|---|---|
-| Notes UI | `common/` (this repo) | A Notes button in the debug bar, a floating bubble, select mode, screenshots, a `NotesStore` |
+| Notes UI | `common/` (this repo) | A Notes button in the debug bar that turns the bar into the note's bar, a components sheet, select mode, screenshots, a `NotesStore` |
 | Storage | AppHub | A `ContentProvider` that every debug build writes to, a database, the notes list on the PR page |
 | Sending | AppHub | Commits the selected notes to the PR branch and opens Claude with a short prompt that lists them |
 
-**Back** (Android) closes what is on top: select mode first, back to the note, and then the open bubble (the draft is kept). A collapsed chip leaves Back to the app.
+**The bar** keeps its height in every state. Writing: a text field, a components button (long press: straight to select mode), Save (only with text) and Close. Components sheet: opens from the top under the bar, lists the components with a delete icon each, and has Add component and Discard draft. Select mode: the bar says "Select component" and has a close button; once a node is tapped it shows the path (each ancestor can be tapped), the position among its siblings (`3/7`) with previous and next, parent and child buttons, and a check that adds it.
+
+**The draft** (text and components) is kept in memory while the app runs: Close and Back leave writing without losing it, and the Notes button brings it back. Only Save, or Discard draft in the sheet, empties it.
+
+**Back** (Android) goes one step out: select mode, then the sheet, then writing (the draft is kept).
 
 Debug builds only: none of it is in a release build. There is no "round": which notes are sent together is only a choice in AppHub's UI.
 

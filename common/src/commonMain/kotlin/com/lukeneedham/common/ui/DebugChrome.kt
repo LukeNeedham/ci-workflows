@@ -19,6 +19,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -35,14 +36,19 @@ import com.lukeneedham.common.notes.select.recordForNotes
 import com.lukeneedham.common.resources.Res
 import com.lukeneedham.common.notes.DefaultNotesStore
 import com.lukeneedham.common.notes.NotesStore
+import com.lukeneedham.common.notes.ui.NotesActions
+import com.lukeneedham.common.notes.ui.NotesBarContent
+import com.lukeneedham.common.notes.ui.NotesHostState
 import com.lukeneedham.common.notes.ui.NotesIconButton
+import com.lukeneedham.common.notes.ui.NotesMode
 import com.lukeneedham.common.notes.ui.NotesOverlay
+import com.lukeneedham.common.notes.ui.rememberNotesActions
 import com.lukeneedham.common.notes.ui.rememberNotesHostState
 import com.lukeneedham.common.resources.ic_apphub
 import org.jetbrains.compose.resources.painterResource
 
 /** The height of the debug bar, with the room for the system bar above it left out. */
-private val DebugBarHeight = 50.dp
+internal val DebugBarHeight = 50.dp
 
 /**
  * What [DebugRoot] puts around the app's content in a debug build. The one place that decides how the debug information
@@ -60,26 +66,29 @@ internal fun DebugChrome(content: @Composable () -> Unit) {
     val topInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top)
     val notes = rememberNotesHostState()
     val notesStore: NotesStore = DefaultNotesStore
+    val actions = rememberNotesActions(notes, notesStore)
+    // Where the bar ends: what the notes put over the app starts there, so the bar stays in reach
+    val barBottom = with(LocalDensity.current) { topInsets.getTop(this).toDp() } + DebugBarHeight
     // The capture holder wraps the whole chrome, so the notes overlay and select mode are inside it (the screenshots read it)
     ProvideNotesCapture {
         Box(Modifier.fillMaxSize()) {
             Column(Modifier.fillMaxSize()) {
-                DebugBar(topInsets, onNotesClick = if (notesStore.available) notes::toggle else null)
+                DebugBar(topInsets, notes = if (notesStore.available) notes else null, actions = actions)
                 // The bar took up the top of the screen: the content must not leave room for it a second time
                 val contentModifier = Modifier.weight(1f).fillMaxWidth().consumeWindowInsets(topInsets).recordForNotes()
-                // While a note is typed the keyboard must not resize the app: the content sees it as already taken up, and the bubble moves above it
+                // While a note is typed the keyboard must not resize the app: the content sees it as already taken up
                 Box(if (notes.consumesKeyboard) contentModifier.consumeWindowInsets(WindowInsets.ime) else contentModifier) {
                     content()
                 }
             }
-            // After the content, so it is drawn over it; it only takes touches inside the bubble
-            if (notesStore.available) NotesOverlay(notes, notesStore)
+            // After the content, so it is drawn over it; it only takes touches where it shows something
+            if (notesStore.available) NotesOverlay(notes, barBottom)
         }
     }
 }
 
 @Composable
-private fun DebugBar(topInsets: WindowInsets, onNotesClick: (() -> Unit)?) {
+private fun DebugBar(topInsets: WindowInsets, notes: NotesHostState?, actions: NotesActions) {
     val theme = LocalDebugTheme.current
     val openAppHub = rememberAppHubOpener()
     val info = remember { readPrInfo() }
@@ -88,6 +97,16 @@ private fun DebugBar(topInsets: WindowInsets, onNotesClick: (() -> Unit)?) {
         if (info != null && appId != null) appHubPrUrl(appId, info.number) else null
     }
     Box(Modifier.fillMaxWidth().hideFromSelection().background(theme.primary).windowInsetsPadding(topInsets)) {
+        if (notes != null && notes.mode != NotesMode.Normal) {
+            // The same height as always, with the note's buttons (or select mode's) in it
+            Row(
+                modifier = Modifier.fillMaxWidth().height(DebugBarHeight).padding(end = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                NotesBarContent(notes, actions)
+            }
+            return@Box
+        }
         Row(
             modifier = Modifier.fillMaxWidth().height(DebugBarHeight).padding(start = 16.dp, end = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -102,7 +121,7 @@ private fun DebugBar(topInsets: WindowInsets, onNotesClick: (() -> Unit)?) {
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
-            if (onNotesClick != null) NotesIconButton(onClick = onNotesClick)
+            if (notes != null) NotesIconButton(onClick = notes::startWriting)
             if (prUrl != null) {
                 DebugBarIconButton(
                     glyph = painterResource(Res.drawable.ic_apphub),

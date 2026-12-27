@@ -72,8 +72,8 @@ internal class SelectionTree(val root: SelectionNode) {
 
     fun nextSibling(node: SelectionNode): SelectionNode? = parent(node)?.children?.getOrNull(siblingIndex(node) + 1)
 
-    /** The names from the root to [node], outermost first. */
-    fun path(node: SelectionNode): List<String> {
+    /** The nodes from the root to [node] (included), outermost first. */
+    fun ancestorsAndSelf(node: SelectionNode): List<SelectionNode> {
         val chain = ArrayList<SelectionNode>()
         var current: SelectionNode? = node
         while (current != null) {
@@ -81,8 +81,14 @@ internal class SelectionTree(val root: SelectionNode) {
             current = parent(current)
         }
         chain.reverse()
-        return chain.map { it.displayName(isRoot = it.id == root.id) }
+        return chain
     }
+
+    /** The names from the root to [node], outermost first. */
+    fun path(node: SelectionNode): List<String> = ancestorsAndSelf(node).map { it.displayName(isRoot = it.id == root.id) }
+
+    /** How many nodes share the parent of [node], itself included; 1 for the root. */
+    fun siblingCount(node: SelectionNode): Int = parent(node)?.children?.size ?: 1
 
     /** The topmost node that has a size and contains the point (pixels of the root): the last child wins over earlier ones, a child over its parent. */
     fun hitTest(x: Int, y: Int): SelectionNode? = hit(root, x, y)
