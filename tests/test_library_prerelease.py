@@ -305,6 +305,63 @@ class GuineaPig(unittest.TestCase):
         self.assertEqual([5, 7], p.stale_branches(lambda *a: refs, "o/r", {6}))
 
 
+class LibraryPreviewField(unittest.TestCase):
+    def file(self, **extra):
+        return json.dumps({"type": "ci", "description": "x", **extra})
+
+    def test_the_file_may_say_it_and_the_result_carries_it(self):
+        from checks.pr_json import parse_file
+        data, problem = parse_file(self.file(libraryPreview=True), "b")
+        self.assertIsNone(problem)
+        self.assertTrue(data["libraryPreview"])
+        self.assertNotIn("libraryPreview", parse_file(self.file(), "b")[0])
+
+    def test_it_must_be_a_boolean_and_never_with_automerge(self):
+        from checks.pr_json import parse_file
+        self.assertIsNotNone(parse_file(self.file(libraryPreview="yes"), "b")[1])
+        self.assertIn("never merged", parse_file(self.file(libraryPreview=True, automerge=True), "b")[1])
+
+    def test_automerge_never_merges_it(self):
+        pr = {"state": "open", "head": {"repo": {"full_name": "o/r"}}}
+        data = {"automerge": True, "libraryPreview": True}
+        self.assertIn("libraryPreview", automerge.skip_reason(pr, "o/r", data))
+        self.assertIsNone(automerge.skip_reason(pr, "o/r", {"automerge": True}))
+
+    def test_the_description_has_the_banner_and_the_data_for_apphub(self):
+        import pr_description as d
+        base = {"type": "ci", "description": "x", "automerge": False}
+        text = d.render("o/r", 5, "bar", base | {"libraryPreview": True}, None, None)
+        self.assertIn("<!-- library-preview-data: true -->", text)
+        self.assertIn("never merged", text)
+        self.assertNotIn("library-preview", d.render("o/r", 5, "bar", base, None, None))
+
+    def test_the_draft_file_written_by_ci_has_it(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            from pr_description import write_ci_file
+            write_ci_file(tmp, p.branch_of(42), "d", automerge=False, library_preview=True)
+            data = json.loads((Path(tmp) / "PRs/common-preview/pr-42/pr.json").read_text())
+        self.assertIs(True, data["libraryPreview"])
+        self.assertIs(False, data["automerge"])
+
+    def test_a_branch_made_before_the_field_gets_it(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            file = Path(tmp) / "PRs/common-preview/pr-42/pr.json"
+            file.parent.mkdir(parents=True)
+            file.write_text(json.dumps({"type": "ci", "automerge": False, "description": "d"}))
+            p.mark_library_preview(tmp, p.branch_of(42))
+            self.assertIs(True, json.loads(file.read_text())["libraryPreview"])
+
+    def test_the_check_fails_a_pr_that_says_it_even_with_a_release_of_common(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            file = Path(tmp) / "PRs/common-preview/pr-1/pr.json"
+            file.parent.mkdir(parents=True)
+            file.write_text(json.dumps({"libraryPreview": True}))
+            with redirect_stdout(io.StringIO()):
+                self.assertEqual(1, common_version.check(tmp, "common-preview/pr-1"))
+            self.assertEqual(0, common_version.check(tmp, "claude/other"))
+            self.assertEqual(0, common_version.check(tmp))
+
+
 class CommonVersion(unittest.TestCase):
     def app(self, text):
         tmp = tempfile.TemporaryDirectory()

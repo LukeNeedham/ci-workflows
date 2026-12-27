@@ -8,13 +8,14 @@
 
 `update` and `close` use SYNC_TOKEN, the token that already writes to the apps (it is never widened), for the app, and GH_TOKEN for the
 sticky comment of the library PR. The branch of PR N is `common-preview/pr-N`, in the app:
-  - the first time it is made from the app's default branch with the catalog line and `PRs/<branch>/pr.json` (type ci, `"automerge": false`, an
-    experiment that is never merged), and a draft PR is opened. The description of the PR is generated from that file, never written here;
+  - the first time it is made from the app's default branch with the catalog line and `PRs/<branch>/pr.json` (type ci, `"automerge": false` and
+    `"libraryPreview": true`: an experiment that is never merged, which AppHub shows in a special way), and a draft PR is opened. The description of the PR is generated from that file, never written here;
   - after that a build only adds a commit that changes the `common =` line of `gradle/libs.versions.toml`, so the commits that a Claude session
     made on the branch to fix the app (.claude/skills/library-preview-fix) stay. Nothing is ever force-pushed.
 """
 
 import argparse
+import json
 import os
 import re
 import shutil
@@ -25,7 +26,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from bump_common import CATALOG, CATALOG_LINE, PREVIEW_BRANCH_PREFIX
 from library_release import is_prerelease
-from pr_description import write_ci_file
+from pr_description import path_of, write_ci_file
 from sync_apps import api, git, library_preview_app, load_apps
 
 MARKER = "<!-- library-preview -->"
@@ -130,6 +131,19 @@ def push_with_rebase(checkout, branch, token, attempts=3):
             git(checkout, "pull", "--quiet", "--rebase", "origin", branch, token=token)
 
 
+def mark_library_preview(checkout, branch):
+    """Makes sure that `PRs/<branch>/pr.json` of the checkout says `"libraryPreview": true`, and nothing else changes in it. A file that is not there or is no JSON is left to the `description` job."""
+    path = Path(checkout) / path_of(branch)
+    try:
+        data = json.loads(path.read_text())
+    except (OSError, ValueError):
+        return
+    if isinstance(data, dict) and data.get("libraryPreview") is not True:
+        data["libraryPreview"] = True
+        data["automerge"] = False
+        path.write_text(json.dumps(data, indent=2) + "\n")
+
+
 def update_branch(app, pr, version, token, work, call):
     """Makes or advances the branch of PR [pr] in the app. Returns the default branch of the app."""
     repo, branch = app["repo"], branch_of(pr)
@@ -142,9 +156,11 @@ def update_branch(app, pr, version, token, work, call):
     catalog = checkout / CATALOG
     old = catalog.read_text()
     new = set_catalog_version(old, version)
-    if not exists:
+    if exists:
+        mark_library_preview(checkout, branch)  # a branch made before the field existed gets it
+    else:
         git(checkout, "checkout", "--quiet", "-b", branch)
-        write_ci_file(checkout, branch, description_of(pr), automerge=False)
+        write_ci_file(checkout, branch, description_of(pr), automerge=False, library_preview=True)
     if new != old:
         catalog.write_text(new)
     git(checkout, "add", "-A")

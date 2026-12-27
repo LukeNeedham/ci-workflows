@@ -46,6 +46,8 @@ def skip_reason(pr, repo, data=None, problem=None):
         return "the branch is not in this repo"
     if problem:
         return problem
+    if data.get("libraryPreview"):
+        return "its pr.json says libraryPreview: it tries a pre-release of the library and is never merged"
     if not data["automerge"]:
         return "its pr.json does not say automerge"
     return None

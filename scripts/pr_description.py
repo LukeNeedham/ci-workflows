@@ -56,14 +56,19 @@ DEMOS_BRANCH = "demos"
 
 
 TYPE_START, TYPE_END = "<!-- pr-type -->", "<!-- /pr-type -->"
+# The PR tries a pre-release of the library and is never merged (`libraryPreview` of the file). The hidden data is what AppHub reads
+LIBRARY_PREVIEW_START, LIBRARY_PREVIEW_END = "<!-- library-preview -->", "<!-- /library-preview -->"
 
 
-def write_ci_file(checkout, branch, description, automerge=True):
+def write_ci_file(checkout, branch, description, automerge=True, library_preview=False):
     """Writes the file of a PR of CI itself (`type` ci, which the `automerge` job merges) into the checkout [checkout] of an app, and
     returns its path there. [automerge] is false for a PR that must never be merged (the draft PRs of library pre-releases)."""
     path = Path(checkout) / path_of(branch)
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps({"type": "ci", "automerge": automerge, "description": description.strip()}, indent=2) + "\n")
+    data = {"type": "ci", "automerge": automerge, "description": description.strip()}
+    if library_preview:
+        data["libraryPreview"] = True
+    path.write_text(json.dumps(data, indent=2) + "\n")
     return path_of(branch)
 
 
@@ -129,6 +134,8 @@ def render(repo, pr, app_id, data, problem, build, previews=None, screenshots=No
         if data.get("session"):
             parts.append(f"{SESSION_START}\n{data['session']}\n{SESSION_END}")
         parts.append(f"{TYPE_START}\n{data['type']}\n{TYPE_END}")
+        if data.get("libraryPreview"):
+            parts.append(f"{LIBRARY_PREVIEW_START}\n🧪 **A pre-release of the library: an experiment that is never merged.**\n\n{data_comment('library-preview-data', True)}\n{LIBRARY_PREVIEW_END}")
     for section in (build, website, previews, demos, screenshots):
         if section:
             parts.append(section.strip())

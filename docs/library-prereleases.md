@@ -25,7 +25,7 @@ closing. A change to docs only does not start it. On each push:
    changes. **No tag, no GitHub release, no bump of the apps.** The push is in the group `library-release` of [`library_release.yml`](../.github/workflows/library_release.yml), so that the two never push to `gh-pages` together.
 3. **Wait** until GitHub Pages serves both artifacts (`library_release.py wait-served`), so that the app does not build before it can resolve them.
 4. **The draft PR** (`scripts/library_preview.py`, with `SYNC_TOKEN`, which already writes to the apps and is not widened). The first time, the branch `common-preview/pr-<N>` is made from the app's default branch with the new
-   `common =` line of `gradle/libs.versions.toml` and `PRs/common-preview/pr-<N>/pr.json` (type `ci`, an experiment that is never merged, `"automerge": false`), and a **draft** PR is opened, titled after the library PR. Its description is generated from that file like any other (never written by hand,
+   `common =` line of `gradle/libs.versions.toml` and `PRs/common-preview/pr-<N>/pr.json` (type `ci`, an experiment that is never merged, `"automerge": false` and **`"libraryPreview": true`**, the field that marks it for the checks and for AppHub, [below](#it-can-never-reach-main)), and a **draft** PR is opened, titled after the library PR. Its description is generated from that file like any other (never written by hand,
    [pr-description.md](pr-description.md)). After that a push only **adds a commit that changes the `common =` line**, so the fix commits that a Claude session made on the branch survive; nothing is force-pushed.
 5. **One sticky comment** on the library PR: the version, the link to the draft PR and to its AppHub page (`https://www.lukeneedham.com/applink/apphub/pr/bar/<number>`), and what the guinea pig does not exercise.
 
@@ -41,7 +41,8 @@ template** for the apps once the PR is released ([`update-apps-common`](../.clau
 
 ## It can never reach `main`
 
-- The job `common-version` of `android_pr.yml` fails a PR **to the default branch** whose catalog has a pre-release as `common` (`scripts/common_version.py`). It is a [required check](required-checks.md) (`android / common-version`) and is **not** in the `needs` of
+- **`"libraryPreview": true` in `PRs/<branch>/pr.json`** marks the draft PR. It is the one switch for everything that must treat it differently: the `common-version` job fails it, `automerge.py` never merges it, a file that also says `automerge` is refused, and AppHub reads it from the description (block `library-preview`, hidden `library-preview-data`) to show the PR in a special way. An existing draft branch gets the field on the next push of the library PR.
+- The job `common-version` of `android_pr.yml` fails a PR **to the default branch** that has that field, or whose catalog has a pre-release as `common` (`scripts/common_version.py`). It is a [required check](required-checks.md) (`android / common-version`) and is **not** in the `needs` of
   `automerge`, so the draft PR has nothing to wait for and a person cannot merge it either. `android_main_build.yml` (the build of the default branch) and `android_release.yml` refuse a pre-release too.
 - [`bump_common.py`](bump-common.md) reads a pre-release version (it does not report the app as needing a person) and **moves an app that is on one to the newest release**, in its usual PR. It and `sync_apps.py` work on their fixed branches (`bump/common`, `sync/ci-workflows`) of the default branch, never on `common-preview/*`.
 - `library_auto_release.py`, `library_api.py` and `api_diff.py` read only the release tags (`common-X.Y.Z`), and a pre-release has none: they are not affected.

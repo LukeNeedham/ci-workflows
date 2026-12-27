@@ -239,7 +239,7 @@ jobs:
       timezone: ${{ needs.config.outputs.timezone }}
 
   # A pre-release of `common` (`4.2.0-pr42.3`, docs/library-prereleases.md) is only for the draft PR of a library PR, which is never merged: a PR to the
-  # default branch that uses one fails here. It is a required check (docs/required-checks.md) but NOT in the `needs` of `automerge`, so that the
+  # default branch that uses one, or whose `PRs/<branch>/pr.json` says `"libraryPreview": true`, fails here. It is a required check (docs/required-checks.md) but NOT in the `needs` of `automerge`, so that the
   # draft PR, which is red here by design, has nothing to wait for. It is the check that stops a person merging it.
   common-version:
     needs: config
@@ -253,7 +253,9 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Refuse a pre-release of the library
-        run: python3 "$CI_SCRIPTS/common_version.py" check
+        env:
+          BRANCH: ${{ github.head_ref }}
+        run: python3 "$CI_SCRIPTS/common_version.py" check --branch "$BRANCH"
 
   cleanup:
     needs: config

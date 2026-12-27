@@ -30,7 +30,7 @@ Paste the **AppHub link** of the draft into the chat as `📦 [Open in AppHub](<
 5. If the library PR changes again, a new pre-release arrives as a new commit on the branch: pull it, and see whether your fix still holds.
 6. Fix the cause, never skip, disable or quarantine a test. If the right fix is in the library (the change should not break the app at all), change the library PR instead, and say so.
 
-Keep the draft PR's `PRs/common-preview/pr-<N>/pr.json` as it is (type `ci`, `"automerge": false`): it is an experiment that is never merged, and its description is generated. **Never touch `PRs/<branch>/feedback/`** unless AppHub's prompt asked for it.
+Keep the draft PR's `PRs/common-preview/pr-<N>/pr.json` as it is (type `ci`, `"automerge": false`, `"libraryPreview": true`): it is an experiment that is never merged, and its description is generated. **Never touch `PRs/<branch>/feedback/`** unless AppHub's prompt asked for it.
 
 ## 4. Report
 
