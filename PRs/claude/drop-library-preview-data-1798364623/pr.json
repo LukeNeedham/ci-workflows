@@ -1,0 +1,8 @@
+{
+  "type": "llm",
+  "session": "https://claude.ai/code/session_011Hqj27EnWCEsVxYe1jija1",
+  "description": "Removes the hidden `library-preview-data` line from the description of a library-preview draft PR. AppHub reads `libraryPreview` from the `pr.json` of the branch, as it does `automerge` (AppHub#206), so nothing reads the line. The visible banner stays. Docs and the test follow.",
+  "testing": [
+    "Nothing to test by hand: the description of a draft PR still has the banner and no hidden `library-preview-data` line."
+  ]
+}

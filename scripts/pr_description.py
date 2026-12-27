@@ -56,7 +56,8 @@ DEMOS_BRANCH = "demos"
 
 
 TYPE_START, TYPE_END = "<!-- pr-type -->", "<!-- /pr-type -->"
-# The PR tries a pre-release of the library and is never merged (`libraryPreview` of the file). The hidden data is what AppHub reads
+# The PR tries a pre-release of the library and is never merged (`libraryPreview` of the file). The block is only a banner for people: AppHub reads the
+# field from the pr.json of the branch, as it does `automerge`, never from here
 LIBRARY_PREVIEW_START, LIBRARY_PREVIEW_END = "<!-- library-preview -->", "<!-- /library-preview -->"
 
 
@@ -135,7 +136,7 @@ def render(repo, pr, app_id, data, problem, build, previews=None, screenshots=No
             parts.append(f"{SESSION_START}\n{data['session']}\n{SESSION_END}")
         parts.append(f"{TYPE_START}\n{data['type']}\n{TYPE_END}")
         if data.get("libraryPreview"):
-            parts.append(f"{LIBRARY_PREVIEW_START}\n🧪 **A pre-release of the library: an experiment that is never merged.**\n\n{data_comment('library-preview-data', True)}\n{LIBRARY_PREVIEW_END}")
+            parts.append(f"{LIBRARY_PREVIEW_START}\n🧪 **A pre-release of the library: an experiment that is never merged.**\n{LIBRARY_PREVIEW_END}")
     for section in (build, website, previews, demos, screenshots):
         if section:
             parts.append(section.strip())
