@@ -1,8 +1,6 @@
 package com.lukeneedham.common.ui
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -16,15 +14,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -44,7 +38,7 @@ import com.lukeneedham.common.notes.NotesStore
 import com.lukeneedham.common.notes.ui.NotesIconButton
 import com.lukeneedham.common.notes.ui.NotesOverlay
 import com.lukeneedham.common.notes.ui.rememberNotesHostState
-import com.lukeneedham.common.resources.apphub_icon
+import com.lukeneedham.common.resources.ic_apphub
 import org.jetbrains.compose.resources.painterResource
 
 /** The height of the debug bar, with the room for the system bar above it left out. */
@@ -110,19 +104,13 @@ private fun DebugBar(topInsets: WindowInsets, onNotesClick: (() -> Unit)?) {
             )
             if (onNotesClick != null) NotesIconButton(onClick = onNotesClick)
             if (prUrl != null) {
-                Box(
-                    modifier = Modifier
-                        .size(48.dp)
-                        .clip(CircleShape)
-                        .clickable(role = Role.Button, onClick = { openAppHub(prUrl) }),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Image(
-                        painter = painterResource(Res.drawable.apphub_icon),
-                        contentDescription = "Open this pull request in AppHub",
-                        modifier = Modifier.size(36.dp).clip(CircleShape),
-                    )
-                }
+                DebugBarIconButton(
+                    glyph = painterResource(Res.drawable.ic_apphub),
+                    contentDescription = "Open this pull request in AppHub",
+                    onClick = { openAppHub(prUrl) },
+                    // AppHub's vector is a 108 dp launcher canvas with the cube in the middle: a larger canvas that the disc clips
+                    glyphSize = 52.dp,
+                )
             }
         }
     }
