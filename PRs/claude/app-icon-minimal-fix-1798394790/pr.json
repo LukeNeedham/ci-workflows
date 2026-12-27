@@ -1,0 +1,9 @@
+{
+  "type": "llm",
+  "session": "https://claude.ai/code/session_011Hqj27QfahiRsTreJJEnhg",
+  "description": "When the launcher icon check (`check_app_icon.py`) fails, Claude should make the minimal fix: change only the part that fails (the `ic_launcher_background` colour or the foreground vector) and leave the part that passes alone.\n\n- `checks/app_icon.py`: the hook message named both parts to replace even when only one failed. It now names only the failing part, and says the other already passes and should be left as it is.\n- `docs/app-icon.md`: new section \"When the check fails: make the minimal fix\".\n- `skills/lukeneedham-conventions/SKILL.md`: the same rule, so it syncs into every app.\n- `tests/test_app_icon.py`: covers the new wording.",
+  "testing": [
+    "No manual test: this changes a hook message, docs and a skill, and `tests/test_app_icon.py` covers the hook."
+  ],
+  "demos": []
+}
