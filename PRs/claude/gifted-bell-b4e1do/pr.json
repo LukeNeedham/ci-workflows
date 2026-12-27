@@ -1,0 +1,17 @@
+{
+  "type": "llm",
+  "session": "https://claude.ai/code/session_011Hqj25hFAZkCJBupwTWf3K",
+  "description": "The debug bar becomes the note's bar. The Notes button turns it (same height) into a text field with components, save and close icons; the components sheet opens from the top under it; select mode shows the path, sibling position, parent/child and add/close in the bar. The draft is kept in memory when leaving writing. The floating bubble is removed.",
+  "testing": [
+    "Open a debug build installed by AppHub and tap the Notes icon in the debug bar: the bar keeps its height and shows a text field, a components icon, a save icon and a close icon.",
+    "Type a note, tap the close icon, then tap the Notes icon again: the text is still there.",
+    "Check that the save icon is disabled while the text is empty.",
+    "Tap the components icon: a sheet opens from the top under the bar, saying there are no components yet. Tap Add component.",
+    "In select mode the bar says Select component with an X. Tap a component in the app: the bar shows its path, a sibling position such as 3/7, previous and next, parent and child, a check and an X.",
+    "Tap an ancestor in the path, and use the arrows: the selection moves accordingly.",
+    "Tap the check: the sheet opens with the component listed. Remove it with its delete icon.",
+    "Long press the components icon: select mode starts directly. Press Back: it returns to the note with the sheet closed.",
+    "Press Back repeatedly: it goes from select mode to the sheet to the normal bar, keeping the draft.",
+    "Write text and tap the save icon: the bar returns to normal and a result line shows under it."
+  ]
+}
