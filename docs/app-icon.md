@@ -33,6 +33,10 @@ compared separately, so an app that replaced only one of them is still told whic
 
 ## The AppHub icon in the library
 
+The debug bar of `DebugRoot` shows AppHub's icon as a **vector**, `ic_apphub.xml` next to the PNG: a copy, unchanged, of `app/src/main/res/drawable/ic_launcher_foreground.xml` of
+`LukeNeedham/AppHub` (the cube, in white). The bar tints it with the bar's colours, like its Notes button (`DebugBarIconButton`). Replace this copy too when AppHub's icon changes.
+
+
 The debug page's "Open in AppHub" button shows AppHub's icon, which is a **copy** of `app-icon.png` from the root of `LukeNeedham/AppHub`,
 at `common/src/commonMain/composeResources/drawable/apphub_icon.png`. **Whenever AppHub's icon changes, replace this copy with the new
 file, unchanged** (it is 512x512 like every `app-icon.png`), and release a new `common` version ([library.md](library.md#releasing)) so the apps

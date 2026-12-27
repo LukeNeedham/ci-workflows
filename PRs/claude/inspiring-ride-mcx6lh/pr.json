@@ -1,0 +1,12 @@
+{
+  "type": "llm",
+  "session": "https://claude.ai/code/session_011Hqj25fBtfJPYPqRs8hpWR",
+  "description": "`DebugRoot` now shows its debug bar (and the Notes overlay) only in a **debug build that AppHub installed**. A release build, or a debug build run from the IDE, shows only the content.\n\n- New internal `isInstalledByAppHub()` (expect/actual). Android resolves the package that owns AppHub's provider authority and compares it with the app's installer (`getInstallSourceInfo` on API 30+, `getInstallerPackageName` below), so AppHub's package name is not hardcoded. iOS and the web: false.\n- The build name in the bar (PR name or `main`) now shows on up to two lines, left aligned, centred vertically, in a smaller font (12sp).\n- The AppHub button of the bar uses AppHub's own vector (`ic_apphub.xml`, a copy of its `ic_launcher_foreground.xml`), tinted with the bar's colours. The Notes button and the AppHub button now share one composable, `DebugBarIconButton`: a round `onPrimary` disc with a `primary` glyph. The PNG stays for the debug page.\n- Docs and the conventions skill updated.\n\n**Library release:** no public signature changes, so the **Library API** check should say `patch`; the apps update themselves through the bump PRs once merged.\n\n**Honest limits:** nothing was built or run by Claude (no Android SDK here); CI is the first compile.",
+  "testing": [
+    "Install a debug build of an app from AppHub and open it.",
+    "Check that the debug bar shows at the top with the PR name (or main), in a small font, left aligned and centred vertically.",
+    "Check that the AppHub button and the Notes button look alike: a light round button with a glyph in the bar's colour (no brown circle).",
+    "Open a PR with a long name and check that the name wraps to at most two lines.",
+    "Run the same debug build from Android Studio and check that no debug bar is shown."
+  ]
+}
