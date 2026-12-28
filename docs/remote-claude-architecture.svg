@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1500 1080" width="1500" height="1080" font-family="Helvetica, Arial, sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1500 880" width="1500" height="880" font-family="Helvetica, Arial, sans-serif">
   <title>Remote Claude: architecture</title>
-  <desc>The phone with AppHub, the home machine with the relay and Claude Code sessions, a separate Pi with Home Assistant, and the cloud services GitHub and Anthropic, joined over Tailscale.</desc>
+  <desc>The phone with AppHub, the home laptop with the relay and Claude Code sessions, and the cloud services GitHub and Anthropic, joined over Tailscale.</desc>
   <defs>
     <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
       <path d="M0,0 L10,5 L0,10 z" fill="#37474f"/>
@@ -17,12 +17,12 @@
       .ln{fill:none;stroke:#37474f;stroke-width:2}
     </style>
   </defs>
-  <rect width="1500" height="1080" fill="#fafbfc"/>
+  <rect width="1500" height="880" fill="#fafbfc"/>
   <text x="30" y="40" class="h" style="font-size:26px">Remote Claude: devices, processes and tools</text>
-  <text x="30" y="64" class="s">Solid arrows: data flow. Green: only inside the Tailscale network. Dashed grey: no access.</text>
+  <text x="30" y="64" class="s">Solid arrows: data flow. Green: only inside the Tailscale network.</text>
 
   <!-- PHONE -->
-  <rect x="30" y="100" width="330" height="560" rx="18" fill="#e3f2fd" stroke="#1e88e5" stroke-width="2"/>
+  <rect x="30" y="100" width="330" height="480" rx="18" fill="#e3f2fd" stroke="#1e88e5" stroke-width="2"/>
   <text x="50" y="132" class="h">Phone (Android)</text>
   <rect x="50" y="150" width="290" height="250" rx="10" class="box"/>
   <text x="66" y="178" class="t" font-weight="700">AppHub</text>
@@ -41,17 +41,13 @@
   <rect x="50" y="498" width="290" height="62" rx="10" class="box"/>
   <text x="66" y="524" class="t" font-weight="700">Tailscale app</text>
   <text x="66" y="544" class="s">private address, on while away from home</text>
-  <rect x="50" y="578" width="290" height="62" rx="10" class="box"/>
-  <text x="66" y="604" class="t" font-weight="700">Claude app / claude.ai/code</text>
-  <text x="66" y="624" class="s">fallback when the machine is off</text>
-
   <!-- TAILSCALE NETWORK -->
-  <rect x="440" y="100" width="610" height="780" rx="22" fill="#f1f8e9" stroke="#2e7d32" stroke-width="2.5" stroke-dasharray="10 6"/>
+  <rect x="440" y="100" width="610" height="580" rx="22" fill="#f1f8e9" stroke="#2e7d32" stroke-width="2.5" stroke-dasharray="10 6"/>
   <text x="462" y="130" class="h" fill="#2e7d32" style="fill:#2e7d32">Your Tailscale network (private, encrypted, no router port open)</text>
 
   <!-- HOME MACHINE -->
   <rect x="470" y="150" width="550" height="500" rx="16" fill="#fff8e1" stroke="#f9a825" stroke-width="2"/>
-  <text x="490" y="180" class="h">Home machine: old laptop (Ubuntu Server) or Pi</text>
+  <text x="490" y="180" class="h">Home machine: old laptop (Ubuntu Server)</text>
   <text x="490" y="199" class="s">Ethernet, SSD, lid closed, no sleep, no JDK / Android SDK</text>
 
   <rect x="490" y="216" width="510" height="66" rx="10" class="box"/>
@@ -67,7 +63,7 @@
   <text x="506" y="436" class="t">Policy</text><text x="640" y="436" class="s">allow / ask / never; asks become confirmation cards</text>
 
   <rect x="490" y="478" width="510" height="160" rx="10" fill="#fff" stroke="#8e24aa" stroke-width="2"/>
-  <text x="506" y="504" class="t" font-weight="700">Claude Code sessions  <tspan class="s" font-weight="400">(user: claude, no sudo, not in docker group)</tspan></text>
+  <text x="506" y="504" class="t" font-weight="700">Claude Code sessions  <tspan class="s" font-weight="400">(user: claude, no sudo)</tspan></text>
   <rect x="506" y="516" width="226" height="54" rx="8" fill="#f3e5f5" stroke="#8e24aa"/>
   <text x="518" y="538" class="t">claude CLI (session A)</text>
   <text x="518" y="557" class="s">git worktree: repo / branch</text>
@@ -78,22 +74,8 @@
   <text x="506" y="612" class="s">tools: git, gh (token scoped to your repos, no Administration), file edits</text>
   <text x="506" y="628" class="s">never builds locally: pushes, CI builds</text>
 
-  <!-- HOME ASSISTANT -->
-  <rect x="470" y="670" width="550" height="190" rx="16" fill="#eceff1" stroke="#90a4ae" stroke-width="2" stroke-dasharray="6 5"/>
-  <text x="490" y="700" class="h">Raspberry Pi 4 (separate box)</text>
-  <rect x="490" y="718" width="250" height="110" rx="10" class="box"/>
-  <text x="506" y="744" class="t" font-weight="700">Home Assistant</text>
-  <text x="506" y="764" class="s">Docker container</text>
-  <text x="506" y="782" class="s">lights, heating, automations</text>
-  <text x="506" y="800" class="s">config on the SSD, backed up off-box</text>
-  <rect x="760" y="718" width="240" height="110" rx="10" class="box"/>
-  <text x="776" y="744" class="t" font-weight="700">Tailscale + SSH (keys)</text>
-  <text x="776" y="764" class="s">reach it from the phone</text>
-  <text x="776" y="782" class="s">http://pi:8123</text>
-  <text x="776" y="800" class="s">no Claude, no agent token here</text>
-
   <!-- CLOUD -->
-  <rect x="1130" y="100" width="340" height="780" rx="18" fill="#ede7f6" stroke="#5e35b1" stroke-width="2"/>
+  <rect x="1130" y="100" width="340" height="620" rx="18" fill="#ede7f6" stroke="#5e35b1" stroke-width="2"/>
   <text x="1150" y="132" class="h">Cloud</text>
   <rect x="1150" y="150" width="300" height="190" rx="10" class="box"/>
   <text x="1166" y="178" class="t" font-weight="700">GitHub</text>
@@ -108,21 +90,18 @@
   <text x="1166" y="390" class="t" font-weight="700">GitHub CI runners</text>
   <text x="1166" y="412" class="s">Gradle, emulator, screenshots:</text>
   <text x="1166" y="430" class="s">all the heavy work, never your machine</text>
-  <rect x="1150" y="470" width="300" height="130" rx="10" class="box"/>
+  <rect x="1150" y="470" width="300" height="112" rx="10" class="box"/>
   <text x="1166" y="498" class="t" font-weight="700">Anthropic</text>
   <text x="1166" y="520" class="s">the Claude model (does the thinking)</text>
   <text x="1166" y="538" class="s">your Pro plan login, not an API key</text>
   <text x="1166" y="556" class="s">plan usage limits apply</text>
-  <text x="1166" y="574" class="s">Claude Code on the web (fallback)</text>
-  <rect x="1150" y="622" width="300" height="70" rx="10" class="box"/>
-  <text x="1166" y="650" class="t" font-weight="700">Tailscale coordination</text>
-  <text x="1166" y="670" class="s">sees device names, not your traffic</text>
+  <rect x="1150" y="604" width="300" height="70" rx="10" class="box"/>
+  <text x="1166" y="632" class="t" font-weight="700">Tailscale coordination</text>
+  <text x="1166" y="652" class="s">sees device names, not your traffic</text>
 
   <!-- ARROWS -->
   <path class="ln" style="stroke:#2e7d32" marker-start="url(#g)" marker-end="url(#g)" d="M340,300 L400,300 L400,370 L490,370"/>
   <text x="400" y="290" class="l" style="fill:#2e7d32" text-anchor="middle">HTTPS+SSE</text>
-  <path class="ln" style="stroke:#2e7d32" marker-end="url(#g)" marker-start="url(#g)" d="M340,545 L415,545 L415,760 L490,760"/>
-  <text x="428" y="650" class="l" style="fill:#2e7d32" transform="rotate(-90 428 650)" text-anchor="middle">Home Assistant, SSH</text>
   <path class="ln" marker-start="url(#a)" marker-end="url(#a)" d="M745,448 L745,478"/>
   <text x="757" y="468" class="l">stdin / stdout streams</text>
   <path class="ln" marker-end="url(#a)" d="M1000,554 L1075,554 L1075,250 L1150,250"/>
@@ -133,23 +112,19 @@
   <text x="1310" y="356" class="l">runs on every push</text>
   <path class="ln" style="stroke:#1e88e5;stroke-dasharray:7 5" marker-end="url(#a)" d="M1150,170 L1090,170 L1090,86 L195,86 L195,100"/>
   <text x="640" y="80" class="l" style="fill:#1e88e5" text-anchor="middle">AppHub reads PRs, APKs, demo videos and builds from GitHub (no GitHub key for items)</text>
-  <path class="ln" style="stroke:#9e9e9e;stroke-dasharray:6 5" marker-end="url(#a)" d="M195,660 L195,905 L1300,905 L1300,882"/>
-  <text x="760" y="897" class="l" style="fill:#757575" text-anchor="middle">fallback when the machine is off: Claude Code on the web, no relay needed</text>
-  <path class="ln" style="stroke:#b0bec5;stroke-dasharray:3 6" d="M745,650 L745,670"/>
-  <text x="757" y="664" class="l" style="fill:#78909c">no access between the agent and Home Assistant</text>
-
+  
   <!-- legend / notes -->
-  <rect x="30" y="935" width="1440" height="120" rx="12" fill="#fff" stroke="#cfd8dc"/>
-  <text x="46" y="962" class="t" font-weight="700">Who holds what</text>
-  <text x="46" y="986" class="s">AppHub: the pairing secret only. No provider key, no GitHub token for items.</text>
-  <text x="46" y="1006" class="s">Apps: nothing. They hand notes and wishes to AppHub.</text>
-  <text x="46" y="1026" class="s">Relay: items and event logs. Never the plan login.</text>
-  <text x="520" y="962" class="t" font-weight="700">Where the work happens</text>
-  <text x="520" y="986" class="s">Thinking: Anthropic. Building and testing: GitHub CI.</text>
-  <text x="520" y="1006" class="s">The home machine only edits, commits and pushes. No JDK, no Android SDK.</text>
-  <text x="520" y="1026" class="s">One session per branch; a few at a time (set from the memory test).</text>
-  <text x="1010" y="962" class="t" font-weight="700">Keeping it safe</text>
-  <text x="1010" y="986" class="s">claude user: plan login (signed in once), a GitHub token limited to your repos.</text>
-  <text x="1010" y="1006" class="s">Never set ANTHROPIC_API_KEY on the machine (it would bill per token).</text>
-  <text x="1010" y="1026" class="s">No router port open: only your devices on Tailscale can reach it.</text>
+  <rect x="30" y="740" width="1440" height="120" rx="12" fill="#fff" stroke="#cfd8dc"/>
+  <text x="46" y="767" class="t" font-weight="700">Who holds what</text>
+  <text x="46" y="791" class="s">AppHub: the pairing secret only. No provider key, no GitHub token for items.</text>
+  <text x="46" y="811" class="s">Apps: nothing. They hand notes and wishes to AppHub.</text>
+  <text x="46" y="831" class="s">Relay: items and event logs. Never the plan login.</text>
+  <text x="520" y="767" class="t" font-weight="700">Where the work happens</text>
+  <text x="520" y="791" class="s">Thinking: Anthropic. Building and testing: GitHub CI.</text>
+  <text x="520" y="811" class="s">The home machine only edits, commits and pushes. No JDK, no Android SDK.</text>
+  <text x="520" y="831" class="s">One session per branch; a few at a time (set from the memory test).</text>
+  <text x="1010" y="767" class="t" font-weight="700">Keeping it safe</text>
+  <text x="1010" y="791" class="s">claude user: plan login (signed in once), a GitHub token limited to your repos.</text>
+  <text x="1010" y="811" class="s">Never set ANTHROPIC_API_KEY on the machine (it would bill per token).</text>
+  <text x="1010" y="831" class="s">No router port open: only your devices on Tailscale can reach it.</text>
 </svg>
