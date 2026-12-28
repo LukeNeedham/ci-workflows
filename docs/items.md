@@ -82,12 +82,19 @@ items/
 2. AppHub, which holds the token, commits `items/<id>/` (the `item.json` and the images, in **one commit**) to the default branch. The AppHub states are only `open` (not in the repo yet) and `sent` (in the repo), for the tester's list. Whether it is new, in QA or done is [worked out](#the-state-of-an-item), never stored.
 3. If the item is `pickUp: now`, the push starts a session ([Starting a session](#starting-a-session)). A `later` item just waits ([Now or later](#now-or-later)).
 
-> **Open question: the ruleset.** [required-checks.md](required-checks.md#what-it-sets) says nobody is excused from the required checks on the default branch, the owner included, so **a direct push to `main` is refused**.
-> Options, in the order I would try them:
-> 1. **Push to an inbox branch and merge it by CI.** AppHub commits to `items/<id>` (a branch, not a directory), and a workflow merges it into `main` (`automerge`). The PR changes no source, so the required checks are skipped, and
->    a skipped check passes ([required-checks.md](required-checks.md#what-it-sets)). It keeps the ruleset as it is, at the price of a minute of delay. It needs a `pr.json` of type `ci` (made by the workflow, as `sync_apps.py` does).
-> 2. Let AppHub's identity bypass the ruleset. It is one line in a [Repo Admin](repo-admin.md) task, but the bypass is for the actor, not for a path, so it could then push anything to `main`: only with a token that is a GitHub App scoped to Contents on the app's repos.
-> Neither is verified here.
+### The route: an inbox branch, merged by CI (decided)
+
+[required-checks.md](required-checks.md#what-it-sets) says nobody is excused from the required checks on the default branch, the owner included, so **a direct push to `main` is refused**, and AppHub does not push to it. Instead:
+
+1. AppHub commits `items/<id>/` (one commit) to a short-lived **inbox branch** named `items/<id>` (a branch, not the directory).
+2. A workflow of the app (a caller in `callers/`) sees the new branch, writes a `PRs/items/<id>/pr.json` of type `ci` with `"automerge": true` (as `sync_apps.py` and `bump_common.py` do for their PRs), and opens the PR into `main`.
+3. The PR changes no source, so the required checks are **skipped, and a skipped check passes** ([required-checks.md](required-checks.md#what-it-sets)). `automerge.py` merges it, with the owner's token, so `build_main.yml` and the workflow that starts a session run on the merge ([below](#starting-a-session)).
+4. The branch is deleted by the merge. A branch that is never merged (the PR was closed) leaves the item out of `main`: AppHub shows it as `open`, not `sent`, and can push it again.
+
+Costs: about a minute before the item is on `main`, one short-lived branch and one merged PR per item, and a token for AppHub that can create branches (**not** one that can write to `main`: nothing is bypassed).
+Bypassing the ruleset for AppHub's identity was the alternative, and is not taken: the bypass is for the actor, not for a path.
+
+**To check before building, in one app:** that a PR of `items/` only really skips the required checks. Today it does **not**: `SKIPPED_PATHS` of `app_config.py` is `.claude/`, `docs/` and `PRs/`, so a change of `items/<id>/item.json` would build the APK. `items/` joins `SKIPPED_PATHS` and `GENERATED_PATHS` (a push of only that is not built).
 
 ## Now or later
 
@@ -178,14 +185,14 @@ If a history is wanted later, move the directory to `items-done/` inside the fix
 
 If this is accepted, the work is, in order:
 
-1. **This repo**: the `items` field and its checks in `pr_description.py` (and `check_pr_json.py`'s hook), tests; `sync_apps.py` creates `items/.gitkeep` and the caller of the workflow (`callers/`, every stack that has items); the managed `CLAUDE.md` block (`WISHLIST_BULLET` and `FEEDBACK_BULLET` become one *Items* bullet, with the prompt rule above); the skills; the README sections (`## Wishlist` becomes *Items*); `common`'s `NotesStore` and `WishlistClient` (and their text helpers) write `item.json`.
+1. **This repo**: `items/` in `SKIPPED_PATHS` and `GENERATED_PATHS` of `app_config.py`, the inbox-branch workflow and its caller, the `items` field and its checks in `pr_description.py` (and `check_pr_json.py`'s hook), tests; `sync_apps.py` creates `items/.gitkeep` and the caller of the workflow (`callers/`, every stack that has items); the managed `CLAUDE.md` block (`WISHLIST_BULLET` and `FEEDBACK_BULLET` become one *Items* bullet, with the prompt rule above); the skills; the README sections (`## Wishlist` becomes *Items*); `common`'s `NotesStore` and `WishlistClient` (and their text helpers) write `item.json`.
 2. **AppHub** (not in this repo): the provider writes `items/<id>/` and no longer `PRs/<branch>/feedback/` or `wishlist/`; the push route above; the states of the table, from the repo; "Open in Claude" with the new prompt; the notes page and the wishlist page become one list with a `kind` filter.
 3. **Migration**: `wishlist/*.md` are converted to `items/` (`pickUp: later`, `source: apphub`, a new UUID, the file name as `title`) by a one-off PR per app, and `PRs/*/feedback/` directories of open PRs are moved to `items/` by AppHub. Until an app is migrated, the old rules hold for it, so the two can coexist per app.
 4. Only then: this page's status line goes, [wishlist.md](wishlist.md) and [feedback-notes.md](feedback-notes.md) are rewritten (the note's fields and the provider stay, the "files" and "Sending" parts go), and `skills/lukeneedham-conventions/SKILL.md` is updated with them ([skill.md](skill.md)).
 
 ## Open questions
 
-- **The ruleset** and **the session start** above: neither is verified, and both decide whether "automatic" is possible without widening a token.
+- **The session start** above is not verified: it decides whether "automatic" is possible. (The ruleset question is settled: [the inbox branch](#the-route-an-inbox-branch-merged-by-ci-decided).)
 - **Images that are not a component's**: a wish with a mock-up has no component to hang an image on. It would use a free `images` list next to `components`: not decided.
 - **Private versus public**: screenshots of a debug build in the repo are as visible as the repo. Every app repo today is the user's own, but a public one would publish what a tester saw.
 - **Volume**: one commit per item on `main`. The workflow and the sync skip the heavy jobs for a change that touches only `items/` (the path filters), like the generated screenshots.
