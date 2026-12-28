@@ -1,0 +1,8 @@
+{
+  "type": "llm",
+  "session": "https://claude.ai/code/session_011Hqj23Li5my95VTwz224Fa",
+  "description": "Adds the convention that every destructive action (delete, remove, clear, reset) asks for confirmation in a dialog. New destructive buttons get their dialog in the same change, without being asked; an existing one without a confirmation is not changed on its own, Claude asks the user first whether to add one. Written in `docs/app-conventions.md` and in the shared skill, which reaches every app by the sync.",
+  "testing": [
+    "Docs only: read the new section Destructive actions ask for confirmation in docs/app-conventions.md and the matching bullet in skills/lukeneedham-conventions/SKILL.md."
+  ]
+}

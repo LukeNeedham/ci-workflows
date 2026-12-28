@@ -15,6 +15,7 @@ The architecture and naming rules here and in [new-app.md](new-app.md) are check
 - [One-off events](#one-off-events)
 - [Touch targets](#touch-targets)
 - [Toolbar actions are icon buttons](#toolbar-actions-are-icon-buttons)
+- [Destructive actions ask for confirmation](#destructive-actions-ask-for-confirmation)
 - [Release builds](#release-builds)
 
 ## Naming
@@ -299,6 +300,22 @@ finishes a form (Save) is a filled button below the form, not a word in the bar.
 Text buttons are fine elsewhere (a dialog, a sheet, a form, a card), and **by default we prefer icon buttons** wherever an icon says
 it clearly. This is a default: **an app can overrule it in its own `CLAUDE.md`** (outside the managed block), and the app's own
 preference then wins, as with every default on this page.
+
+## Destructive actions ask for confirmation
+
+**Every destructive action has a confirmation dialog.** A button (or swipe, menu item or gesture) that deletes, removes, clears, resets or otherwise
+throws away something the user made or saved (a contact, a note, a list, a history, an account, a download) never does it on the first tap: it opens
+a dialog that names what will be lost, with a cancel button and a confirm button whose text says the action (`Remove`, `Delete`, not `OK`). Only the
+confirm button does it; back, a tap outside and cancel leave everything as it was.
+
+- **When you add such an action, add its dialog in the same change**, without being asked: a stateless `internal` composable in its own file, with
+  its previews ([Composables and previews](#composables-and-previews)), and the text in `strings.xml`. The page keeps the state of whether the dialog
+  is open and only puts it together. A flow test of the feature covers it ([ui-tests.md](ui-tests.md)).
+- **A destructive action that already exists without one is not changed on your own.** When the work you are doing touches such an action and you see
+  that it has no confirmation, **ask the user** whether to add one to it, and do it only if they say yes. Do not add it unasked, and do not skip it
+  silently either: ask once, in the same message as the rest of your report.
+- Not destructive, so no dialog: an action that can be undone at once (a snackbar with *Undo* is fine instead), or that only hides something.
+- This is a default: an app can overrule it in its own `CLAUDE.md` (outside the managed block).
 
 ## UI tests
 
