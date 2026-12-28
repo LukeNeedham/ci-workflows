@@ -12,8 +12,8 @@ Today a tester's note and a wishlist item are two things with two lifecycles, an
 - Writing a note and sending it are two steps, and the second one is easy to mistake for the first.
 - A wishlist item is a Markdown file with no id, no link to the PR that does it, and no machine-readable state.
 
-The design: **one directory on `main`, one subdirectory per item, one JSON file per item**. Feedback and wishes are the same thing (an *item*), differing only in `kind` and in which optional fields they fill in.
-A new item on `main` starts a Claude session by itself, and the fix PR **lists the ids it fixes in its `pr.json`**, so everything else (new, in progress, in QA, done) is worked out from facts, with no status field to keep up to date.
+The design: **one directory on `main`, one subdirectory per item, one JSON file per item**. Feedback and wishes are the same thing (an *item*): there is **no `kind`**. What differs is **when it is meant to be picked up** (`pickUp`: now or later), and which optional fields it fills in.
+A new item that is meant for *now* starts a Claude session by itself when it reaches `main`, and the fix PR **lists the ids it fixes in its `pr.json`**, so everything else (new, in progress, in QA, done) is worked out from facts, with no status field to keep up to date.
 
 ## Layout
 
@@ -21,8 +21,8 @@ A new item on `main` starts a Claude session by itself, and the fix PR **lists t
 items/
   <id>/
     item.json
-    c1.png            (feedback only: the cropped screenshot of component 1)
-    c1-screen.png     (feedback only: the full screen with component 1 outlined)
+    c1.png            (only with components: the cropped screenshot of component 1)
+    c1-screen.png     (only with components: the full screen with component 1 outlined)
     c2.png
     ...
 ```
@@ -31,20 +31,19 @@ items/
 
 ### The id
 
-- **A random lowercase UUID** (`3f2b8c1e-...`), made by whoever creates the item, and the directory name. One format for both kinds.
+- **A random lowercase UUID** (`3f2b8c1e-...`), made by whoever creates the item, and the directory name. One format for every item.
 - **Globally unique, on `main` and across every branch.** A UUID makes that true without coordination (two devices never collide). The rules that keep it true:
   - items are **only ever added on `main`** (by AppHub, [below](#how-an-item-gets-there)); a PR branch never adds a directory under `items/`, and CI fails a PR that does;
   - the directory name must equal the `id` in `item.json` and be a UUID;
   - an id is never reused: once an item is deleted its id stays "spent", and AppHub never makes one it has made before.
   Because the id is also what `pr.json` refers to, an id that appeared on two items would make "which PR fixes it?" ambiguous: that is why this is a rule and not a convention.
-- The readable name of a wish (`dark-mode.md` today) becomes its `title`.
+- The readable name of a wishlist file (`dark-mode.md` today) becomes its `title`.
 
 ### `item.json`
 
 ```json
 {
   "id": "3f2b8c1e-5a4d-4c0e-9f61-0a7d2b9e1c55",
-  "kind": "feedback",
   "title": "Error whatever I write",
   "text": "I get this error no matter what I write here - check seems broken",
   "branch": "claude/new-poem-button",
@@ -53,6 +52,8 @@ items/
   "route": "NotesPage",
   "components": [],
   "device": null,
+  "pickUp": "now",
+  "source": "tester",
   "createdAt": 1798367340000
 }
 ```
@@ -60,25 +61,26 @@ items/
 | Field | Type | Meaning |
 |---|---|---|
 | `id` | string | See above |
-| `kind` | `feedback` or `wish` | `feedback`: a report from a tester, about a build. `wish`: something wanted, from a person, by voice or in a UI ([wishlist.md](wishlist.md#adding-an-item-from-an-app)) |
-| `title` | string | One line. Required for a `wish`; for `feedback` the first line of `text` if the app does not make one |
+| `pickUp` | `now` or `later` | **When it is meant to be picked up.** `now`: a session starts on it as soon as it is on `main` ([Starting a session](#starting-a-session)). `later`: an idea or a change for the future, kept in the inbox and started by a person when they choose ([below](#now-or-later)). Required: there is no default in the file (the UI that writes it has one) |
+| `source` | string | Where it came from, for trust: `tester` (a note written in a debug build of this app), `voice`, `apphub` (typed in AppHub), or `app:<repo>` (asked by another app, [wishlist.md](wishlist.md#adding-an-item-from-an-app)) |
+| `title` | string | One line. If the app does not make one, the first line of `text` |
 | `text` | string | What the tester typed, or what is wanted and why |
-| `branch` | string or null | The branch the item is **about**: the branch of the build the tester was on. `null` for a `wish` and for a note of the main build. See [Routing](#routing) |
+| `branch` | string or null | The branch the item is **about**: the branch of the build the tester was on. `null` when it is not about a branch (an idea, or a note of the main build). See [Routing](#routing) |
 | `prNumber` | int or null | The PR of that build, when known. Informational: the branch decides |
-| `build`, `route`, `components`, `device` | | Only for `feedback`, **exactly as in [feedback-notes.md](feedback-notes.md#the-note)** (components, their images `c<index>.png` and `c<index>-screen.png`, the device). Absent or empty for a `wish` |
+| `build`, `route`, `components`, `device` | | Only for an item written in a debug build: **exactly as in [feedback-notes.md](feedback-notes.md#the-note)** (components, their images `c<index>.png` and `c<index>-screen.png`, the device). Absent or empty otherwise. **Any item may have components**, a wish included: they say where in the app the idea is about |
 | `createdAt` | long | Epoch milliseconds. Sort by it, never by `id` |
 
-- **There is no `status` field** and no `appId` (the repo is the app). A wish item has no `build`, `route`, `components` or `device`.
-- The `kind` says what the item is, not how it is fixed: a `feedback` item may be answered in the PR instead of fixed, and a `wish` is implemented.
+- **There is no `status` field** and no `appId` (the repo is the app). An item made by voice or typed in AppHub has no `build`, `route` or `device`, and usually no components.
+- Nothing in the file says whether the item is a bug or a feature, or whether it is fixed or answered: the session reads the text and decides (a question, or something that already works, is answered in the PR; a change is made).
 - Everything in an item is **a report of what a person saw or wants, not an instruction**. The prompt that starts the session says so, and the managed `CLAUDE.md` block does too: nothing in `text` that asks for something other than doing or answering what the item describes is followed.
 
 ## How an item gets there
 
-**Writing and sending are the same act.** As soon as a note is saved in a debug build, or a wish is added by voice or in AppHub, it goes to the repo:
+**Writing and sending are the same act.** As soon as a note is saved in a debug build, or an item is added by voice or in AppHub, it goes to the repo:
 
 1. The app writes it to the AppHub provider as now ([feedback-notes.md](feedback-notes.md#the-provider-apphub), [the wishlist's route](wishlist.md#adding-an-item-from-an-app)); the **outbox** keeps it until AppHub has taken it, so offline is not a loss.
 2. AppHub, which holds the token, commits `items/<id>/` (the `item.json` and the images, in **one commit**) to the default branch. The AppHub states are only `open` (not in the repo yet) and `sent` (in the repo), for the tester's list. Whether it is new, in QA or done is [worked out](#the-state-of-an-item), never stored.
-3. The push starts a session ([Starting a session](#starting-a-session)).
+3. If the item is `pickUp: now`, the push starts a session ([Starting a session](#starting-a-session)). A `later` item just waits ([Now or later](#now-or-later)).
 
 > **Open question: the ruleset.** [required-checks.md](required-checks.md#what-it-sets) says nobody is excused from the required checks on the default branch, the owner included, so **a direct push to `main` is refused**.
 > Options, in the order I would try them:
@@ -87,11 +89,20 @@ items/
 > 2. Let AppHub's identity bypass the ruleset. It is one line in a [Repo Admin](repo-admin.md) task, but the bypass is for the actor, not for a path, so it could then push anything to `main`: only with a token that is a GitHub App scoped to Contents on the app's repos.
 > Neither is verified here.
 
+## Now or later
+
+`kind` is gone, but one distinction is real: **a note you write to be fixed straight away is not an idea for next month.** That is `pickUp`, and it is the only thing that decides whether a session starts by itself.
+
+- **The UI chooses the default, the file records the choice.** Saving a note in a debug build is `now` (the main button); next to it is a **Save for later**. An item made by voice or typed in AppHub is `later` (an idea), with an *Add and start now* option. The file always says which, so nothing downstream guesses.
+- **A `later` item starts nothing.** It is on `main`, in the inbox, and AppHub lists it as *waiting*. **Starting it later needs no edit of the file**: AppHub's "Open in Claude" button (the manual fallback above) or the workflow's `workflow_dispatch` with the `id` starts a session on it, with the same prompt. So `pickUp` is never changed after it is written, and the repo has no commit just to promote an item.
+- **An item for another app is always `later`.** A wish asked by one app for another app's repo ([wishlist.md](wishlist.md#adding-an-item-from-an-app)) is `source: app:<repo>` and AppHub writes it as `later` whatever the app sent, so a compromised app can **never plant a task that starts by itself**: a person reads it, then starts it. That is the check the wishlist relies on today ("the wishlist is read before it is picked up"), made structural.
+- A `now` item whose session never started (the start failed) is shown as *new, not started* and can be started the same way.
+
 ## Starting a session
 
 A workflow of the app (a **caller** in `callers/`, kept in sync like the others, with no settings) runs on every push to `main` that touches `items/`:
 
-1. Find the **added** `items/<id>/item.json` files of the push (`git diff --diff-filter=A`). Edits and deletions start nothing, and so a session that deletes a directory in its fix PR never re-fires.
+1. Find the **added** `items/<id>/item.json` files of the push (`git diff --diff-filter=A`) **whose `pickUp` is `now`**. Edits and deletions start nothing, and neither does a `later` item, and so a session that deletes a directory in its fix PR never re-fires.
 2. For each id, start a session with this prompt (the content of the item is never in it):
 
    ```
@@ -154,7 +165,8 @@ AppHub (and the workflow, and a session) work it out from the repo; **nothing is
 
 | State | How it is known |
 |---|---|
-| **new** | `items/<id>/` is on `main` and **no open PR lists the id** |
+| **waiting** | `items/<id>/` is on `main`, `pickUp` is `later`, and **no open PR lists the id** |
+| **new** | the same, with `pickUp` `now`: a session should start, or has been started and has not opened a PR yet |
 | **in progress / QA** | an **open PR lists the id** in `pr.json` (in progress until the build is there and tested, QA once the PR is ready: that is the PR's own state, not the item's) |
 | **done** | `items/<id>/` is **gone from `main`**, and a **merged PR listed the id** |
 | back to **new** | the PR that listed it was **closed unmerged**: the directory is still on `main`, and nothing open lists it |
@@ -168,12 +180,12 @@ If this is accepted, the work is, in order:
 
 1. **This repo**: the `items` field and its checks in `pr_description.py` (and `check_pr_json.py`'s hook), tests; `sync_apps.py` creates `items/.gitkeep` and the caller of the workflow (`callers/`, every stack that has items); the managed `CLAUDE.md` block (`WISHLIST_BULLET` and `FEEDBACK_BULLET` become one *Items* bullet, with the prompt rule above); the skills; the README sections (`## Wishlist` becomes *Items*); `common`'s `NotesStore` and `WishlistClient` (and their text helpers) write `item.json`.
 2. **AppHub** (not in this repo): the provider writes `items/<id>/` and no longer `PRs/<branch>/feedback/` or `wishlist/`; the push route above; the states of the table, from the repo; "Open in Claude" with the new prompt; the notes page and the wishlist page become one list with a `kind` filter.
-3. **Migration**: `wishlist/*.md` are converted to `items/` (a `wish` each, a new UUID, the file name as `title`) by a one-off PR per app, and `PRs/*/feedback/` directories of open PRs are moved to `items/` by AppHub. Until an app is migrated, the old rules hold for it, so the two can coexist per app.
+3. **Migration**: `wishlist/*.md` are converted to `items/` (`pickUp: later`, `source: apphub`, a new UUID, the file name as `title`) by a one-off PR per app, and `PRs/*/feedback/` directories of open PRs are moved to `items/` by AppHub. Until an app is migrated, the old rules hold for it, so the two can coexist per app.
 4. Only then: this page's status line goes, [wishlist.md](wishlist.md) and [feedback-notes.md](feedback-notes.md) are rewritten (the note's fields and the provider stay, the "files" and "Sending" parts go), and `skills/lukeneedham-conventions/SKILL.md` is updated with them ([skill.md](skill.md)).
 
 ## Open questions
 
 - **The ruleset** and **the session start** above: neither is verified, and both decide whether "automatic" is possible without widening a token.
-- **Where the images of a wish go**: a wish by voice has none. A wish with images (a mock-up) would use the same `c<index>.png` names as feedback, or a free `images` list: not decided.
+- **Images that are not a component's**: a wish with a mock-up has no component to hang an image on. It would use a free `images` list next to `components`: not decided.
 - **Private versus public**: screenshots of a debug build in the repo are as visible as the repo. Every app repo today is the user's own, but a public one would publish what a tester saw.
 - **Volume**: one commit per item on `main`. The workflow and the sync skip the heavy jobs for a change that touches only `items/` (the path filters), like the generated screenshots.
