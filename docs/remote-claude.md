@@ -18,6 +18,10 @@ Not goals: serving other people, running builds (GitHub CI builds), a public ser
 
 ## The pieces
 
+![The devices, processes and tools of the design](remote-claude-architecture.svg)
+
+The same in text:
+
 ```
  phone                                home machine (Pi or laptop), on Tailscale only
 ┌─────────────┐   Tailscale   ┌──────────────────────────────────────────────┐
