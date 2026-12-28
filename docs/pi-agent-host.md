@@ -271,6 +271,23 @@ the login. Heavy sessions come out of the plan's limits.
 
 ## Next
 
-This page ends where a chat works from the phone's terminal. The AppHub chat screen needs a small relay on the Pi
-that starts and resumes sessions and streams their events (the CLI's `--input-format stream-json` and
-`--output-format stream-json` modes, to be checked); that is a separate document once step 9 has passed.
+This page ends where a chat works from the phone's terminal. The AppHub chat screen and the items of
+[items.md](items.md) (phase 2: a note or a wish sent to this machine, which starts a session on it) need a small
+**relay** on the machine. The relay runs the same on the Pi and on the laptop. It will be its own document
+(`remote-claude.md`) once step 9 has passed; what it has to offer, from `items.md`:
+
+- **Receive an item:** an authenticated endpoint that takes `item.json` and its images and the repo (which must be in
+  [`apps.json`](../apps.json)), idempotent by the item's id, and acknowledges it. AppHub keeps the item in its outbox
+  until the acknowledgement.
+- **Start a session for an item** by id (a `later` item waits for AppHub's Start button; an item asked by another app is
+  always `later`).
+- **State of an item** and of every item of a repo, worked out from the open and merged PRs that list the id in
+  `pr.json`, never stored as a status.
+- **The chat of a session:** start, resume, stream events, send a message, confirm a tool, stop. Each session has a
+  **stable id**, because `pr.json` `session` may be the AppHub link of that session.
+- **Who may call it:** only AppHub, over Tailscale (the caller's Tailscale identity and a pairing secret). Never the
+  internet.
+- **The machine is not tied to the Pi:** every point above holds on the laptop.
+
+The relay talks to the CLI through its streaming JSON modes (`--input-format stream-json`,
+`--output-format stream-json`), which are to be checked against the current Claude Code documentation first.
