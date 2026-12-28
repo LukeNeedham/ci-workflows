@@ -1,0 +1,8 @@
+{
+  "type": "llm",
+  "session": "https://claude.ai/code/session_011Hqj25BYEd4ZUgCjq1u7Fv",
+  "description": "Plans the home machine for Claude Code sessions and AppHub's live chat, as an old laptop running Ubuntu Server headless (the Raspberry Pi stays on Home Assistant, outside this design).\n\n- **`docs/home-machine.md`:** step-by-step setup: back up first and verify by checksums, install Ubuntu Server on an SSD, closed lid and no sleep, heat for 24/7, Tailscale, a separate unprivileged `claude` user signed in with the owner's plan, a repo-scoped GitHub token, checks to run first, troubleshooting, terms. No JDK or Android SDK: GitHub CI builds.\n- **`docs/remote-claude.md`:** design of the relay and the AppHub chat: how it drives Claude Code, pairing and Tailscale-only access, the HTTP/SSE API (items, sessions, events, confirmations), limits for an old machine, a policy for what a session may do, failure modes, terms and cost, build order. Proposed only; flags and SDK names are marked \"check\".\n- **`docs/remote-claude-architecture.svg`:** the diagram of the devices, processes and tools, embedded in the design.\n- **`docs/items.md`:** the \"items\" design of the closed PR #188 (one inbox for feedback and wishes, sent by AppHub to this machine over Tailscale), brought in unchanged.\n\nDocs only: no `common/` change, so no library release. Nothing is tested (no laptop was available); step 11 of the guide lists the checks to do first.",
+  "testing": [
+    "Docs only, nothing to test in an app. Optionally read `docs/home-machine.md` and `docs/remote-claude.md`, and open `docs/remote-claude-architecture.svg`, and check they agree."
+  ]
+}
