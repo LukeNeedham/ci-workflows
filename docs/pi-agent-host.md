@@ -273,8 +273,8 @@ the login. Heavy sessions come out of the plan's limits.
 
 This page ends where a chat works from the phone's terminal. The AppHub chat screen and the items of
 [items.md](items.md) (phase 2: a note or a wish sent to this machine, which starts a session on it) need a small
-**relay** on the machine. The relay runs the same on the Pi and on the laptop. It will be its own document
-(`remote-claude.md`) once step 9 has passed; what it has to offer, from `items.md`:
+**relay** on the machine. The relay runs the same on the Pi and on the laptop. Its design is
+[remote-claude.md](remote-claude.md) (to be built once step 9 has passed); what it has to offer, from `items.md`:
 
 - **Receive an item:** an authenticated endpoint that takes `item.json` and its images and the repo (which must be in
   [`apps.json`](../apps.json)), idempotent by the item's id, and acknowledges it. AppHub keeps the item in its outbox
