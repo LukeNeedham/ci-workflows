@@ -1,0 +1,10 @@
+{
+  "type": "llm",
+  "session": "https://claude.ai/code/session_011Hqj26x5vUyaPsmeCRQKLr",
+  "description": "The debug bar now has its AppHub button on `main` builds too.\n\nIt only showed on PR builds, because its only link was the pull request's page. Without a PR it now opens the app's own AppHub page. A PR build is unchanged, and an app without an AppHub id still has no button.\n\nNo public API change, so this is a patch release of `common`.",
+  "testing": [
+    "Install a `main` debug build of an app with this `common` release through AppHub: the bar at the top says \"main\" and has the round AppHub button next to the Notes button.",
+    "Tap the AppHub button: AppHub opens on that app's page.",
+    "In a PR debug build, tap the AppHub button: AppHub opens on the pull request's page."
+  ]
+}

@@ -25,7 +25,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.lukeneedham.common.DebugKit
-import com.lukeneedham.common.appHubPrUrl
+import com.lukeneedham.common.debugBarAppHubUrl
 import com.lukeneedham.common.isInstalledByAppHub
 import com.lukeneedham.common.readAppHubId
 import com.lukeneedham.common.rememberAppHubOpener
@@ -92,10 +92,7 @@ private fun DebugBar(topInsets: WindowInsets, notes: NotesHostState?, actions: N
     val theme = LocalDebugTheme.current
     val openAppHub = rememberAppHubOpener()
     val info = remember { readPrInfo() }
-    val prUrl = remember(info) {
-        val appId = readAppHubId()
-        if (info != null && appId != null) appHubPrUrl(appId, info.number) else null
-    }
+    val appHubUrl = remember(info) { debugBarAppHubUrl(readAppHubId(), info?.number) }
     Box(Modifier.fillMaxWidth().hideFromSelection().background(theme.primary).windowInsetsPadding(topInsets)) {
         if (notes != null && notes.mode != NotesMode.Normal) {
             // The same height as always, with the note's buttons (or select mode's) in it
@@ -122,11 +119,11 @@ private fun DebugBar(topInsets: WindowInsets, notes: NotesHostState?, actions: N
                 overflow = TextOverflow.Ellipsis,
             )
             if (notes != null) NotesIconButton(onClick = notes::startWriting)
-            if (prUrl != null) {
+            if (appHubUrl != null) {
                 DebugBarIconButton(
                     glyph = painterResource(Res.drawable.ic_apphub),
-                    contentDescription = "Open this pull request in AppHub",
-                    onClick = { openAppHub(prUrl) },
+                    contentDescription = if (info != null) "Open this pull request in AppHub" else "Open this app in AppHub",
+                    onClick = { openAppHub(appHubUrl) },
                     // AppHub's vector is a 108 dp launcher canvas with the cube in the middle: a larger canvas that the disc clips
                     glyphSize = 52.dp,
                 )

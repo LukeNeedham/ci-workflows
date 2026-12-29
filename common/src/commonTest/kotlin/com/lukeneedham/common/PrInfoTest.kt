@@ -42,4 +42,20 @@ class PrInfoTest {
     fun linksToThePrPageById() {
         assertEquals("https://www.lukeneedham.com/applink/apphub/pr/android-dock/12", appHubPrUrl("android-dock", 12))
     }
+
+    @Test
+    fun debugBarOpensThePrPageOfAPrBuild() {
+        assertEquals("https://www.lukeneedham.com/applink/apphub/pr/android-dock/12", debugBarAppHubUrl("android-dock", 12))
+    }
+
+    @Test
+    fun debugBarOpensTheAppPageWithoutAPr() {
+        assertEquals("https://www.lukeneedham.com/applink/apphub/app/android-dock", debugBarAppHubUrl("android-dock", null))
+    }
+
+    @Test
+    fun debugBarHasNoLinkWithoutAnAppId() {
+        assertNull(debugBarAppHubUrl(null, 12))
+        assertNull(debugBarAppHubUrl(null, null))
+    }
 }
