@@ -9,7 +9,8 @@ import androidx.compose.runtime.Composable
  *  - provides the debug settings and the [theme] of the library's pages, as [ProvideDebugSettings] does (which is
  *    why an app calls this and not that);
  *  - in a debug build ([com.lukeneedham.common.DebugKitConfig.enabled]) that was installed by AppHub, shows what the build is for: the pull request
- *    that it was made from, with a way to open it in AppHub, so it is clear on every page what is being tested.
+ *    that it was made from, so it is clear on every page what is being tested, with a way to open it in AppHub (the app's own page where the build is
+ *    not of a pull request).
  *
  * A release build, or a debug build that AppHub did not install (run from the IDE, say), shows only [content], with nothing around it.
  *
