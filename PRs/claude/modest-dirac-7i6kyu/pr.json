@@ -1,0 +1,8 @@
+{
+  "type": "llm",
+  "session": "https://claude.ai/code/session_011Hqj27F6rP5rpiRqWTxzZz",
+  "description": "A new `blank` stack for projects that are not code.\n\n- The repo holds only the README it is created with: no push, no sync, no secret, no CI, no required checks.\n- A public blank project is listed in `apps.json` so AppHub shows it. A private one is not, as that file is public.\n- Removes `style` from `apps.json`, so the sync no longer adds CI to it.\n\nThe unit tests pass locally (1160). The New App workflow itself has not been run with `blank`. Merge before LukeNeedham/AppHub#214.",
+  "testing": [
+    "After merging, run the New App workflow with the stack blank and a test name, with resume on for a repo made by hand, and check that the repo still holds only its README."
+  ]
+}
