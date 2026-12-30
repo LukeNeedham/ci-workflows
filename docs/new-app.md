@@ -6,7 +6,8 @@ then follow it, and tell the user about anything you skipped and why.
 > **Which kind of project is it?** This page is the standard for an app with screens (`kmp`). Two kinds of project have a standard of
 > their own, and most of this page does not apply to them: an Android app that is **one `WebView` around one web page** is
 > [webview-app.md](webview-app.md) (`webview`), and a **cheap, disposable web app** is [web-toy-app.md](web-toy-app.md) (`web-toy`). A real
-> website is [next-js-app.md](next-js-app.md) (`next-js`). Ask the user when the request does not say.
+> website is [next-js-app.md](next-js-app.md) (`next-js`). A project that is **not code**, such as a set of documents, is `blank`: a repo with
+> only a README, and nothing on this page applies ([create-app.md](create-app.md)). Ask the user when the request does not say.
 
 - [Before you write code](#before-you-write-code)
 - [1. The project](#1-the-project)

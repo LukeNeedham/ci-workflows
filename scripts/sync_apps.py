@@ -78,7 +78,12 @@ STACKS = {
     # conventions hook: its skill is short and says there is nothing to follow
     "web-toy": {"skills": ["web-toy-conventions"], "callers": "web-toy", "caller_files": WEB_TOY_CALLERS,
                 "conventions": None, "source_ext": ".ts,.tsx,.css", "readme": False},
+    # Only a repo with its README, such as a collection of documents (docs/create-app.md). It is listed in apps.json so that AppHub shows
+    # it, and the sync gives it nothing: no skill, caller, `CLAUDE.md` block, hook or secret
+    "blank": {"skills": [], "callers": None, "caller_files": [], "conventions": None, "source_ext": "", "readme": False},
 }
+# The stack of the projects that get nothing from ci-workflows
+BLANK_STACK = "blank"
 
 BLOCK_BEGIN = "<!-- ci-workflows:begin (managed by LukeNeedham/ci-workflows, do not edit) -->"
 BLOCK_END = "<!-- ci-workflows:end -->"
@@ -508,7 +513,9 @@ def sync_wishlist(app_dir):
 
 def sync_app(app_dir, stack, tools=TOOLS, app_id=None):
     """Applies everything of [stack] to the checkout [app_dir]. Returns the paths that changed. An Android app also
-    gets its [app_id] as an asset."""
+    gets its [app_id] as an asset. A blank project gets nothing."""
+    if stack == BLANK_STACK:
+        return []
     changed = sync_skills(app_dir, stack, tools) + sync_callers(app_dir, stack, tools) + sync_claude_md(app_dir, stack, app_id) + sync_wishlist(app_dir) + sync_hooks(app_dir, stack, tools)
     if app_id and (stack == "kmp" or STACKS[stack].get("android")):
         changed += sync_app_id(app_dir, app_id)
@@ -606,6 +613,8 @@ def sync_secret(app, token, commit_token, dry_run):
 
 def sync_remote(app, token, dry_run, work, commit_token=None):
     """Syncs one app on GitHub. Returns a one-line result."""
+    if stack_of(app) == BLANK_STACK:  # not even cloned: there is nothing to keep in step, and it gets no secret
+        return f"{app['repo']}: blank, nothing to sync"
     secret = sync_secret(app, token, commit_token, dry_run)
     repo = app["repo"]
     base = os.environ.get("SYNC_GIT_BASE", "https://github.com")

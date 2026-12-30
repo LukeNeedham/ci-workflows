@@ -1,6 +1,7 @@
 """Tests for sync_apps.py. Run: python3 -m unittest discover -s tests"""
 
 import json
+import shutil
 import tempfile
 import unittest
 from pathlib import Path
@@ -215,9 +216,10 @@ class SyncApp(unittest.TestCase):
         self.assertEqual(sorted(p.name for p in (TOOLS / "callers/next-js").glob("*.yml")), sorted(s.NEXT_JS_CALLERS))
 
     def test_every_stack_names_skills_and_callers_that_exist(self):
-        self.assertEqual(["kmp", "next-js", "web-toy", "webview"], sorted(s.STACKS))
+        self.assertEqual(["blank", "kmp", "next-js", "web-toy", "webview"], sorted(s.STACKS))
         for stack, config in s.STACKS.items():
-            self.assertTrue(s.skill_names(stack), stack)
+            # A blank project gets nothing; every other stack gets a skill
+            self.assertEqual(stack != s.BLANK_STACK, bool(s.skill_names(stack)), stack)
             for name in config["caller_files"]:
                 self.assertTrue(s.caller_source(stack, name).is_file(), (stack, name))
 
@@ -226,6 +228,12 @@ class SyncApp(unittest.TestCase):
         self.assertEqual(["next-js-conventions"], s.skill_names("next-js"))
         self.assertEqual(["webview-conventions"], s.skill_names("webview"))
         self.assertEqual(["web-toy-conventions"], s.skill_names("web-toy"))
+
+    def test_the_sync_gives_a_blank_project_nothing(self):
+        app_dir = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, app_dir)
+        self.assertEqual([], s.sync_app(app_dir, "blank", app_id="notes"))
+        self.assertEqual([], list(app_dir.iterdir()))
 
     def test_there_is_no_default_stack(self):
         for entry in ({"repo": "o/a"}, {"repo": "o/a", "stack": None}, {"repo": "o/a", "stack": "react"}, {"repo": "o/a", "stack": "KMP"}):

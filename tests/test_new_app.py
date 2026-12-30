@@ -361,11 +361,11 @@ class RegisterApp(unittest.TestCase):
 class CreateApp(unittest.TestCase):
     """The order of the steps, and what is reported. The push is a stub: it is tested with the files above."""
 
-    def run_it(self, pushed=("a", "b"), listed=False, **kwargs):
+    def run_it(self, pushed=("a", "b"), listed=False, stack="kmp", private_repo=False, **kwargs):
         events = []
         answers = {
             ("GET", "/user"): {"login": "LukeNeedham"},
-            ("GET", "/repos/LukeNeedham/LyricTutor"): missing("x"),
+            ("GET", "/repos/LukeNeedham/LyricTutor"): [missing("x"), {"private": private_repo}],
             ("POST", "/user/repos"): {"default_branch": "main"},
             ("GET", f"/repos/{n.COMMON_REPO}/releases?per_page=100"): Always([{"tag_name": "common-0.8.0"}, {"tag_name": "v1", "draft": False}]),
             ("GET", f"/repos/{n.COMMON_REPO}/tags?per_page=100"): Always([{"name": "common-0.7.0"}]),
@@ -388,8 +388,22 @@ class CreateApp(unittest.TestCase):
         original = sync_apps.sync_secret
         sync_apps.sync_secret = lambda app, token, commit, dry_run: secrets.append((app["repo"], token, commit)) or (" set" if commit else "")
         self.addCleanup(setattr, sync_apps, "sync_secret", original)
-        lines = n.create_app("LyricTutor", "kmp", push=push, make_caller=make_caller, **kwargs)
+        lines = n.create_app("LyricTutor", stack, push=push, make_caller=make_caller, **kwargs)
         return lines, events, secrets
+
+    def test_a_blank_project_gets_only_its_repo_and_its_line_in_apps_json(self):
+        lines, events, secrets = self.run_it(stack="blank", create_token="create", sync_token="sync", commit_token="commit")
+
+        self.assertNotIn("push", [e[0] for e in events])
+        self.assertEqual([], secrets)
+        self.assertIn(("PUT", f"/repos/{n.COMMON_REPO}/contents/apps.json"), [(e[0], e[1]) for e in events])
+        self.assertEqual(["repo https://github.com/LukeNeedham/LyricTutor (public)", "stack blank", "apps.json: LyricTutor added"], lines)
+
+    def test_a_private_blank_project_is_not_named_in_the_public_apps_json(self):
+        lines, events, _ = self.run_it(stack="blank", private_repo=True, create_token="create", sync_token="sync")
+
+        self.assertNotIn("PUT", [e[0] for e in events])
+        self.assertEqual("apps.json: LyricTutor not listed, as it is private", lines[-1])
 
     def test_the_steps_run_in_order_and_the_app_is_listed_last(self):
         lines, events, secrets = self.run_it(create_token="create", sync_token="sync", commit_token="commit")
