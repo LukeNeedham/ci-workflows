@@ -27,6 +27,8 @@ CHECKS = {
     "webview": ["android / test", "android / common-version"],
     "next-js": ["web / check"],
     "web-toy": ["web / test"],
+    # A blank project has no CI, so there is nothing to require
+    "blank": [],
 }
 
 
@@ -82,6 +84,8 @@ def is_right(existing, stack):
 
 def ensure(call, repo, stack, dry_run=False):
     """Makes the ruleset of [repo] right, with [call](method, path, body) as the GitHub API. Returns what was done, in a line."""
+    if not checks_for(stack):
+        return f"{repo}: has no tests to require"
     listed = call("GET", f"/repos/{repo}/rulesets") or []
     found = next((r for r in listed if r.get("name") == RULESET_NAME), None)
     required = ", ".join(checks_for(stack))

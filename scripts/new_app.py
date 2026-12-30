@@ -18,7 +18,8 @@ What it does, in this order (see docs/create-app.md):
 
 What step 2 pushes depends on the --stack (docs/create-app.md): `kmp` is the Android app above; `next-js` is the first sync of that
 stack and a minimal Next.js website (templates/next-js, with yarn.lock made on the spot); `webview` is the first sync and a one-activity
-WebView app (templates/webview, docs/webview-app.md); `web-toy` is the first sync and a bare Next.js page (templates/web-toy, docs/web-toy-app.md).
+WebView app (templates/webview, docs/webview-app.md); `web-toy` is the first sync and a bare Next.js page (templates/web-toy, docs/web-toy-app.md);
+`blank` pushes nothing and sets no secret, so the repo holds only the README it was created with.
 
 Every step can be repeated: with --resume an existing repo is carried on with, and a step that is done is skipped.
 
@@ -34,6 +35,7 @@ Needs PyYAML, PyNaCl (for the secret) and keytool (any JDK). Environment variabl
     python3 scripts/new_app.py MySite --stack next-js        create a Next.js website
     python3 scripts/new_app.py MyWrapper --stack webview     create an Android app that wraps a web page
     python3 scripts/new_app.py MyToy --stack web-toy         create a disposable web app
+    python3 scripts/new_app.py MyNotes --stack blank         create a repo with only a README
     python3 scripts/new_app.py LyricTutor --stack kmp --private  as a private repo
     python3 scripts/new_app.py LyricTutor --stack kmp --resume   carry on with a repo that exists
     python3 scripts/new_app.py LyricTutor --stack kmp --dry-run  only check the name and show what would be done
@@ -304,6 +306,8 @@ def scaffold_next_js(app_dir, name, tools=TOOLS, year=None, install=install_depe
 def set_up_app(app_dir, name, common_version, stack, tools=TOOLS, keystore=make_debug_keystore, install=install_dependencies):
     """The first sync and the scaffold of [stack], applied to the checkout [app_dir]. Returns the paths that changed.
     [common_version] is the shared library's, which only an Android app has."""
+    if stack == sync_apps.BLANK_STACK:
+        return []
     synced = sync_apps.sync_app(app_dir, stack, tools)
     if stack in VERCEL_STACKS:
         return synced + scaffold_next_js(app_dir, name, tools, install=install, stack=stack)
@@ -332,7 +336,8 @@ def repo_exists(call, repo):
         raise
 
 
-DESCRIPTIONS = {"kmp": "an Android app", "next-js": "a website", "webview": "an Android app that wraps a web page", "web-toy": "a web toy"}
+DESCRIPTIONS = {"kmp": "an Android app", "next-js": "a website", "webview": "an Android app that wraps a web page", "web-toy": "a web toy",
+                "blank": "a blank project"}
 
 
 def create_repo(call, name, private, stack, resume=False, owner=OWNER):
@@ -437,20 +442,30 @@ def create_app(name, stack, private=False, resume=False, create_token=None, sync
         common_version = fetch_common_version(make_caller(sync_token))
         lines.append(f"shared library common {common_version}")
 
-    work = tempfile.mkdtemp(prefix="new_app_")
-    try:
-        changed = push(repo, name, sync_token, work, common_version, stack)
-    finally:
-        shutil.rmtree(work, ignore_errors=True)
-    lines.append(f"stack {stack}")
-    lines.append(f"first commit on {DEFAULT_BRANCH}: {len(changed)} files" if changed else "first commit: nothing to add, already done")
+    if stack == sync_apps.BLANK_STACK:
+        # The README that GitHub made with the repo is all a blank project holds: nothing is pushed and it gets no secret
+        lines.append(f"stack {stack}")
+    else:
+        work = tempfile.mkdtemp(prefix="new_app_")
+        try:
+            changed = push(repo, name, sync_token, work, common_version, stack)
+        finally:
+            shutil.rmtree(work, ignore_errors=True)
+        lines.append(f"stack {stack}")
+        lines.append(f"first commit on {DEFAULT_BRANCH}: {len(changed)} files" if changed else "first commit: nothing to add, already done")
 
-    # The secret goes in before the app is listed, so that the sync that listing starts finds nothing left to do
-    secret = sync_apps.sync_secret({"repo": repo}, sync_token, commit_token, dry_run=False)
-    lines.append(f"secret {sync_apps.COMMIT_TOKEN_SECRET} " + ("set" if secret else "not set (no token for it)"))
+        # The secret goes in before the app is listed, so that the sync that listing starts finds nothing left to do
+        secret = sync_apps.sync_secret({"repo": repo}, sync_token, commit_token, dry_run=False)
+        lines.append(f"secret {sync_apps.COMMIT_TOKEN_SECRET} " + ("set" if secret else "not set (no token for it)"))
 
-    if stack in VERCEL_STACKS:
-        lines += set_up_vercel(repo, name, vercel_token, vercel_team, make_vercel_call)
+        if stack in VERCEL_STACKS:
+            lines += set_up_vercel(repo, name, vercel_token, vercel_team, make_vercel_call)
+
+    # apps.json is public, and AppHub does not show a private repo: a private blank project is not named there. The repo is asked,
+    # as a caller that made it itself does not say whether it is private
+    if stack == sync_apps.BLANK_STACK and make_caller(sync_token)("GET", f"/repos/{repo}").get("private"):
+        lines.append(f"apps.json: {name} not listed, as it is private")
+        return lines
 
     added = register_app(make_caller(sync_token), name, repo, stack)
     lines.append(f"apps.json: {name} " + ("added" if added else "was already listed"))
@@ -486,6 +501,14 @@ def next_steps(name, stack, vercel_done=False):
             f"https://github.com/apps/claude/installations/select_target\n"
             f"- Start a Claude Code session on it: https://claude.ai/code/new?repo={OWNER}%2F{name}\n"
         )
+    if stack == sync_apps.BLANK_STACK:
+        return (
+            f"### Next\n\n"
+            f"- Open the repo: https://github.com/{OWNER}/{name}\n"
+            f"- Give the Claude GitHub App access to the repo, unless its installation covers all repositories: "
+            f"https://github.com/apps/claude/installations/select_target\n"
+            f"- Start a Claude Code session on it: https://claude.ai/code/new?repo={OWNER}%2F{name}\n"
+        )
     package = package_name(name)
     return (
         f"### Next\n\n"
@@ -501,7 +524,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("name", help="the name of the project and of its repo")
     parser.add_argument("--stack", required=True, choices=list(sync_apps.STACKS),
-                        help="what the project is built with: kmp (an Android app), webview (an Android app wrapping a web page), next-js (a website) or web-toy (a disposable web app). Required: there is no default")
+                        help="what the project is built with: kmp (an Android app), webview (an Android app wrapping a web page), next-js (a website) or web-toy (a disposable web app) or blank (only a README). Required: there is no default")
     parser.add_argument("--private", action="store_true", help="create a private repo (default: public)")
     parser.add_argument("--resume", action="store_true", help="carry on with a repo that already exists")
     parser.add_argument("--dry-run", action="store_true", help="check the name and say what would be done; change nothing")

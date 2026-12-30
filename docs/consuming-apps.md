@@ -6,7 +6,7 @@ are meant**, and "update all consuming apps to the latest library version" is ev
 
 **The list is [`apps.json`](../apps.json)**, which the [sync](sync.md) also reads: one entry per project, its `name`, its
 `repo`, its `id` ([below](#the-apphub-id)) and its `stack`, which is always written out, with no default: `kmp` (Kotlin Multiplatform: an Android app that also
-builds for iOS and the web), `webview` (an Android app that is one `WebView` around a web page, [webview-app.md](webview-app.md)), `next-js` (a website only, [next-js-app.md](next-js-app.md)) or `web-toy` (a disposable web app with no architecture, [web-toy-app.md](web-toy-app.md)). A `next-js` entry can also have a
+builds for iOS and the web), `webview` (an Android app that is one `WebView` around a web page, [webview-app.md](webview-app.md)), `next-js` (a website only, [next-js-app.md](next-js-app.md)) or `web-toy` (a disposable web app with no architecture, [web-toy-app.md](web-toy-app.md)). A `blank` entry is only a repo with a README ([create-app.md](create-app.md)): it consumes nothing. A `next-js` entry can also have a
 `productionUrl`, the address of its production deployment (`https://lukeneedham.com`): AppHub's pill for the website opens it, and nothing
 else reads it. It is optional, because a new website has no domain yet: add it when it has one. Nothing else is configured per
 project ([app-config.md](app-config.md)): every project of a stack gets that stack's workflow callers and skill by the sync.
