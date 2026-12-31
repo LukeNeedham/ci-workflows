@@ -1,0 +1,8 @@
+{
+  "type": "llm",
+  "session": "https://claude.ai/code/session_011Hqj233U1kqjsDhx6vdfK7",
+  "description": "Demo videos no longer have black bars down their sides.\n\nThe recording was always 720x1280 (9:16), while the emulator's screen (`pixel_6`) is 1080x2400 (9:20), so `screenrecord` added bars to the picture itself. That also put the timeline's `bounds`, which are fractions of the display, slightly off horizontally.\n\n`scripts/demo_record.py` now reads the screen size from the device (`wm size`) and records 720 px wide at that shape (720x1600 today), so a change of emulator profile needs nothing else. When the size cannot be read it warns and records at 720x1280 as before.\n\nOnly newly recorded demos change.",
+  "testing": [
+    "Open the artifact of the Library UI tests run of this PR and check that the videos have no black bars at the sides."
+  ]
+}
