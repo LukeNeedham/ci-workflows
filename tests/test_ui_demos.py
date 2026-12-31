@@ -317,10 +317,29 @@ class RecorderTest(unittest.TestCase):
 
     def test_a_segment_runs_the_clock_and_screenrecord_in_one_shell(self):
         runner = FakeRunner()
-        rec = self.recorder(runner)
+        rec = self.recorder(runner, size="720x1600")
         script = rec.script("/sdcard/rec_0.mp4")
-        self.assertIn("date +%s%3N; exec screenrecord --size 720x1280", script)
+        self.assertIn("date +%s%3N; exec screenrecord --size 720x1600", script)
         self.assertIn("--time-limit 170", script)
+
+    def size(self, wm_size):
+        class R(FakeRunner):
+            def run(self, command, **kwargs):
+                return drun.Result(0, wm_size)
+
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            size = dr.recording_size(drun.Adb(R()))
+        return size, out.getvalue()
+
+    def test_the_recording_has_the_shape_of_the_screen(self):
+        self.assertEqual(("720x1600", ""), self.size("Physical size: 1080x2400\n"))
+        self.assertEqual("720x1560", self.size("Physical size: 1080x2340\n")[0])
+        self.assertEqual("720x1280", self.size("Physical size: 1080x2400\nOverride size: 1080x1920\n")[0])
+
+    def test_an_unreadable_screen_size_falls_back_with_a_warning(self):
+        size, out = self.size("")
+        self.assertEqual("720x1280", size)
+        self.assertIn("::warning::", out)
 
     def test_stop_tells_screenrecord_on_the_device_and_then_pulls(self):
         with tempfile.TemporaryDirectory() as d:

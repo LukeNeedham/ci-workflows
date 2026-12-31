@@ -20,7 +20,8 @@ from dataclasses import dataclass
 from pathlib import Path
 
 SEGMENT_SECONDS = 170
-SIZE = "720x1280"
+WIDTH = 720                  # of the recording, as wide as the clips (stitch_demo.py)
+FALLBACK_SIZE = "720x1280"   # only when the device does not say how big its screen is
 BIT_RATE = 4_000_000
 MAX_QUICK_FAILURES = 3
 QUICK_SECONDS = 3
@@ -47,8 +48,20 @@ class Segment:
         return self.start_ms + int(self.seconds * 1000)
 
 
+def recording_size(adb):
+    """The `--size` of the recording: WIDTH wide and the shape of the device's screen. `screenrecord` adds black bars to a picture of another shape."""
+    output = adb.shell("wm size").stdout
+    # "Physical size: 1080x2400", and after it "Override size: ..." when the size was changed: the last one is what is on the screen
+    sizes = re.findall(r"size: (\d+)x(\d+)", output)
+    if not sizes or 0 in map(int, sizes[-1]):
+        print(f"::warning::Could not read the screen size (got '{output.strip()[:200]}'): recording at {FALLBACK_SIZE}.", flush=True)
+        return FALLBACK_SIZE
+    width, height = map(int, sizes[-1])
+    return f"{WIDTH}x{round(WIDTH * height / width / 2) * 2}"  # the encoder needs even numbers
+
+
 class Recorder:
-    def __init__(self, adb, runner, offset_ms=0, size=SIZE, bit_rate=BIT_RATE, segment_seconds=SEGMENT_SECONDS,
+    def __init__(self, adb, runner, offset_ms=0, size=None, bit_rate=BIT_RATE, segment_seconds=SEGMENT_SECONDS,
                  clock=time.time, sleep=time.sleep, probe=None):
         self.adb, self.runner, self.offset_ms = adb, runner, offset_ms
         self.size, self.bit_rate, self.segment_seconds = size, bit_rate, segment_seconds
@@ -101,6 +114,9 @@ class Recorder:
             index += 1
 
     def start(self):
+        if self.size is None:
+            self.size = recording_size(self.adb)
+            print(f"Recording size {self.size}", flush=True)
         self.thread = threading.Thread(target=self.loop, daemon=True)
         self.thread.start()
 

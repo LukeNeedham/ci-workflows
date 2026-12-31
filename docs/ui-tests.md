@@ -176,7 +176,7 @@ in `epochMs`; the failure screenshot is next to it as `.png`.
 ```
 
 `scripts/stitch_demo.py` needs the device clock at the start of the recording. For each demo it cuts `demoStart`..`demoStop` from **0.5 s before `demoStart`** (the screen before the first action) to **0.15 s before `demoStop`** (the first frame after it can already be the closing window: the activity is closed right after the test ends, and anything later is a blank window; the demo holds its last state on screen until `demoStop`), **re-encodes** (frame accurate, constant frame rate, because `screenrecord` records
-at a variable one) at 720 px wide, h264, `faststart`. **Nothing is drawn on the clip**: it is the plain screen (720 px wide, the height of the display's aspect). The entries inside the demo become the steps of its
+at a variable one) at 720 px wide, h264, `faststart`. The recording itself is made at 720 px wide and the shape of the screen, which `scripts/demo_record.py` reads from the device (`wm size`): at any other shape `screenrecord` adds black bars to the picture. **Nothing is drawn on the clip**: it is the plain screen (720 px wide, the height of the display's aspect). The entries inside the demo become the steps of its
 [timeline](#the-timeline-of-a-clip-the-contract-between-ci-and-apphub), `<slug>.json` next to `<slug>.mp4`, each from its own timestamp until the next entry (the last until the end of the clip).
 A clip over 60 s or under 4 s fails and names the demo.
 
