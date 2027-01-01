@@ -7,6 +7,7 @@ A clip is just the screen, 720 px wide, and its timeline (`<slug>.json`, docs/ui
 scaled down to gray, and the mean change from one frame to the next is taken. That gives the times when the **picture** changed, which are compared with
 the **steps** of the timeline (the moment AppHub shows a caption or a highlight). Three things are asserted (`problems`):
 
+  * the picture holds still while a component is highlighted (`highlight` of a step): no big change of it inside that window;
   * the clip starts on the screen BEFORE the first action: the first change of the picture comes after the first step, at most `max_lag` before it
     (a picture that changes before its step means the timeline runs late: the old bug of 0.2-0.8 s) and, for the same reason, no change of the
     picture is allowed to come just before any step (`max_lag`, and not more than `window` before it);
@@ -72,7 +73,7 @@ def is_blank(frame):
     return mean >= BLANK_MEAN and spread <= BLANK_SPREAD
 
 
-def problems(app_changes, step_starts, last_frame, seconds, max_lag=MAX_LAG, window=WINDOW, first_change_limit=FIRST_CHANGE_LIMIT, hold=HOLD, big_changes=None, first_action=None):
+def problems(app_changes, step_starts, last_frame, seconds, max_lag=MAX_LAG, window=WINDOW, first_change_limit=FIRST_CHANGE_LIMIT, hold=HOLD, big_changes=None, first_action=None, highlights=()):
     """The timing problems of one clip, from the starts of the events of the picture and the `startMs` of the steps of its timeline (see the module doc). [] when it is fine."""
     found = []
     if not step_starts:
@@ -91,6 +92,10 @@ def problems(app_changes, step_starts, last_frame, seconds, max_lag=MAX_LAG, win
             if late:
                 found.append(f"the picture changes at {late[0]:.2f} s, {step - late[0]:.2f} s before the step that starts at {step:.2f} s "
                              f"(limit {max_lag:.2f} s)")
+    for start, end in highlights:
+        moved = [t for t in (app_changes if big_changes is None else big_changes) if start + max_lag < t < end - max_lag]
+        if moved:
+            found.append(f"the picture changes at {moved[0]:.2f} s while a component is highlighted ({start:.2f} s to {end:.2f} s)")
     if last_frame is not None and is_blank(last_frame):
         found.append("the clip ends on a blank white frame")
     if any(t > seconds - hold for t in (app_changes if big_changes is None else big_changes)):
@@ -107,7 +112,7 @@ def timeline_steps(video):
 
 
 def measure(video, run=subprocess.run, fps=FPS):
-    """(picture event starts, step starts, last frame, seconds, big changes, first changing step) of a clip: `big changes` are the starts of the changes of
+    """(picture event starts, step starts, last frame, seconds, big changes, first changing step, highlight windows) of a clip: `big changes` are the starts of the changes of
     more than HOLD_DIFF, what the held end is checked against; the steps are the `startMs` of its timeline, in seconds."""
     app = gray_frames(video, "iw:ih:0:0", SMALL, fps, run)
     if not app:
@@ -116,7 +121,8 @@ def measure(video, run=subprocess.run, fps=FPS):
     # the first step that changes something: an assertion or a note changes nothing, so the first change of the picture belongs to a later step
     action = next((s["startMs"] / 1000 for s in steps if s.get("kind") not in ("assert", "note")), None)
     big = change_times(app, HOLD_DIFF, fps)
-    return groups(change_times(app, APP_DIFF, fps)), [s["startMs"] / 1000 for s in steps], app[-1], len(app) / fps, big, action
+    highlights = [(s["highlight"]["startMs"] / 1000, s["highlight"]["endMs"] / 1000) for s in steps if "highlight" in s]
+    return groups(change_times(app, APP_DIFF, fps)), [s["startMs"] / 1000 for s in steps], app[-1], len(app) / fps, big, action, highlights
 
 
 def check_manifest(manifest, max_lag=MAX_LAG, run=subprocess.run, out=print):
@@ -126,9 +132,9 @@ def check_manifest(manifest, max_lag=MAX_LAG, run=subprocess.run, out=print):
     for clip in json.loads(path.read_text()).get("clips", []):
         where = f"'{clip.get('demo')}' of {clip.get('test')}"
         video = path.parent / clip["file"]
-        app, bar, last, seconds, big, action = measure(video, run)
+        app, bar, last, seconds, big, action, highlights = measure(video, run)
         out(f"Timing of {where}: {seconds:.2f} s; picture changes at {[round(t, 2) for t in app]}; steps at {[round(t, 2) for t in bar]}; big changes at {[round(t, 2) for t in big]}")
-        found += [f"{where}: {p}" for p in problems(app, bar, last, seconds, max_lag, big_changes=big, first_action=action)]
+        found += [f"{where}: {p}" for p in problems(app, bar, last, seconds, max_lag, big_changes=big, first_action=action, highlights=highlights)]
     return found
 
 
@@ -142,7 +148,7 @@ def main(argv):
     m.add_argument("clip")
     args = parser.parse_args(argv)
     if args.command == "measure":
-        app, bar, last, seconds, _, _ = measure(args.clip)
+        app, bar, last, seconds, _, _, _ = measure(args.clip)
         print(json.dumps({"seconds": round(seconds, 2), "pictureChanges": [round(t, 2) for t in app], "stepStarts": [round(t, 2) for t in bar],
                           "endsBlank": is_blank(last)}))
         return 0

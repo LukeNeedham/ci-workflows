@@ -126,6 +126,14 @@ class StepsTest(unittest.TestCase):
         self.assertNotIn("tag", second)
         self.assertNotIn("bounds", second)
 
+    def test_the_highlight_runs_from_the_start_of_the_step_to_the_action_and_needs_bounds(self):
+        bounds = {"left": 0.1, "top": 0.2, "right": 0.9, "bottom": 0.3}
+        demo = self.demo(entry("action", 4.5, caption="Tap: a", action="tap", bounds=bounds, highlightEndEpochMs=at(5.5)),
+                         entry("action", 7, caption="Tap: b", action="tap", highlightEndEpochMs=at(8)))
+        first, second = s.steps_of(demo, START, 3500, 10000)
+        self.assertEqual({"startMs": 1000, "endMs": 2000}, first["highlight"])
+        self.assertNotIn("highlight", second)
+
     def test_bounds_are_clamped_and_a_bad_bounds_is_left_out(self):
         self.assertEqual({"left": 0.0, "top": 0.5, "right": 1.0, "bottom": 1.0}, s.bounds_of({"bounds": {"left": -0.2, "top": 0.5, "right": 1.4, "bottom": 1}}))
         for bad in ({"left": 0.1}, {"left": "a", "top": 0, "right": 1, "bottom": 1}, [0, 0, 1, 1], None):

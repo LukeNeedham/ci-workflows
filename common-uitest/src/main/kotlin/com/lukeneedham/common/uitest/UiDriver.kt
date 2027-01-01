@@ -30,22 +30,27 @@ internal class UiDriver(
     }
 
     /**
-     * An action about a component: the time of its log entry is when it was taken, but the entry is written once its node is there, because that is when its
-     * bounds are known (the block calls `found` with them, after waiting for the node); when the node never comes, it is written without them.
+     * An action about a component. [block] waits for the node to be on screen, calls `ready` with how to read its bounds, then acts. Inside a demo `ready`
+     * lets the screen settle, then holds it still for the highlight: the log entry says when the highlight starts (`epochMs`, also when the step starts) and
+     * ends (`highlightEndEpochMs`, just before the action). So a highlight is never drawn before its component is there, nor once the action changes the
+     * screen. When the node never comes, the entry is written without either.
      */
-    fun componentAction(caption: String, kind: String, tag: String?, block: (found: (ScreenBounds?) -> Unit) -> Unit) {
+    fun componentAction(caption: String, kind: String, tag: String?, block: (ready: (bounds: () -> ScreenBounds?) -> Unit) -> Unit) {
         val takenAt = log.now()
         var written = false
-        val write: (ScreenBounds?) -> Unit = { bounds ->
-            if (!written) {
-                written = true
-                log.action(caption, kind, tag, bounds, takenAt)
-            }
+        val ready: (() -> ScreenBounds?) -> Unit = { locate ->
+            rule.waitForIdle()
+            pause(UiTestDefaults.demoSettle)
+            val bounds = locate()
+            val shownAt = log.now()
+            pause(UiTestDefaults.demoHighlight)
+            written = true
+            log.action(caption, kind, tag, bounds, shownAt, highlightEndMs = if (inDemo && bounds != null) log.now() else null)
         }
         try {
-            attempt(caption) { block(write) }
+            attempt(caption) { block(ready) }
         } finally {
-            write(null)
+            if (!written) log.action(caption, kind, tag, epochMs = takenAt)
         }
         settle()
     }
@@ -127,6 +132,11 @@ internal class UiDriver(
 
     private fun settle() {
         rule.waitForIdle()
-        if (inDemo) Thread.sleep(UiTestDefaults.demoPause.inWholeMilliseconds)
+        pause(UiTestDefaults.demoPause)
+    }
+
+    /** Only a demo is recorded, so only a demo waits for the viewer. */
+    private fun pause(duration: Duration) {
+        if (inDemo) Thread.sleep(duration.inWholeMilliseconds)
     }
 }

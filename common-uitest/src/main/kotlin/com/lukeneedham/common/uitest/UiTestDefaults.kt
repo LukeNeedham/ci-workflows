@@ -15,6 +15,12 @@ public object UiTestDefaults {
     /** What the video of a demo lingers after each action, so the result of a tap can be seen. Only inside a `demo { }`. */
     internal val demoPause: Duration = 1500.milliseconds
 
+    /** Inside a `demo { }`, how long a component that is shown is left before it is highlighted: what brought it there must be over and drawn in the video. */
+    internal val demoSettle: Duration = 700.milliseconds
+
+    /** Inside a `demo { }`, how long the screen is held with the component highlighted, before the action is done. */
+    internal val demoHighlight: Duration = 1000.milliseconds
+
     /** How long the screen is still before `demoStart` (a setup action just before it may still be animating): the clip starts 0.5 s before demoStart and must show a still screen. */
     internal val demoLeadIn: Duration = 700.milliseconds
 

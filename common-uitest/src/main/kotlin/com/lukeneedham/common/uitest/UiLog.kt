@@ -7,7 +7,7 @@ import java.io.File
  * The log of one test: one JSON line per entry, written and closed at once so that a crash loses nothing, with the device clock in `epochMs`
  * (the stitcher cuts the screen recording with it, scripts/stitch_demo.py). Kinds: begin, action, system, note, flash, demoStart, demoStop, failure, end.
  * `begin` also has `screen` (the display in pixels); an `action` has `action` (its kind: tap, longPress, type, clear, scroll, swipe, back, assert) and, when it is about a
- * component, `tag` and `bounds` (fractions of the display, taken at the start of the action), from which the stitcher writes the timeline AppHub draws
+ * component, `tag` and `bounds` (fractions of the display) and, in a demo, `highlightEndEpochMs` (the highlight runs from `epochMs` to it), from which the stitcher writes the timeline AppHub draws
  * (docs/ui-tests.md, "The timeline of a clip").
  * `flash` is the clapperboard of the recording: the whole screen shows a magenta flash for `durationMs`, and `epochMs` is the moment it was drawn, so that the
  * stitcher finds the flash in the video and knows the device clock of every frame (scripts/demo_sync.py).
@@ -34,10 +34,11 @@ internal class UiLog(val file: File, private val clock: () -> Long = System::cur
         append(entry)
     }
 
-    /** [epochMs] is the moment the action was taken, which can be before the entry is written (the bounds are known once its node is there). */
-    fun action(caption: String, kind: String, tag: String? = null, bounds: ScreenBounds? = null, epochMs: Long = clock()) {
+    /** [epochMs] is when the step starts, which can be before the entry is written; [highlightEndMs] is when its highlight ends, just before the action. */
+    fun action(caption: String, kind: String, tag: String? = null, bounds: ScreenBounds? = null, epochMs: Long = clock(), highlightEndMs: Long? = null) {
         val entry = JSONObject().put("kind", "action").put("epochMs", epochMs).put("caption", caption).put("action", kind)
         if (tag != null) entry.put("tag", tag)
+        if (highlightEndMs != null) entry.put("highlightEndEpochMs", highlightEndMs)
         if (bounds != null) {
             entry.put("bounds", JSONObject().put("left", bounds.left).put("top", bounds.top).put("right", bounds.right).put("bottom", bounds.bottom))
         }
