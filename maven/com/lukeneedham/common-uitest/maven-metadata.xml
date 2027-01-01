@@ -3,8 +3,8 @@
   <groupId>com.lukeneedham</groupId>
   <artifactId>common-uitest</artifactId>
   <versioning>
-    <latest>4.2.0-pr193.9</latest>
-    <release>4.2.0-pr193.9</release>
+    <latest>4.2.0-pr193.10</latest>
+    <release>4.2.0-pr193.10</release>
     <versions>
       <version>4.1.0</version>
       <version>4.1.1</version>
@@ -14,7 +14,8 @@
       <version>4.1.5</version>
       <version>4.1.6</version>
       <version>4.2.0-pr193.9</version>
+      <version>4.2.0-pr193.10</version>
     </versions>
-    <lastUpdated>20270101114232</lastUpdated>
+    <lastUpdated>20270101115047</lastUpdated>
   </versioning>
 </metadata>
