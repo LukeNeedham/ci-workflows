@@ -9,7 +9,8 @@ the **steps** of the timeline (the moment AppHub shows a caption or a highlight)
 
   * the picture holds still while a component is highlighted (`highlight` of a step): no big change of it inside that window;
   * the clip starts on the screen BEFORE the first action: the first change of the picture comes after the first step, at most `max_lag` before it
-    (a picture that changes before its step means the timeline runs late: the old bug of 0.2-0.8 s) and, for the same reason, no change of the
+    (a picture that changes before its step means the timeline runs late: the old bug of 0.2-0.8 s; a first step with a
+    highlight waited for its component, so what changed more than `window` before it is that component appearing) and, for the same reason, no change of the
     picture is allowed to come just before any step (`max_lag`, and not more than `window` before it);
   * the first change of the picture is not later than `first_change_limit` after the first step (the step belongs to that action);
   * the clip does not end on a blank window: the last frame is not an empty white one, and the picture does not change during the last `hold` seconds
@@ -81,7 +82,9 @@ def problems(app_changes, step_starts, last_frame, seconds, max_lag=MAX_LAG, win
     first_step = step_starts[0]
     if app_changes:
         first = app_changes[0]
-        if first < first_step - max_lag:
+        # A step with a highlight starts only once its component is on screen and settled, so what brought it there changes the picture well before it
+        waited = any(start == first_step for start, _ in highlights)
+        if first < first_step - max_lag and (not waited or any(first_step - window <= t < first_step - max_lag for t in app_changes)):
             found.append(f"the picture changes at {first:.2f} s but the first step of the timeline only starts at {first_step:.2f} s "
                          f"({first_step - first:.2f} s late, limit {max_lag:.2f} s): the first action is not on screen before its step")
         elif first > (first_step if first_action is None else first_action) + first_change_limit:

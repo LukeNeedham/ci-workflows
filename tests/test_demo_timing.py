@@ -37,6 +37,15 @@ class ProblemsTest(unittest.TestCase):
         self.assertEqual(1, len(found))
         self.assertIn("late", found[0])
 
+    def test_a_component_appearing_well_before_its_highlight_is_not_a_late_step(self):
+        self.assertEqual([], t.problems([0.87, 3.0], [1.64], b"\x20" * 100, 6.0, highlights=[(1.64, 2.64)]))
+        # Just before the step it is still a late timeline, and so is any early change before a step with no highlight
+        self.assertTrue(t.problems([1.2], [1.64], b"\x20" * 100, 6.0, highlights=[(1.64, 2.64)]))
+        self.assertTrue(t.problems([0.87], [1.64], b"\x20" * 100, 6.0))
+
+    def test_a_change_while_a_component_is_highlighted_fails(self):
+        self.assertIn("highlighted", " ".join(t.problems([1.5], [1.0], b"\x20" * 100, 6.0, highlights=[(1.0, 2.0)])))
+
     def test_a_small_lag_is_tolerated(self):
         self.assertEqual([], t.problems([0.9], [1.0], b"\x20" * 100, 6.0))
         self.assertEqual([], t.problems([0.86], [1.0], b"\x20" * 100, 6.0))
