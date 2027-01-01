@@ -153,7 +153,8 @@ def bounds_of(entry):
 def steps_of(demo, record_start_ms, clip_start_ms, duration_ms):
     """The steps of a demo for its timeline: times in ms from the first frame of the clip, each step until the next one and the last until the end of
     the clip, clamped to the clip. An entry with no caption text is no step; a step that would last no time is dropped. `kind` is the kind the log gives
-    an `action` (tap, longPress, ...; `action` for a log of an older library), `system` or `note`; `tag` and `bounds` only when the entry has them."""
+    an `action` (tap, longPress, ...; `action` for a log of an older library), `system` or `note`; `tag` and `bounds` only when the entry has them, and with bounds `highlight`, the times to draw them
+    between (from the start of the step to `highlightEndEpochMs`, the moment of the action)."""
     entries = [e for e in demo.entries if one_line(str(e.get("caption", "")))]
     starts = [min(duration_ms, max(0, int(e["epochMs"]) - record_start_ms - clip_start_ms)) for e in entries]
     steps = []
@@ -168,6 +169,11 @@ def steps_of(demo, record_start_ms, clip_start_ms, duration_ms):
         bounds = bounds_of(entry)
         if bounds:
             step["bounds"] = bounds
+            highlight_end = entry.get("highlightEndEpochMs")
+            if isinstance(highlight_end, (int, float)) and not isinstance(highlight_end, bool):
+                highlight_end = min(end, int(highlight_end) - record_start_ms - clip_start_ms)
+                if highlight_end > starts[index]:
+                    step["highlight"] = {"startMs": starts[index], "endMs": highlight_end}
         steps.append(step)
     return steps
 

@@ -103,7 +103,7 @@ A test imports nothing from `androidx.compose.ui.test`, Espresso or UiAutomator 
 | `perform(FavouritesFlowRoutines.openFlagList)` | (its actions) | [Reusable setup](#routines) |
 
 Every action **writes its caption to the log, then performs**, and waits up to `UiTestDefaults.timeout` (10 s, `timeout = 20.seconds` per call, at most 30 s, `UIT-10`) for its node, so a test has no sleeps.
-A caption is made only from the kind of action and the **description of the tag**. Inside a `demo { }` the library lets the result stay on screen for 1.5 s after each action, so the video can be read.
+A caption is made only from the kind of action and the **description of the tag**. Every action waits until its component is shown. Inside a `demo { }` the library also lets the screen settle (0.7 s), holds it with the component highlighted (1 s) before the action, and lets the result stay for 1.5 s after it, so the video can be read.
 
 `UiTestRule` also: puts the emulator in a **baseline** before each test (online, default font size, light theme, portrait, **no notification over the app**: heads-up notifications are off and the shade is closed) and again after it, **also when the test fails**; takes a **screenshot when it fails**; writes the
 [log](#the-log). Length limits (`UIT-2`): a test method is at most 25 lines and a scenario at most 30 actions. Test methods are named for what they check, never start with `test`, and are unique in the app (`UIT-5`, `UIT-19`).
@@ -195,23 +195,24 @@ other format: every clip has a timeline (a reader that cannot get it plays the v
   "video": {"width": 720, "height": 1560, "durationMs": 12400},
   "steps": [
     {"startMs": 700, "endMs": 2300, "kind": "tap", "caption": "Tap: France flag card", "tag": "FlagListPage.flagCard.fr",
-     "bounds": {"left": 0.05, "top": 0.31, "right": 0.95, "bottom": 0.42}},
+     "bounds": {"left": 0.05, "top": 0.31, "right": 0.95, "bottom": 0.42}, "highlight": {"startMs": 700, "endMs": 1700}},
     {"startMs": 2300, "endMs": 4100, "kind": "system", "caption": "System: Network offline"}
   ]
 }
 ```
 
-- **Times are integer milliseconds from the first frame of that clip**, already remapped by the cut (so the reader does no arithmetic), from the same synced device clock as before. `startMs` is the time of the log entry (the moment the action is taken), `endMs` is the next step's `startMs`, the last one's is the length of the clip. `0 <= startMs < endMs <= video.durationMs`; steps are in order and do not overlap.
+- **Times are integer milliseconds from the first frame of that clip**, already remapped by the cut (so the reader does no arithmetic), from the same synced device clock as before. `startMs` is the time of the log entry (for a step about a component, the moment it is on screen and settled; otherwise the moment the action is taken), `endMs` is the next step's `startMs`, the last one's is the length of the clip. `0 <= startMs < endMs <= video.durationMs`; steps are in order and do not overlap.
 - **`video`** is read from the encoded file (`ffprobe`): `width` is 720, `height` follows the aspect of the display (even number), `durationMs` is the real length. The clip is just the screen: no bar, no padding.
 - **`kind`** mirrors the log: for an action `tap`, `longPress`, `type`, `clear`, `scroll`, `swipe`, `back`, `assert` (`see` and `seeNot`), `system`, `note`; a reader treats an unknown kind as a plain step (the list may grow, never shrinks). `caption` is the same text as before (kind and tag description; never typed text or node text: `UIT-18`).
   `tag` is the test tag (`StaticTag.value`) the step is about, absent for a step with no component.
 - **`bounds`** are the bounds of the component the step is about, **fractions (0..1) of the display** (`left`, `top`, `right`, `bottom`), taken in **screen** coordinates (`screenrecord` records the whole display, system bars included; the test reads the node's bounds in the window with `boundsInWindow` and adds the position of the window on the screen,
-  or asks UiAutomator for an external one) and divided by the display size (`begin` logs it). Because they are fractions they do not depend on the size of the video; the video is the whole display, so they map straight onto the picture. **They are taken at the start of the step** (when the action is taken); a component that moves is not followed, the reader highlights it briefly around the action. A step with no component
+  or asks UiAutomator for an external one) and divided by the display size (`begin` logs it). Because they are fractions they do not depend on the size of the video; the video is the whole display, so they map straight onto the picture. **They are taken at the start of the step**, once the component is on screen and settled; a component that moves is not followed.
+- **`highlight`** is when the reader draws the bounds: `startMs` (the step's own) up to `endMs`, **the moment of the action**. The test holds the screen still in between (`demoSettle`, then `demoHighlight`), so a highlight is never drawn before its component is there, nor over what the action changes. A step with no `highlight` (a clip of an older library) is not highlighted. A step with no component
   (`note`, `system`, back) has no `tag` and no `bounds`.
 - The reader is lenient: unknown keys are ignored, every field may be missing, a step it cannot use is dropped, a file it cannot use means no overlay. New fields are additive; `version` stays 1 until the reader would misread the file.
 - **Where the reader finds it:** each clip of the hidden `<!-- demos-data: ... -->` line of the generated description has `"timeline"`, the URL of the JSON (`https://github.com/<owner>/<repo>/raw/demos/demos/<pr>/<Class>.<method>/<slug>.json`), next to `"url"`; `manifest.json` has `timeline` (relative to its folder) next to `file`.
 
-The log entries it is built from (additive to the log below): `begin` has `screen: {"width": px, "height": px}` (the display); an `action` entry has `action` (the kind above), and, when it is about a component, `tag` and `bounds` as above.
+The log entries it is built from (additive to the log below): `begin` has `screen: {"width": px, "height": px}` (the display); an `action` entry has `action` (the kind above), and, when it is about a component, `tag` and `bounds` as above and, in a demo, `highlightEndEpochMs`.
 
 ## What CI does
 

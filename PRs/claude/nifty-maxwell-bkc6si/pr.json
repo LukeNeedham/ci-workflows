@@ -1,0 +1,8 @@
+{
+  "type": "llm",
+  "session": "https://claude.ai/code/session_011Hqj26Vupad4hwrYm9VeMG",
+  "description": "Demo highlights are now drawn only while the component is on screen and about to be acted on.\n\n- Before: a step started before the test had found its component, and an action only waited for the node to exist, so the highlight could appear before the button did.\n- Now: an action waits until the component is **shown**, lets the screen settle (0.7 s), holds it highlighted (1 s), then acts. The timeline has `highlight: {startMs, endMs}` per step, ending at the moment of the action.\n- `demo_timing.py` fails the self-test if the picture changes while something is highlighted.\n\n**Behaviour change for tests:** `tap`, `longPress`, `typeText`, `clearText`, `swipe` and `scrollTo` now fail if the node is never shown (off screen), where an existing node was enough before. Demo clips get about 1.7 s longer per action.\n\nAppHub reads the new field in LukeNeedham/AppHub#217.",
+  "testing": [
+    "Open the demo artifact of the Library UI tests run of this PR and check that each step's highlight in its timeline starts after the component is visible and ends before the screen changes."
+  ]
+}
