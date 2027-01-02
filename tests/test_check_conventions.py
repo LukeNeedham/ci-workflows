@@ -77,6 +77,7 @@ class CatalogRulesTest(unittest.TestCase):
         self.assertEqual(["catalog-common", "catalog-version-ref"], rules(with_files(gradle__libs_dot_versions_dot_toml=CATALOG.replace('common = "1.3.0"\n', ""))))
         self.assertEqual(["catalog-common"], rules(with_files(gradle__libs_dot_versions_dot_toml=CATALOG.replace('common = { module = "com.lukeneedham:common", version.ref = "common" }\n', ""))))
         self.assertEqual(["catalog-common"], rules(with_files(gradle__libs_dot_versions_dot_toml=CATALOG.replace('common = "1.3.0"', 'common = "1.3"'))))
+        self.assertEqual([], rules(with_files(gradle__libs_dot_versions_dot_toml=CATALOG.replace('common = "1.3.0"', 'common = "1.4.0-pr42.3"'))))
 
     def test_a_library_must_use_version_ref(self):
         inline = CATALOG.replace('version.ref = "koin" }', 'version = "4.0.0" }')
