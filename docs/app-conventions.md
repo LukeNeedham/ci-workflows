@@ -116,6 +116,9 @@ as `implementation(libs.common)`. Never a string in a build file (`"com.lukeneed
 ([bump-common.md](bump-common.md)), and it finds the version only there: an app that keeps it elsewhere is
 reported as needing a person. An app with no version catalog yet gets one with just these two entries.
 
+The version is `X.Y.Z`. A pre-release of the library (`X.Y.Z-prN.M`) passes this check too, and the `common-version` job keeps it off
+the default branch ([library-prereleases.md](library-prereleases.md)).
+
 ## Strings
 
 **All user-visible text lives in `strings.xml`.** No hard-coded text in composables, ViewModels or

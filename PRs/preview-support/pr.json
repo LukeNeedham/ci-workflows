@@ -1,0 +1,9 @@
+{
+  "type": "llm",
+  "session": "https://claude.ai/code/session_011Hqj26Vupad4hwrYm9VeMG",
+  "description": "Two backward-compatible fixes needed to try the library pre-release of #193 in the guinea-pig app, which runs these scripts from `main`.\n\n- **Conventions:** a `common` version such as `4.2.0-pr193.10` no longer fails `catalog-common`. `common-version` still keeps it off the default branch.\n- **Demo timelines:** when the UI test log says when a highlight ends, the step gets `highlight: {startMs, endMs}`. Logs without it are unchanged.",
+  "testing": [
+    "After merging, check that a Bar trial PR with a pre-release of `common` passes the conventions job.",
+    "Check that a demo recorded with the pre-release library highlights each component before it is tapped, in an AppHub build that reads highlight times."
+  ]
+}
