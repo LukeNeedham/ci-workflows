@@ -27,6 +27,7 @@ CATALOG = Path("gradle/libs.versions.toml")
 COMMON_MODULE = "com.lukeneedham:common"
 SKIPPED = {"build", ".gradle", ".git", "node_modules", ".idea", "out", "buildSrc"}
 SEMVER = re.compile(r"^\d+\.\d+\.\d+$")
+PRERELEASE = re.compile(r"^\d+\.\d+\.\d+-pr\d+\.\d+$")
 CONFIGURATIONS = (
     r"(?:implementation|api|compileOnly|runtimeOnly|testImplementation|testRuntimeOnly|androidTestImplementation|debugImplementation|"
     r"releaseImplementation|ksp\w*|kapt\w*|annotationProcessor|coreLibraryDesugaring|classpath|add\(\s*\"\w+\")"
@@ -105,7 +106,8 @@ def catalog_problems(root, violation, requires_common=True):
     if requires_common:
         common = versions.get("common")
         entry = next((e for e in (data.get("libraries") or {}).values() if isinstance(e, dict) and e.get("module") == COMMON_MODULE), None)
-        if not isinstance(common, str) or not SEMVER.match(common):
+        # A pre-release of a library PR is a version too: the `common-version` job is what keeps it off the default branch
+        if not isinstance(common, str) or not (SEMVER.match(common) or PRERELEASE.match(common)):
             found.append(violation(CATALOG, where("common") if common is not None else 1, "catalog-common",
                                    'the version of the shared library is `common = "X.Y.Z"` under [versions]: CI bumps it there (docs/app-conventions.md#the-version-of-common)'))
         elif entry is None or entry.get("version") != {"ref": "common"}:
